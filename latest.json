@@ -1,6 +1,6 @@
 {
-  "version": "0.7.2",
-  "notes": "export size with grain added after resize",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1FxWk14emxDUW1Zd2xOcnZMbi9aU2d2SDZQWFE0MFNhcTkvYXdRTjlndDY0RTA2UDhrQ1IyaUhyWEZja0V4Y0ppQTloNk82OTRSbjVETTNPQlZaeGd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjAzNzM5CWZpbGU6SHJhaW4uZXhlCkllbmlyWEdmUUg0Rk9zUDNqOSs1TzBzU1UrTWU3ZDlSVGVyeXNIV0Q1RnVqNnZUUmEvWURPKyt1Nkw1R0xzMmZ1UVdHU3EyQWhWWTkvbnhDclF4TUJBPT0K",
+  "version": "0.7.3",
+  "notes": "film stocks, reset all by undo",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1RObWNOVFNHVzJGNXhDeVlEbFhXMU5tUFpLN1BhMjZGVkZyMTVJNW1iV3FpTWMwMEtDVW9lc241dk1uVU9YcE9WZWp3TVlDcEZoWENwa0ppV2JyVFFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjA1MjIwCWZpbGU6SHJhaW4uZXhlCmlOaUk1ekVGeVRlbERkbkNnNFN0VjJ3L2dtenJkTld3MExJbUFLZVE1NzdDMVpPTzJHRDFWQmtZTHZMcHY0NjdjOUQ4QmhBeDRKYjJodU9sUDVVa0FnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

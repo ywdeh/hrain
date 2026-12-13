@@ -124,7 +124,14 @@ const grainBase: Look = {
 	highlightTint: DEFAULTS.highlightTint, highlightTintAmount: 0
 };
 
-export const BUILT_IN: { name: string; params: Look }[] = [
+export const STOCK_KEYS: (keyof GrainParams)[] = ['contrast', 'highlights', 'shadows', 'blacks', 'temperature', 'tint', 'vibrance', 'saturation', 'fade', 'vignette', 'halation', 'bloom'];
+
+const stockBase: Look = {
+	...grainBase, contrast: 0, highlights: 0, shadows: 0, blacks: 0, temperature: 0, tint: 0, vibrance: 0,
+	saturation: 0, fade: 0, vignette: 0, halation: 0, bloom: 0
+};
+
+export const BUILT_IN: { name: string; params: Look; stock?: boolean }[] = [
 	{ name: 'Subtle', params: { ...grainBase, amount: 8, size: 1.1, roughness: 30, softness: 20, color: 10, grainShadows: 90, grainHighlights: 50 } },
 	{ name: 'Fine 35mm', params: { ...grainBase, amount: 12, size: 1.2, roughness: 35, softness: 15, color: 12, grainShadows: 90, grainHighlights: 55 } },
 	{
@@ -152,7 +159,60 @@ export const BUILT_IN: { name: string; params: Look }[] = [
 		}
 	},
 	{ name: 'Pushed mono', params: { ...grainBase, amount: 28, size: 1.6, roughness: 55, softness: 15, color: 0, grainShadows: 110, grainHighlights: 60 } },
-	{ name: 'No grain', params: { ...grainBase, amount: 0 } }
+	{ name: 'No grain', params: { ...grainBase, amount: 0 } },
+	{
+		name: 'Portrait 400', stock: true,
+		params: {
+			...stockBase, temperature: 8, vibrance: 10, saturation: -4, contrast: -6, highlights: -8, fade: 6,
+			amount: 14, size: 1.3, roughness: 38, softness: 30, color: 14, grainShadows: 95, grainHighlights: 60,
+			shadowTint: '#6b5a4a', shadowTintAmount: 8, highlightTint: '#f3c9a0', highlightTintAmount: 10
+		}
+	},
+	{
+		name: 'Daylight 200', stock: true,
+		params: {
+			...stockBase, temperature: -4, tint: -4, saturation: 4, contrast: 6,
+			amount: 11, size: 1.2, roughness: 35, softness: 20, color: 12, grainShadows: 95, grainHighlights: 55,
+			shadowTint: '#3d5a4a', shadowTintAmount: 8
+		}
+	},
+	{
+		name: 'Slide 100', stock: true,
+		params: {
+			...stockBase, contrast: 18, saturation: 18, vibrance: 8, blacks: -8,
+			amount: 6, size: 1.0, roughness: 28, softness: 15, color: 8, grainShadows: 90, grainHighlights: 45
+		}
+	},
+	{
+		name: 'Tungsten 800', stock: true,
+		params: {
+			...stockBase, contrast: 8, fade: 8, halation: 20, saturation: 6,
+			amount: 24, size: 1.7, roughness: 48, softness: 40, color: 22, grainShadows: 105, grainHighlights: 70,
+			shadowTint: '#2a4c66', shadowTintAmount: 20, highlightTint: '#f0a868', highlightTintAmount: 16
+		}
+	},
+	{
+		name: 'Faded 500', stock: true,
+		params: {
+			...stockBase, fade: 22, saturation: -10, temperature: 6, tint: 4, vignette: 10,
+			amount: 20, size: 1.7, roughness: 45, softness: 45, color: 18, grainShadows: 100, grainHighlights: 70,
+			shadowTint: '#3a5a6a', shadowTintAmount: 14, highlightTint: '#f0c08a', highlightTintAmount: 12
+		}
+	},
+	{
+		name: 'Mono 400', stock: true,
+		params: {
+			...stockBase, saturation: -100, contrast: 14,
+			amount: 22, size: 1.5, roughness: 45, softness: 25, color: 0, grainShadows: 100, grainHighlights: 65
+		}
+	},
+	{
+		name: 'Mono 3200', stock: true,
+		params: {
+			...stockBase, saturation: -100, contrast: 22, blacks: -6, halation: 8,
+			amount: 38, size: 2.1, roughness: 60, softness: 25, color: 0, grainShadows: 110, grainHighlights: 70
+		}
+	}
 ];
 
 const KEY = 'grain.presets.v1';

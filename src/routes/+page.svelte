@@ -3,7 +3,7 @@
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
 		Sun, Blend as BlendIcon, PaintBucket, Orbit, CircleDotDashed, Lock, LockOpen,
-		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Undo2, Redo2
+		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Undo2, Redo2, RotateCcw
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
@@ -12,7 +12,7 @@
 	import { slide, fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import {
-		DEFAULTS, BUILT_IN, BANDS, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
+		DEFAULTS, BUILT_IN, STOCK_KEYS, BANDS, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
 		type GrainParams, type Look, type UserPreset
 	} from '#lib/grain/params.ts';
 	import { decode, save, pickFolder, saveInto, exportName, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
@@ -133,11 +133,12 @@
 	let dropping = $state(false);
 
 	let format = $state<Format>('jpeg');
-	let exportLong = $state(0);
+	let exportScale = $state(1);
 	let quality = $state(95);
 	let exporting = $state(false);
 
 	let confirm = $state<{ title: string; body: string; actions: Action[] } | null>(null);
+	let confirmDone: (() => void) | null = null;
 	let quitting = false;
 
 	let showHisto = $state(false);
@@ -781,7 +782,7 @@
 		schedule();
 	});
 	$effect(() => {
-		const prefs = { format, exportLong, collapsed, showLoupe, showHisto, clipWarn, guides };
+		const prefs = { format, exportScale, collapsed, showLoupe, showHisto, clipWarn, guides };
 		try {
 			localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 		} catch {
@@ -792,7 +793,7 @@
 		try {
 			const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
 			if (p.format === 'jpeg' || p.format === 'png') format = p.format;
-			if ([0, 1080, 2048, 4096].includes(p.exportLong)) exportLong = p.exportLong;
+			if ([1, 0.75, 0.5, 0.25].includes(p.exportScale)) exportScale = p.exportScale;
 			if (typeof p.collapsed === 'boolean') collapsed = p.collapsed;
 			if (typeof p.showLoupe === 'boolean') showLoupe = p.showLoupe;
 			if (typeof p.showHisto === 'boolean') showHisto = p.showHisto;
@@ -866,6 +867,16 @@
 					}
 				}
 			]
+		};
+	}
+
+	function requestUpdate(go: () => void) {
+		const n = dirtyIds.size;
+		if (!n) return go();
+		confirm = {
+			title: 'Update hrain?',
+			body: n === 1 ? 'One photo has edits that haven\'t been exported. The update restarts hrain and they are lost.' : `${n} photos have edits that haven't been exported. The update restarts hrain and they are lost.`,
+			actions: [{ label: 'Update without exporting', kind: 'danger', run: () => { confirm = null; go(); } }]
 		};
 	}
 
@@ -1086,7 +1097,21 @@
 		last = { x: e.clientX, y: e.clientY };
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
+	let pointerX = -1;
+	function toggleSplit() {
+		if (splitView) {
+			splitView = false;
+			return;
+		}
+		if (doc && pointerX >= 0) {
+			const z = currentZoom() / dpr();
+			const left = window.innerWidth / 2 - center.x * z;
+			splitAt = Math.min(1, Math.max(0, (pointerX - left) / (doc.width * z)));
+		}
+		splitView = true;
+	}
 	function onPointerMove(e: PointerEvent) {
+		pointerX = e.clientX;
 		if (!doc) return;
 		if (dragging) {
 			const z = currentZoom();
@@ -1114,15 +1139,22 @@
 		else zoomTo('fit');
 	}
 
+	const exportDims = $derived.by(() => {
+		if (!doc) return '';
+		const c = params.crop;
+		const w = Math.max(1, Math.round(Math.round(doc.width * exportScale) * c[2]));
+		const h = Math.max(1, Math.round(Math.round(doc.height * exportScale) * c[3]));
+		return `${w} × ${h}`;
+	});
+
 	async function grabPixels(d: Doc, snap: GrainParams) {
 		const r = renderer!;
-		const big = Math.max(d.width, d.height);
 		let W = d.width;
 		let H = d.height;
-		const resize = exportLong > 0 && exportLong < big;
+		const resize = exportScale < 1;
 		try {
 			if (resize) {
-				const k = exportLong / big;
+				const k = exportScale;
 				W = Math.max(1, Math.round(d.width * k));
 				H = Math.max(1, Math.round(d.height * k));
 				const bm = await createImageBitmap(d.bitmap, { resizeWidth: W, resizeHeight: H, resizeQuality: 'high' });
@@ -1153,6 +1185,16 @@
 		if (!renderer || exporting || docs.length < 2) return;
 		const dir = await pickFolder();
 		if (!dir) return;
+		const n = docs.length;
+		const go = await new Promise<boolean>((resolve) => {
+			confirm = {
+				title: `Save ${n} photos?`,
+				body: `They are saved as ${f === 'jpeg' ? 'JPG' : 'PNG'} in ${dir}. Files with the same names there are replaced.`,
+				actions: [{ label: `Save ${n} photos`, kind: 'primary', run: () => { confirm = null; resolve(true); } }]
+			};
+			confirmDone = () => resolve(false);
+		});
+		if (!go) return;
 		exporting = true;
 		commitHistory();
 		stash();
@@ -1193,11 +1235,28 @@
 		if (!doc || !clipLook) return;
 		const look = clipLook;
 		if (all) {
-			for (const d of docs) if (d.id !== activeId) applyLook(d.params, look, true);
-			docs = [...docs];
+			const n = docs.length;
+			confirm = {
+				title: `Paste settings to ${n} photos?`,
+				body: `Every open photo gets the copied settings and loses its own. Each keeps its crop. Only the photo you're on can be undone.`,
+				actions: [
+					{
+						label: `Paste to ${n} photos`,
+						kind: 'danger',
+						run: () => {
+							confirm = null;
+							for (const d of docs) if (d.id !== activeId) applyLook(d.params, look, true);
+							docs = [...docs];
+							applyLook(params, look, true);
+							toast(`Settings pasted to ${n} photos`);
+						}
+					}
+				]
+			};
+			return;
 		}
 		applyLook(params, look, true);
-		toast(all && docs.length > 1 ? `Settings pasted to ${docs.length} photos` : 'Settings pasted');
+		toast('Settings pasted');
 	}
 
 	async function exportImage(): Promise<boolean> {
@@ -1238,6 +1297,14 @@
 	}
 	function resetAll() {
 		params = fresh();
+	}
+	function askResetAll() {
+		const n = changedTabs.size;
+		confirm = {
+			title: 'Reset all settings?',
+			body: `${n} of ${tabs.length} tabs have changes on ${doc?.name ?? 'this photo'}. They all go back to the original. You can undo this.`,
+			actions: [{ label: 'Reset all', kind: 'danger', run: () => { confirm = null; resetAll(); } }]
+		};
 	}
 
 	const TAB_KEYS: Record<Tab, (keyof GrainParams)[]> = {
@@ -1334,7 +1401,7 @@
 		const mine = userPresets.find((u) => sameLook(params, u.params, ALL_KEYS));
 		if (mine) return mine.name;
 		if (!changedTabs.size) return 'Original';
-		return BUILT_IN.find((b) => b.params.amount && sameLook(params, b.params, LOOK_KEYS))?.name ?? null;
+		return BUILT_IN.find((b) => b.params.amount && sameLook(params, b.params, b.stock ? [...LOOK_KEYS, ...STOCK_KEYS] : LOOK_KEYS))?.name ?? null;
 	});
 
 	function onKey(e: KeyboardEvent, down: boolean) {
@@ -1429,7 +1496,7 @@
 			if (key === 'i') showHisto = !showHisto;
 			if (key === 'j') clipWarn = !clipWarn;
 			if (key === 'm') monoView = !monoView;
-			if (key === 's' && !mod) splitView = !splitView;
+			if (key === 's' && !mod) toggleSplit();
 			if (key === 'g') {
 				const i = GUIDES.findIndex((g) => g.id === guides);
 				guides = GUIDES[(i + 1) % GUIDES.length].id;
@@ -1644,7 +1711,9 @@
 	onpasteall={doc && clipLook && docs.length > 1 ? () => pasteSettings(true) : undefined}
 	onexportall={docs.length > 1 && isTauri() ? exportAll : undefined}
 	exportFormat={format}
-	bind:exportLong
+	bind:exportScale
+	{exportDims}
+	onbeforeupdate={requestUpdate}
 	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >
 	{#if doc}
@@ -1846,6 +1915,9 @@
 			<button class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onclick={redo}>
 				<Redo2 size={18} strokeWidth={1.9} />
 			</button>
+			<button class="icon" aria-label="Reset all" title="Reset all settings" disabled={!changedTabs.size} onclick={askResetAll}>
+				<RotateCcw size={17} strokeWidth={1.9} />
+			</button>
 		</div>
 		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
 			{#if collapsed === (dockSide !== 'bottom')}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
@@ -1943,7 +2015,7 @@
 {/if}
 
 {#if confirm}
-	<Confirm title={confirm.title} body={confirm.body} actions={confirm.actions} oncancel={() => (confirm = null)} />
+	<Confirm title={confirm.title} body={confirm.body} actions={confirm.actions} oncancel={() => { confirm = null; confirmDone?.(); confirmDone = null; }} />
 {/if}
 
 {#if dropping}
@@ -2757,6 +2829,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		flex-wrap: wrap;
 		min-height: 38px;
 		grid-column: 1 / -1;
 		margin-top: -2px;

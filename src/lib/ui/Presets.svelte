@@ -73,9 +73,17 @@
 			{/if}
 
 			<hr />
-			{#each BUILT_IN as p}
+			{#each BUILT_IN.filter((b) => !b.stock) as p}
 				<div class="item" class:on={current === p.name}>
 					<button role="menuitem" title="Changes grain and toning only" onpointerenter={() => onpreview?.({ look: p.params, full: false })} onfocus={() => onpreview?.({ look: p.params, full: false })} onclick={() => { onpreview?.(null); onapply(p.params, false); open = false; }}>{p.name}</button>
+					{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
+				</div>
+			{/each}
+
+			<hr />
+			{#each BUILT_IN.filter((b) => b.stock) as p}
+				<div class="item" class:on={current === p.name}>
+					<button role="menuitem" title="Changes grain and colour" onpointerenter={() => onpreview?.({ look: p.params, full: false })} onfocus={() => onpreview?.({ look: p.params, full: false })} onclick={() => { onpreview?.(null); onapply(p.params, false); open = false; }}>{p.name}</button>
 					{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 				</div>
 			{/each}
@@ -123,7 +131,7 @@
 		bottom: calc(100% + 14px);
 		transform-origin: bottom left;
 		width: 280px;
-		max-height: min(70vh, 520px);
+		max-height: min(82vh, 720px);
 		overflow-y: auto;
 		padding: 8px;
 		border-radius: 14px;

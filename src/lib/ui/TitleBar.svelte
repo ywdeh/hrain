@@ -29,10 +29,12 @@
 		onpasteall?: () => void;
 		onexportall?: (format: 'png' | 'jpeg') => void;
 		exportFormat?: 'png' | 'jpeg';
-		exportLong?: number;
+		exportScale?: number;
+		exportDims?: string;
+		onbeforeupdate?: (go: () => void) => void;
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, exportLong = $bindable(0), oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, exportScale = $bindable(1), exportDims = '', onbeforeupdate, oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -147,6 +149,7 @@
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
+				<p class="cap">File</p>
 				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onopen(); }}>
 					<span>Open photos</span>
 					<kbd class="host">Ctrl O</kbd>
@@ -155,32 +158,36 @@
 					<span>New canvas</span>
 					<kbd class="host">Ctrl N</kbd>
 				</button>
-				<div class="rule" role="separator"></div>
-				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('png'); }}>
-					<span>Save as PNG</span>
-					{#if exportFormat === 'png'}<kbd class="host">Ctrl S</kbd>{/if}
-				</button>
-				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('jpeg'); }}>
-					<span>Save as JPG</span>
-					{#if exportFormat === 'jpeg'}<kbd class="host">Ctrl S</kbd>{/if}
-				</button>
-				<div class="sizes" role="group" aria-label="Export size">
+				<p class="cap">Export</p>
+				<div class="item inline" role="group" aria-label="Save as">
+					<span>Save as</span>
+					<span class="opts">
+						<button disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('png'); }}>PNG</button>
+						<button disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('jpeg'); }}>JPG</button>
+					</span>
+					<kbd class="host">Ctrl S</kbd>
+				</div>
+				{#if onexportall}
+					<div class="item inline" role="group" aria-label="Save all as">
+						<span>Save all as</span>
+						<span class="opts">
+							<button onclick={() => { menuOpen = false; onexportall?.('png'); }}>PNG</button>
+							<button onclick={() => { menuOpen = false; onexportall?.('jpeg'); }}>JPG</button>
+						</span>
+					</div>
+				{/if}
+				<div class="item inline" role="group" aria-label="Export size">
 					<span>Size</span>
 					<span class="opts">
-						{#each [[0, 'Full'], [4096, '4096'], [2048, '2048'], [1080, '1080']] as [v, l]}
-							<button aria-pressed={exportLong === v} onclick={() => (exportLong = v as number)}>{l}</button>
+						{#each [[1, '100%'], [0.75, '75%'], [0.5, '50%'], [0.25, '25%']] as [v, l]}
+							<button aria-pressed={exportScale === v} onclick={() => (exportScale = v as number)}>{l}</button>
 						{/each}
 					</span>
 				</div>
-				{#if onexportall}
-					<button role="menuitem" class="item" onclick={() => { menuOpen = false; onexportall?.('png'); }}>
-						<span>Save all as PNG</span>
-					</button>
-					<button role="menuitem" class="item" onclick={() => { menuOpen = false; onexportall?.('jpeg'); }}>
-						<span>Save all as JPG</span>
-					</button>
+				{#if exportDims}
+					<p class="dims">{exportDims} px</p>
 				{/if}
-				<div class="rule" role="separator"></div>
+				<p class="cap">Settings</p>
 				<button role="menuitem" class="item" disabled={!oncopy} onclick={() => { menuOpen = false; oncopy?.(); }}>
 					<span>Copy settings</span>
 					<kbd class="host">Ctrl Shift C</kbd>
@@ -194,10 +201,10 @@
 						<span>Paste settings to all photos</span>
 					</button>
 				{/if}
-				<div class="rule" role="separator"></div>
+				<p class="cap">App</p>
 				{#if desktop}
 					{#if update}
-						<button role="menuitem" class="item strong" disabled={updating} title={update.notes} onclick={installUpdate}>
+						<button role="menuitem" class="item strong" disabled={updating} title={update.notes} onclick={() => (onbeforeupdate ? onbeforeupdate(installUpdate) : installUpdate())}>
 							<span>{updating ? 'Updating…' : `Update to ${update.version} and restart`}</span>
 						</button>
 					{:else}
@@ -317,7 +324,7 @@
 		position: absolute;
 		top: calc(100% + 4px);
 		left: 6px;
-		width: 270px;
+		width: 330px;
 		transform-origin: top left;
 		padding: 6px;
 		border-radius: 12px;
@@ -329,7 +336,7 @@
 		z-index: 30;
 	}
 	.ver {
-		margin: 6px 10px 8px;
+		margin: 6px 10px 2px;
 		color: var(--ink-3);
 		font-size: 12px;
 	}
@@ -362,39 +369,48 @@
 		border-radius: 50%;
 		corner-shape: round;
 	}
-	.sizes {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 4px 10px;
-		color: var(--ink-2);
+	.cap {
+		margin: 12px 10px 4px;
+		color: var(--ink-3);
+		font-size: 12px;
 	}
-	.sizes .opts {
+	.dims {
+		margin: -2px 10px 0;
+		color: var(--ink-3);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+	.item.inline {
+		min-height: 38px;
+	}
+	.item.inline > span:first-child {
+		flex: none;
+	}
+	.item.inline .opts {
 		display: flex;
 		gap: 2px;
+		margin-left: auto;
 	}
-	.sizes button {
-		padding: 0 8px;
-		height: 26px;
+	.item.inline .opts button {
+		height: 28px;
+		padding: 0 10px;
 		border: 0;
-		border-radius: 7px;
-		background: none;
+		border-radius: 8px;
+		background: rgb(255 255 255 / 0.06);
 		color: var(--ink-2);
 		font: inherit;
 		font-size: 13px;
 	}
-	.sizes button:hover {
-		background: rgb(255 255 255 / 0.07);
-	}
-	.sizes button[aria-pressed='true'] {
+	.item.inline .opts button:hover:not(:disabled) {
 		background: rgb(255 255 255 / 0.14);
 		color: var(--ink);
 	}
-	.rule {
-		height: 2px;
-		margin: 6px 4px;
-		background: var(--rule);
+	.item.inline .opts button[aria-pressed='true'] {
+		background: rgb(255 255 255 / 0.16);
+		color: var(--ink);
+	}
+	.item.inline .opts button:disabled {
+		opacity: 0.4;
 	}
 	kbd {
 		font: inherit;

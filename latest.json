@@ -1,6 +1,6 @@
 {
-  "version": "0.5.1",
-  "notes": "Feels more native: no browser shortcuts or menus, no flash on start, Mica title bar on Windows 11, system menu on right-click and Alt+Space, snap layouts on maximise hover, Windows system font, instant hovers, even selection rings at any display scaling.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1R1MEQ3M1duMWQxT296Y3o0MlgwcWVxSHRRb1hlNEZ0dXdVNGQ0Z1BrVjRsWDZhMVl0U0duNkpEUDI4Yk9wY2QvYUFOSWV5c1RPNnNEYkNEdHF5c0FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkxMDc1CWZpbGU6SHJhaW4uZXhlCitPK2VDTGt2Ny9nT1Q0RUZMMXhSbFFQWHFpQS9SbFNnaDRRcUhqcStUaXovc1o3OHRlQ0JPV3pHMVFMQ1l3UGdQbHJoNkFqb0Y1bkh1UXQzQTVuTkRRPT0K",
+  "version": "0.5.2",
+  "notes": "New start screen. Save as png or jpg from the hrain menu. Side panel no longer scrolls when there is nothing more to show. Interface text is lowercase with no trailing full stops.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2N3Tjh5Z1c5Z3U0ODV2UDhDbUNwYTliNkowdnhhb3J0MXhTdjl5VDJ5cktZRkRpZHRNdjEzU3paWjVvUkNPaWpEMG9CU3VZVG1ISWV6N1I3ZkNzZEEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkxNjEzCWZpbGU6SHJhaW4uZXhlCkVLU3NhV1k0Szdzdkg5NzVjampLaWxLa080TG1oWFBiaDVyUHVOTUoyanl5S3dvaFBya2JBTE9oZktJVm5mdEdyQmJSZzZvck1JQkFzNWgrbjBQV0RBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

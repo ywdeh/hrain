@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	let tip = $state<{ text: string; keys: string[]; x: number; y: number; below: boolean; side?: 'left' | 'right' } | null>(null);
+	let tip = $state<{ text: string; keys: string[]; x: number; y: number; below: boolean; side?: 'left' | 'right'; keep?: boolean } | null>(null);
 	let box = $state<HTMLDivElement>();
 	let shift = $state(0);
 	let timer = 0;
@@ -9,9 +9,10 @@
 	let current: Element | null = null;
 
 	function parse(raw: string) {
+		const clean = (t: string) => t.trim().replace(/\.$/, '');
 		const m = raw.match(/^(.*?)\s*\(([^()]+)\)$/);
-		if (!m || !/^(ctrl|shift|alt|[a-z0-9\\]|ctrl\+.+|shift\+.+)$/i.test(m[2])) return { text: raw, keys: [] };
-		return { text: m[1], keys: m[2].split('+').map((k) => k.trim()) };
+		if (!m || !/^(ctrl|shift|alt|[a-z0-9\\]|ctrl\+.+|shift\+.+)$/i.test(m[2])) return { text: clean(raw), keys: [] };
+		return { text: clean(m[1]), keys: m[2].split('+').map((k) => k.trim()) };
 	}
 
 	function adopt(el: Element) {
@@ -38,12 +39,12 @@
 		if (out) {
 			const o = out.getBoundingClientRect();
 			const right = window.innerWidth - o.right > 300;
-			tip = { ...parse(raw), x: right ? o.right + 10 : o.left - 10, y: r.top + r.height / 2, below: false, side: right ? 'right' : 'left' };
+			tip = { ...parse(raw), keep: !!el.closest('[data-keep-case]'), x: right ? o.right + 10 : o.left - 10, y: r.top + r.height / 2, below: false, side: right ? 'right' : 'left' };
 			shift = 0;
 			return;
 		}
 		const below = r.top < window.innerHeight / 2;
-		tip = { ...parse(raw), x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below };
+		tip = { ...parse(raw), keep: !!el.closest('[data-keep-case]'), x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below };
 		shift = 0;
 		requestAnimationFrame(() => {
 			if (!box) return;
@@ -88,6 +89,7 @@
 		class:below={tip.below}
 		class:right={tip.side === 'right'}
 		class:left={tip.side === 'left'}
+		data-keep-case={tip.keep ? '' : undefined}
 		role="tooltip"
 		style="left: {tip.x}px; top: {tip.y}px; --shift: {shift}px"
 	>

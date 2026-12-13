@@ -44,7 +44,7 @@
 <div class="scrim" role="presentation" transition:fade={{ duration: motion(110) }} onpointerdown={(e) => e.target === e.currentTarget && oncancel()}>
 	<div class="box" role="alertdialog" aria-modal="true" aria-labelledby="{id}-t" aria-describedby="{id}-b" bind:this={box} data-glass>
 		<h2 id="{id}-t">{title}</h2>
-		<p id="{id}-b">{body}</p>
+		<p id="{id}-b">{body.trim().replace(/\.$/, '')}</p>
 		<div class="actions">
 			<button class="plain" onclick={oncancel}>Cancel</button>
 			{#each actions as a}

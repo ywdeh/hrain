@@ -78,10 +78,17 @@
 	}
 
 	:global(html) {
+		text-transform: lowercase;
 		user-select: none;
 		-webkit-user-select: none;
 		cursor: default;
 		-webkit-tap-highlight-color: transparent;
+	}
+	:global(button) {
+		text-transform: inherit;
+	}
+	:global([data-keep-case]) {
+		text-transform: none;
 	}
 	:global(input[type='text'], input[type='number'], input:not([type])) {
 		user-select: text;

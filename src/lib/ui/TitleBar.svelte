@@ -2,7 +2,7 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { Plus, X, RefreshCw, FolderOpen } from '@lucide/svelte';
+	import { Plus, X, RefreshCw, FolderOpen, Download } from '@lucide/svelte';
 	import avatar from '#lib/assets/hedwy.png';
 	import appIcon from '#lib/assets/favicon.png';
 	import { isTauri } from '#lib/io.ts';
@@ -20,9 +20,10 @@
 		onselect: (id: number) => void;
 		onclose: (id: number) => void;
 		onopen: () => void;
+		onexport?: (format: 'png' | 'jpeg') => void;
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onexport, children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -131,6 +132,14 @@
 					<span>Open photos</span>
 					<kbd class="host">Ctrl O</kbd>
 				</button>
+				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('png'); }}>
+					<Download size={16} strokeWidth={1.9} />
+					<span>Save as PNG</span>
+				</button>
+				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('jpeg'); }}>
+					<Download size={16} strokeWidth={1.9} />
+					<span>Save as JPG</span>
+				</button>
 				<div class="rule" role="separator"></div>
 				{#if desktop}
 					{#if update}
@@ -161,6 +170,7 @@
 					role="tab"
 					aria-selected={t.id === active}
 					class="label"
+					data-keep-case
 					title={t.dirty ? `${t.name} (edits not exported)` : t.name}
 					onclick={() => onselect(t.id)}
 					onauxclick={(e) => e.button === 1 && onclose(t.id)}

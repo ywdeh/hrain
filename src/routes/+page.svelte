@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, RotateCcw, Dices,
+		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, RotateCcw, Dices, FolderOpen,
 		SquareSplitHorizontal, Crop as CropIcon, RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
@@ -17,6 +17,7 @@
 	} from '#lib/grain/params.ts';
 	import { decode, save, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
 	import { prepareWindow, windowReady, systemMenu, isBrowserKey } from '#lib/native.svelte.ts';
+	import appMark from '#lib/assets/favicon.png';
 	import { loadRecent, storeRecent, addRecent, removeRecent, thumbnail, type Recent } from '#lib/recent.ts';
 	import Slider from '#lib/ui/Slider.svelte';
 	import Tint from '#lib/ui/Tint.svelte';
@@ -1254,8 +1255,16 @@
 			{#if loading}
 				<p>Opening…</p>
 			{:else}
-				<button class="open" onclick={openDialog}>Open photos</button>
-				<p>or drop them anywhere in the window</p>
+				<div class="frame" class:hot={dropping} role="presentation" ondblclick={openDialog}>
+					<img class="mark" src={appMark} alt="" draggable="false" />
+					<h1>Drop photos to start</h1>
+					<button class="open" onclick={openDialog}>
+						<FolderOpen size={17} strokeWidth={1.9} />
+						Open photos
+						<kbd>Ctrl O</kbd>
+					</button>
+					<p class="formats">JPG, PNG, WebP, AVIF, GIF and BMP</p>
+				</div>
 				{#if recent.length}
 					<section class="recent" aria-label="Recent photos">
 						<div class="recent-head">
@@ -1265,9 +1274,9 @@
 						<ul>
 							{#each recent as r (r.path)}
 								<li>
-									<button class="thumb" title={r.path} onclick={() => openPaths([r.path])}>
+									<button class="thumb" data-keep-case title={r.path} onclick={() => openPaths([r.path])}>
 										{#if r.thumb}<img src={r.thumb} alt="" draggable="false" />{:else}<span class="ph"></span>{/if}
-										<span class="rname">{r.name}</span>
+										<span class="rname" data-keep-case>{r.name}</span>
 									</button>
 									<button class="rx" aria-label="Remove {r.name} from recent" title="Remove from recent" onclick={() => forget(r.path)}>
 										<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
@@ -1289,6 +1298,7 @@
 	onselect={activate}
 	onclose={requestClose}
 	onopen={openDialog}
+	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >
 	{#if doc}
 		<ViewMenu bind:loupe={showLoupe} bind:histogram={showHisto} bind:clip={clipWarn} bind:mono={monoView} bind:guides />
@@ -1485,7 +1495,7 @@
 				<div class="panel" data-drag class:on={tab === 'colour'} bind:offsetHeight={panelH.colour} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
 					<Slider label="Temperature" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
 					<Slider label="Tint" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
-					<Slider label="Vibrance" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Saturation that spares already-strong colours" />
+					<Slider label="Vibrance" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Boosts muted colours more than strong ones" />
 					<Slider label="Saturation" bind:value={params.saturation} min={-100} max={100} reset={0} />
 					<div class="cell-action" data-drag>{@render resetButton('colour')}</div>
 				</div>
@@ -1531,13 +1541,13 @@
 					{#if sub.grain === 'texture'}
 					<Slider label="Amount" bind:value={params.amount} min={0} max={100} reset={DEFAULTS.amount} />
 					<Slider label="Size" bind:value={params.size} min={0.5} max={12} step={0.1} digits={1} unit=" px" reset={DEFAULTS.size}
-						hint="Approximate size of one grain clump, in image pixels" />
+						hint="Size of one grain clump in image pixels" />
 					<Slider label="Roughness" bind:value={params.roughness} min={0} max={100} reset={DEFAULTS.roughness}
-						hint="Low is even and fine; high is clumpy and irregular" />
+						hint="From even and fine to clumpy and irregular" />
 					<Slider label="Softness" bind:value={params.softness} min={0} max={100} reset={DEFAULTS.softness}
-						hint="Larger, blurrier clumps, closer to motion-picture film" />
+						hint="Softer, blurrier clumps, like motion picture film" />
 					<Slider label="Colour" bind:value={params.color} min={0} max={100} reset={DEFAULTS.color}
-						hint="0 is monochrome grain; 100 gives each channel its own grain" />
+						hint="From mono grain to separate grain in each colour" />
 					{:else}
 					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} hint="How strong the grain is in dark areas" />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
@@ -1589,16 +1599,61 @@
 		display: grid;
 		place-content: center;
 		justify-items: center;
-		gap: 14px;
+		gap: 28px;
 		text-align: center;
 	}
 	.empty p {
 		margin: 0;
 		color: var(--ink-2);
 	}
+	.frame {
+		position: relative;
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 14px;
+		width: min(640px, 86vw);
+		aspect-ratio: 3 / 2;
+		max-height: 52vh;
+		border-radius: 22px;
+		border: var(--stroke) solid var(--line);
+		background:
+			radial-gradient(ellipse at 50% 45%, rgb(255 255 255 / 0.05), transparent 70%),
+			rgb(255 255 255 / 0.015);
+		overflow: hidden;
+		isolation: isolate;
+	}
+	.frame::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background-image: var(--noise);
+		background-size: 160px;
+		opacity: 0.07;
+		mix-blend-mode: screen;
+	}
+	.frame.hot {
+		border-color: rgb(255 255 255 / 0.3);
+		background-color: rgb(255 255 255 / 0.04);
+	}
+	.mark {
+		width: 56px;
+		height: 56px;
+		margin-bottom: 4px;
+	}
+	.frame h1 {
+		margin: 0 0 6px;
+		font-size: 20px;
+		font-weight: 560;
+		color: var(--ink);
+	}
+	.formats {
+		font-size: 13px;
+		color: var(--ink-3) !important;
+	}
 	.recent {
-		width: min(640px, 90vw);
-		margin-top: 26px;
+		width: min(640px, 86vw);
 		text-align: left;
 	}
 	.recent-head {
@@ -1688,15 +1743,29 @@
 		color: var(--ink);
 	}
 	.open {
-		border: var(--stroke) solid var(--line);
-		background: rgb(255 255 255 / 0.05);
-		color: var(--ink);
-		padding: 13px 28px;
-		border-radius: 999px;
-		font-size: 15px;
+		display: inline-flex;
+		align-items: center;
+		gap: 9px;
+		height: 40px;
+		padding: 0 12px 0 14px;
+		border: 0;
+		border-radius: 12px;
+		background: var(--ink);
+		color: #161616;
+		font-weight: 600;
 	}
 	.open:hover {
-		background: rgb(255 255 255 / 0.09);
+		background: #fff;
+	}
+	.open kbd {
+		margin-left: 4px;
+		padding: 2px 6px;
+		border-radius: 6px;
+		background: rgb(0 0 0 / 0.08);
+		color: #555;
+		font: inherit;
+		font-size: 12px;
+		font-weight: 500;
 	}
 	.error {
 		color: #f2a99a;
@@ -1938,7 +2007,9 @@
 		min-height: 0;
 		overflow-y: auto;
 		scrollbar-width: none;
-		border-top: var(--stroke) solid var(--line);
+	}
+	.dock.vertical:not(.collapsed) .dock-head {
+		border-bottom: var(--stroke) solid var(--line);
 	}
 	.vertical .panel {
 		grid-template-columns: 1fr;
@@ -2217,6 +2288,7 @@
 	}
 	.panels {
 		position: relative;
+		overflow: clip;
 	}
 	.panel {
 		position: absolute;

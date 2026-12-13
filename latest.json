@@ -1,6 +1,6 @@
 {
-  "version": "0.4.7",
-  "notes": "Export moved to the title bar, custom tooltips, sliders snap to default with Shift for fine control, loupe snaps to real corners, no scrollbars, Ctrl+1 to 9 switch photos.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1R3b25DUk82NEltQmNJMG9sRDJRbk0xdnZFdzdTaDE1QWdmR3Jxei8zby9KZ2ExRk1aQkl1REY2cDJUcGRFWER5YU5hbXljWGV3TWZjNk1NeFFkaXdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg0ODAyCWZpbGU6SHJhaW4uZXhlCjkyV2lyazZ4QlRNYm1YdUZYR0svYitISWJYZHNXOW9Sei91bndFbEtEbDFKeXlKZ0tFUit6MzFOYlh1S0pHSXRmMVMxRUpXZEV0dDkzYjZNMU5EakFnPT0K",
+  "version": "0.4.8",
+  "notes": "Start screen stays centred whichever side the panel is on.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1JQNmJaSGZFOFZJYzN1VkhDOHdyelRTRnpFUTRRbENYMGlWeEtUVUU1RGI0RDJ5R3dydHVHWTVJNEExT09Ta2tGN3pDVmg1UGtWbUJPV0VLNVNlalFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg1ODI2CWZpbGU6SHJhaW4uZXhlClVhWERXTTZrNzhEQ3hobHZxTWw3dWg3RlcxRWVKc3U0azBUVE9laTN4MVJQbjlKZW8xMnBVQW1Za3NpT3hiNnBPRERjRjVPR2dDWHZkTzdoclRmSUJ3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

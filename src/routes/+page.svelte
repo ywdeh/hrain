@@ -1034,7 +1034,7 @@
 	ondblclick={onDoubleClick}
 >
 	{#if !doc}
-		<div class="empty side-{dockSide}">
+		<div class="empty">
 			{#if loading}
 				<p>Opening…</p>
 			{:else}
@@ -1301,22 +1301,12 @@
 	}
 	.empty {
 		position: absolute;
-		inset: 42px 0 200px 0;
+		inset: 42px 0 0 0;
 		display: grid;
-		transition: inset 0.2s ease-out;
 		place-content: center;
 		justify-items: center;
 		gap: 14px;
 		text-align: center;
-	}
-	.empty.side-top {
-		inset: 260px 0 0 0;
-	}
-	.empty.side-left {
-		inset: 42px 0 0 376px;
-	}
-	.empty.side-right {
-		inset: 42px 376px 0 0;
 	}
 	.empty p {
 		margin: 0;

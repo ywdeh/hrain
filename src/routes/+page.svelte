@@ -993,6 +993,18 @@
 	}
 	const ALL_KEYS = Object.values(TAB_KEYS).flat();
 	const LOOK_KEYS = [...TAB_KEYS.grain, ...TAB_KEYS.toning];
+	const SUBS: Partial<Record<Tab, { id: string; label: string; keys: (keyof GrainParams)[] }[]>> = {
+		glow: [
+			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold'] },
+			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition'] },
+			{ id: 'lens', label: 'Lens', keys: ['aberration', 'edgeSoftness', 'fisheye'] }
+		],
+		grain: [
+			{ id: 'texture', label: 'Texture', keys: ['amount', 'size', 'roughness', 'softness', 'color'] },
+			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights'] }
+		]
+	};
+	let sub = $state<Record<string, string>>({ glow: 'glow', grain: 'texture' });
 	const changedTabs = $derived(
 		new Set((Object.keys(TAB_KEYS) as Tab[]).filter((t) => !sameLook(params, {}, TAB_KEYS[t])))
 	);
@@ -1369,6 +1381,17 @@
 <Toasts />
 <Tooltip />
 
+{#snippet subSeg(id: Tab)}
+	<div class="seg fx-seg" role="group" aria-label="{tabs.find((t) => t.id === id)?.label} groups">
+		{#each SUBS[id] ?? [] as g}
+			<button aria-pressed={sub[id] === g.id} onclick={() => (sub[id] = g.id)}>
+				{g.label}
+				<span class="fx-dot" class:on={!sameLook(params, {}, g.keys)} aria-hidden="true"></span>
+			</button>
+		{/each}
+	</div>
+{/snippet}
+
 {#snippet resetButton(id: Tab)}
 	<button class="ghost" disabled={!changedTabs.has(id)} onclick={() => resetTab(id)}>
 		<RotateCcw size={16} strokeWidth={1.9} />
@@ -1476,18 +1499,25 @@
 					<div class="cell-action" data-drag>{@render resetButton('detail')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'glow'} bind:offsetHeight={panelH.glow} role="tabpanel" aria-label={tabs.find((t) => t.id === 'glow')?.label} inert={tab !== 'glow'}>
-					<Slider label="Bloom" bind:value={params.bloom} min={0} max={100} reset={0} hint="Soft light spilling from bright areas" />
-					<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
-					<Slider label="Glow size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far bloom and halation spread" />
-					<Slider label="Glow threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
-					<Slider label="Light leak" bind:value={params.leak} min={0} max={100} reset={0} hint="Warm light bleeding in from the edge" />
-					<Slider label="Leak position" bind:value={params.leakPosition} min={0} max={100} reset={12} hint="Where around the frame the leak comes from" />
-					<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
-					<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
-					<Slider label="Fisheye" bind:value={params.fisheye} min={0} max={100} reset={0} hint="Bulges the middle like a wide lens" />
+					{@render subSeg('glow')}
+					{#if sub.glow === 'glow'}
+						<Slider label="Bloom" bind:value={params.bloom} min={0} max={100} reset={0} hint="Soft light spilling from bright areas" />
+						<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
+						<Slider label="Size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far bloom and halation spread" />
+						<Slider label="Threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
+					{:else if sub.glow === 'leak'}
+						<Slider label="Amount" bind:value={params.leak} min={0} max={100} reset={0} hint="Warm light bleeding in from the edge" />
+						<Slider label="Position" bind:value={params.leakPosition} min={0} max={100} reset={12} hint="Where around the frame the leak comes from" />
+					{:else}
+						<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
+						<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
+						<Slider label="Fisheye" bind:value={params.fisheye} min={0} max={100} reset={0} hint="Bulges the middle like a wide lens" />
+					{/if}
 					<div class="cell-action" data-drag>{@render resetButton('glow')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'grain'} bind:offsetHeight={panelH.grain} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
+					{@render subSeg('grain')}
+					{#if sub.grain === 'texture'}
 					<Slider label="Amount" bind:value={params.amount} min={0} max={100} reset={DEFAULTS.amount} />
 					<Slider label="Size" bind:value={params.size} min={0.5} max={12} step={0.1} digits={1} unit=" px" reset={DEFAULTS.size}
 						hint="Approximate size of one grain clump, in image pixels" />
@@ -1497,9 +1527,11 @@
 						hint="Larger, blurrier clumps, closer to motion-picture film" />
 					<Slider label="Colour" bind:value={params.color} min={0} max={100} reset={DEFAULTS.color}
 						hint="0 is monochrome grain; 100 gives each channel its own grain" />
-					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} />
+					{:else}
+					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} hint="How strong the grain is in dark areas" />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
+					{/if}
 					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}
 						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, new random grain">
@@ -2043,6 +2075,30 @@
 	}
 	.icon:focus-visible,
 	.tabs button:focus-visible,
+	.fx-seg {
+		display: flex;
+		grid-column: 1 / -1;
+	}
+	.fx-seg button {
+		position: relative;
+		flex: auto;
+		padding: 0 12px;
+		height: 30px;
+		font-size: 14px;
+	}
+	.fx-dot {
+		display: none;
+		position: absolute;
+		top: 6px;
+		right: 7px;
+		width: 5px;
+		height: 5px;
+		border-radius: 50%;
+		background: var(--ink-2);
+	}
+	.fx-dot.on {
+		display: block;
+	}
 	.seg button:focus-visible {
 		outline: 2px solid var(--focus);
 		outline-offset: 1px;

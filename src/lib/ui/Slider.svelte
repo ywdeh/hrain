@@ -40,7 +40,7 @@
 	const from = $derived(Math.min(zero, pct / 100));
 	const to = $derived(Math.max(zero, pct / 100));
 
-	const THUMB = 24;
+	const THUMB = 22;
 	const SNAP = 6;
 	const fa = $derived(from <= 0 ? '0px' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${from})`);
 	const fb = $derived(to >= 1 ? '100%' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${to})`);
@@ -214,13 +214,13 @@
 		box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
 	}
 	.range {
-		--h: 24px;
-		--t: 24px;
+		--h: 14px;
+		--t: 22px;
 		grid-column: 1 / -1;
 		appearance: none;
 		width: 100%;
-		height: var(--h);
-		margin: 9px 0 0;
+		height: var(--t);
+		margin: 8px 0 0;
 		padding: 0;
 		background: transparent;
 		cursor: default;
@@ -228,7 +228,7 @@
 	}
 	.range::-webkit-slider-runnable-track {
 		height: var(--h);
-		border-radius: 8px;
+		border-radius: 7px;
 		border: 0;
 		background:
 			var(--fill),
@@ -243,12 +243,11 @@
 		appearance: none;
 		width: var(--t);
 		height: var(--t);
-		margin-top: 0;
-		border: 3px solid transparent;
+		margin-top: calc((var(--h) - var(--t)) / 2);
+		border: 0;
 		border-radius: 8px;
 		background: #dcdcdc;
-		background-clip: padding-box;
-		box-shadow: none;
+		box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
 		transition: background-color 0.12s ease-out;
 	}
 	.range:hover::-webkit-slider-thumb,
@@ -262,10 +261,10 @@
 		background: rgb(255 255 255 / 0.055);
 	}
 	.range::-moz-range-thumb {
-		width: 16px;
-		height: 16px;
+		width: var(--t);
+		height: var(--t);
 		border: 0;
-		border-radius: 5px;
+		border-radius: 8px;
 		background: #dcdcdc;
 	}
 	.range:focus-visible {

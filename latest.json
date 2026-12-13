@@ -1,6 +1,6 @@
 {
-  "version": "0.4.12",
-  "notes": "Effects tab: light leak, chromatic aberration, edge softness and fisheye join bloom and halation. Fixed-length slider fill fade. Roomier panel. Usage tips in the View menu.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2FEbnczT1pJS3lFamRKMWZtMzRlQUFIRWE3dHVpV0lBL2dOYUx1Uml4cDJrYlFJcDh3MGRiSjJFam5tbUdUQ1VMOE5jTmhZaXd6REpva0F2TnpkVGdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg5NTc1CWZpbGU6SHJhaW4uZXhlCnJCUVFoejVXa3ZSK3JJdmhBNEJOS3VWcUNjZi9HSVhKWm9hY2xKSTdkOWpUR0R6YTRpNDZGVGZWaVZERlFNWkZ0R0F4c0RWL0lvcjl5QXZiUU12bUJnPT0K",
+  "version": "0.5.0",
+  "notes": "Effects and Grain tabs are split into groups (Glow, Light leak, Lens; Texture, Where it shows). Slider handles are bigger than a slimmer track.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1dWSnF3TitIV3lhT1htLzd0cEdVemNVZzEzejdsSXhwOW5iYkdBbE1kUkJReVhoeC8xOXFRcE1CR2lTR3hPZ1pCdkg0NVdTWEgvK3hITHBkd216MVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkwMTMyCWZpbGU6SHJhaW4uZXhlClgzdlQwVkFLQUNoOFdWT0NFeWEyemRwY21mTEdVbGluNFUyUjFqakh4ekZzNDJ3T2JjWGh1S0oxQjFuVTFtTUVHb1hVd0Jvdzhyb2RlcjB3UXVkc0F3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

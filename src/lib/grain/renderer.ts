@@ -120,6 +120,7 @@ export class GrainRenderer {
 	}
 
 	blank = false;
+	sizeScale = 1;
 
 	load(image: TexImageSource, w: number, h: number, blank = false) {
 		this.blank = blank;
@@ -252,7 +253,7 @@ export class GrainRenderer {
 		const f = p.crop ?? [0, 0, 1, 1];
 		gl.uniform4f(u.uFrame, f[0], f[1], f[2], f[3]);
 		gl.uniform1f(u.uFade, v(p.fade));
-		gl.uniform1f(u.uSize, Math.max(0.3, p.size));
+		gl.uniform1f(u.uSize, Math.max(0.3, p.size * this.sizeScale));
 		gl.uniform1f(u.uAmount, v(p.amount));
 		gl.uniform1f(u.uBlank, this.blank ? 1 : 0);
 		gl.uniform1f(u.uRough, v(p.roughness));

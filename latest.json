@@ -1,6 +1,6 @@
 {
-  "version": "0.7.1",
-  "notes": "copy and paste settings, save all",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2E1QVFodUFmRDAzM2I0TzFUUWJPZmMxbXJmbkxXNkZ3RUN3RHVwdm1rWVp2YSswK0w4QjVuRXpCM3pRcTZMNVhUbnNqU2RYbjRka2I5cmJVMVVEU3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjAzNDc3CWZpbGU6SHJhaW4uZXhlCks3ZThFSmh2YjlQS3NnNHg1cXFnTFloMWZEQW1pMWwwdGF0NXNoRW1UVGV1Z0NvMVhIVE8wMFFMdXJLci9ZOWsrSG1LVFFENGxjTHVEM1N4d2VFb0RRPT0K",
+  "version": "0.7.2",
+  "notes": "export size with grain added after resize",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1FxWk14emxDUW1Zd2xOcnZMbi9aU2d2SDZQWFE0MFNhcTkvYXdRTjlndDY0RTA2UDhrQ1IyaUhyWEZja0V4Y0ppQTloNk82OTRSbjVETTNPQlZaeGd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjAzNzM5CWZpbGU6SHJhaW4uZXhlCkllbmlyWEdmUUg0Rk9zUDNqOSs1TzBzU1UrTWU3ZDlSVGVyeXNIV0Q1RnVqNnZUUmEvWURPKyt1Nkw1R0xzMmZ1UVdHU3EyQWhWWTkvbnhDclF4TUJBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -29,9 +29,10 @@
 		onpasteall?: () => void;
 		onexportall?: (format: 'png' | 'jpeg') => void;
 		exportFormat?: 'png' | 'jpeg';
+		exportLong?: number;
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, exportLong = $bindable(0), oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -163,6 +164,14 @@
 					<span>Save as JPG</span>
 					{#if exportFormat === 'jpeg'}<kbd class="host">Ctrl S</kbd>{/if}
 				</button>
+				<div class="sizes" role="group" aria-label="Export size">
+					<span>Size</span>
+					<span class="opts">
+						{#each [[0, 'Full'], [4096, '4096'], [2048, '2048'], [1080, '1080']] as [v, l]}
+							<button aria-pressed={exportLong === v} onclick={() => (exportLong = v as number)}>{l}</button>
+						{/each}
+					</span>
+				</div>
 				{#if onexportall}
 					<button role="menuitem" class="item" onclick={() => { menuOpen = false; onexportall?.('png'); }}>
 						<span>Save all as PNG</span>
@@ -352,6 +361,35 @@
 		flex: none;
 		border-radius: 50%;
 		corner-shape: round;
+	}
+	.sizes {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 4px 10px;
+		color: var(--ink-2);
+	}
+	.sizes .opts {
+		display: flex;
+		gap: 2px;
+	}
+	.sizes button {
+		padding: 0 8px;
+		height: 26px;
+		border: 0;
+		border-radius: 7px;
+		background: none;
+		color: var(--ink-2);
+		font: inherit;
+		font-size: 13px;
+	}
+	.sizes button:hover {
+		background: rgb(255 255 255 / 0.07);
+	}
+	.sizes button[aria-pressed='true'] {
+		background: rgb(255 255 255 / 0.14);
+		color: var(--ink);
 	}
 	.rule {
 		height: 2px;

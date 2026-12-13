@@ -133,6 +133,7 @@
 	let dropping = $state(false);
 
 	let format = $state<Format>('jpeg');
+	let exportLong = $state(0);
 	let quality = $state(95);
 	let exporting = $state(false);
 
@@ -780,7 +781,7 @@
 		schedule();
 	});
 	$effect(() => {
-		const prefs = { format, collapsed, showLoupe, showHisto, clipWarn, guides };
+		const prefs = { format, exportLong, collapsed, showLoupe, showHisto, clipWarn, guides };
 		try {
 			localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 		} catch {
@@ -791,6 +792,7 @@
 		try {
 			const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
 			if (p.format === 'jpeg' || p.format === 'png') format = p.format;
+			if ([0, 1080, 2048, 4096].includes(p.exportLong)) exportLong = p.exportLong;
 			if (typeof p.collapsed === 'boolean') collapsed = p.collapsed;
 			if (typeof p.showLoupe === 'boolean') showLoupe = p.showLoupe;
 			if (typeof p.showHisto === 'boolean') showHisto = p.showHisto;
@@ -1112,21 +1114,39 @@
 		else zoomTo('fit');
 	}
 
-	function grabPixels(d: Doc, snap: GrainParams) {
+	async function grabPixels(d: Doc, snap: GrainParams) {
 		const r = renderer!;
-		r.process(snap);
-		const full = r.readPixels();
-		const c = snap.crop;
-		const x0 = Math.round(c[0] * d.width);
-		const y0 = Math.round(c[1] * d.height);
-		const w = Math.max(1, Math.min(d.width - x0, Math.round(c[2] * d.width)));
-		const h = Math.max(1, Math.min(d.height - y0, Math.round(c[3] * d.height)));
-		let px = full;
-		if (w !== d.width || h !== d.height) {
-			px = new Uint8Array(w * h * 4);
-			for (let y = 0; y < h; y++) px.set(full.subarray(((y0 + y) * d.width + x0) * 4, ((y0 + y) * d.width + x0 + w) * 4), y * w * 4);
+		const big = Math.max(d.width, d.height);
+		let W = d.width;
+		let H = d.height;
+		const resize = exportLong > 0 && exportLong < big;
+		try {
+			if (resize) {
+				const k = exportLong / big;
+				W = Math.max(1, Math.round(d.width * k));
+				H = Math.max(1, Math.round(d.height * k));
+				const bm = await createImageBitmap(d.bitmap, { resizeWidth: W, resizeHeight: H, resizeQuality: 'high' });
+				r.load(bm, W, H, !!d.blank);
+				bm.close();
+				r.sizeScale = k;
+			}
+			r.process(snap);
+			const full = r.readPixels();
+			const c = snap.crop;
+			const x0 = Math.round(c[0] * W);
+			const y0 = Math.round(c[1] * H);
+			const w = Math.max(1, Math.min(W - x0, Math.round(c[2] * W)));
+			const h = Math.max(1, Math.min(H - y0, Math.round(c[3] * H)));
+			let px = full;
+			if (w !== W || h !== H) {
+				px = new Uint8Array(w * h * 4);
+				for (let y = 0; y < h; y++) px.set(full.subarray(((y0 + y) * W + x0) * 4, ((y0 + y) * W + x0 + w) * 4), y * w * 4);
+			}
+			return { px, w, h };
+		} finally {
+			r.sizeScale = 1;
+			if (resize) r.load(d.bitmap, d.width, d.height, !!d.blank);
 		}
-		return { px, w, h };
 	}
 
 	async function exportAll(f: Format) {
@@ -1143,7 +1163,7 @@
 			for (const d of docs) {
 				renderer.load(d.bitmap, d.width, d.height, !!d.blank);
 				const snap = structuredClone($state.snapshot(d.params)) as GrainParams;
-				const { px, w, h } = grabPixels(d, snap);
+				const { px, w, h } = await grabPixels(d, snap);
 				let name = exportName(d.name, f);
 				for (let n = 2; used.has(name.toLowerCase()); n++) name = exportName(d.name, f).replace(/(\.[^.]+)$/, `-${n}$1`);
 				used.add(name.toLowerCase());
@@ -1186,7 +1206,7 @@
 		exporting = true;
 		try {
 			const snap = $state.snapshot(params) as GrainParams;
-			const { px, w, h } = grabPixels(d, snap);
+			const { px, w, h } = await grabPixels(d, snap);
 			const ok = await save(px, w, h, d.name, format, quality, d.path);
 			if (ok) {
 				d.baseline = JSON.stringify(snap);
@@ -1624,6 +1644,7 @@
 	onpasteall={doc && clipLook && docs.length > 1 ? () => pasteSettings(true) : undefined}
 	onexportall={docs.length > 1 && isTauri() ? exportAll : undefined}
 	exportFormat={format}
+	bind:exportLong
 	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >
 	{#if doc}

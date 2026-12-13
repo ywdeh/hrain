@@ -22,10 +22,16 @@
 		onopen: () => void;
 		onexport?: (format: 'png' | 'jpeg') => void;
 		onnew: () => void;
+		multi?: boolean;
+		canPaste?: boolean;
+		oncopy?: () => void;
+		onpaste?: () => void;
+		onpasteall?: () => void;
+		onexportall?: (format: 'png' | 'jpeg') => void;
 		exportFormat?: 'png' | 'jpeg';
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -157,6 +163,28 @@
 					<span>Save as JPG</span>
 					{#if exportFormat === 'jpeg'}<kbd class="host">Ctrl S</kbd>{/if}
 				</button>
+				{#if onexportall}
+					<button role="menuitem" class="item" onclick={() => { menuOpen = false; onexportall?.('png'); }}>
+						<span>Save all as PNG</span>
+					</button>
+					<button role="menuitem" class="item" onclick={() => { menuOpen = false; onexportall?.('jpeg'); }}>
+						<span>Save all as JPG</span>
+					</button>
+				{/if}
+				<div class="rule" role="separator"></div>
+				<button role="menuitem" class="item" disabled={!oncopy} onclick={() => { menuOpen = false; oncopy?.(); }}>
+					<span>Copy settings</span>
+					<kbd class="host">Ctrl Shift C</kbd>
+				</button>
+				<button role="menuitem" class="item" disabled={!onpaste} onclick={() => { menuOpen = false; onpaste?.(); }}>
+					<span>Paste settings</span>
+					<kbd class="host">Ctrl Shift V</kbd>
+				</button>
+				{#if onpasteall}
+					<button role="menuitem" class="item" onclick={() => { menuOpen = false; onpasteall?.(); }}>
+						<span>Paste settings to all photos</span>
+					</button>
+				{/if}
 				<div class="rule" role="separator"></div>
 				{#if desktop}
 					{#if update}

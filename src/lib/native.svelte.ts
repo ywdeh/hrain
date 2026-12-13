@@ -33,6 +33,6 @@ export function isBrowserKey(e: KeyboardEvent) {
 	const k = e.key.toLowerCase();
 	if (BROWSER_KEYS.has(k)) return true;
 	if (!(e.ctrlKey || e.metaKey)) return false;
-	if (e.shiftKey && (k === 'i' || k === 'c' || k === 'j')) return true;
+	if (e.shiftKey && (k === 'i' || k === 'j')) return true;
 	return BROWSER_CTRL.has(k);
 }

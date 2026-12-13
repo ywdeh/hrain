@@ -162,3 +162,31 @@ export async function save(
 	setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	return true;
 }
+
+export async function pickFolder(): Promise<string | null> {
+	if (!isTauri()) return null;
+	const { open } = await import('@tauri-apps/plugin-dialog');
+	const dir = dirs().save;
+	const picked = await open({ directory: true, defaultPath: dir });
+	if (typeof picked !== 'string') return null;
+	try {
+		localStorage.setItem(DIRS_KEY, JSON.stringify({ ...dirs(), save: picked }));
+	} catch {
+		return picked;
+	}
+	return picked;
+}
+
+export async function saveInto(dir: string, px: Uint8Array, w: number, h: number, filename: string, format: Format, quality: number) {
+	const { invoke } = await import('@tauri-apps/api/core');
+	if (format === 'jpeg') px = flatten(px);
+	await invoke('save_image', px, {
+		headers: {
+			'x-path': encodeURIComponent(`${dir}${sep(dir)}${filename}`),
+			'x-width': String(w),
+			'x-height': String(h),
+			'x-format': format,
+			'x-quality': String(quality)
+		}
+	});
+}

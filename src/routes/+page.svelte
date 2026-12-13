@@ -15,7 +15,7 @@
 		DEFAULTS, BUILT_IN, BANDS, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
 		type GrainParams, type Look, type UserPreset
 	} from '#lib/grain/params.ts';
-	import { decode, save, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
+	import { decode, save, pickFolder, saveInto, exportName, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
 	import { prepareWindow, windowReady, systemMenu, isBrowserKey } from '#lib/native.svelte.ts';
 	import { loadRecent, storeRecent, addRecent, removeRecent, thumbnail, type Recent } from '#lib/recent.ts';
 	import Slider from '#lib/ui/Slider.svelte';
@@ -1112,24 +1112,81 @@
 		else zoomTo('fit');
 	}
 
+	function grabPixels(d: Doc, snap: GrainParams) {
+		const r = renderer!;
+		r.process(snap);
+		const full = r.readPixels();
+		const c = snap.crop;
+		const x0 = Math.round(c[0] * d.width);
+		const y0 = Math.round(c[1] * d.height);
+		const w = Math.max(1, Math.min(d.width - x0, Math.round(c[2] * d.width)));
+		const h = Math.max(1, Math.min(d.height - y0, Math.round(c[3] * d.height)));
+		let px = full;
+		if (w !== d.width || h !== d.height) {
+			px = new Uint8Array(w * h * 4);
+			for (let y = 0; y < h; y++) px.set(full.subarray(((y0 + y) * d.width + x0) * 4, ((y0 + y) * d.width + x0 + w) * 4), y * w * 4);
+		}
+		return { px, w, h };
+	}
+
+	async function exportAll(f: Format) {
+		if (!renderer || exporting || docs.length < 2) return;
+		const dir = await pickFolder();
+		if (!dir) return;
+		exporting = true;
+		commitHistory();
+		stash();
+		const keep = activeId;
+		const used = new Set<string>();
+		let done = 0;
+		try {
+			for (const d of docs) {
+				renderer.load(d.bitmap, d.width, d.height, !!d.blank);
+				const snap = structuredClone($state.snapshot(d.params)) as GrainParams;
+				const { px, w, h } = grabPixels(d, snap);
+				let name = exportName(d.name, f);
+				for (let n = 2; used.has(name.toLowerCase()); n++) name = exportName(d.name, f).replace(/(\.[^.]+)$/, `-${n}$1`);
+				used.add(name.toLowerCase());
+				await saveInto(dir, px, w, h, name, f, quality);
+				d.baseline = JSON.stringify(snap);
+				done++;
+			}
+			toast(`Saved ${done} photos`);
+		} catch (err) {
+			toast(`Export failed. ${err instanceof Error ? err.message : String(err)}`, 'error');
+		} finally {
+			const back = docs.find((x) => x.id === keep);
+			if (back) renderer.load(back.bitmap, back.width, back.height, !!back.blank);
+			docs = [...docs];
+			exporting = false;
+			schedule(true);
+		}
+	}
+
+	let clipLook = $state.raw<Look | null>(null);
+	function copySettings() {
+		if (!doc) return;
+		clipLook = toLook($state.snapshot(params) as GrainParams);
+		toast('Settings copied');
+	}
+	function pasteSettings(all = false) {
+		if (!doc || !clipLook) return;
+		const look = clipLook;
+		if (all) {
+			for (const d of docs) if (d.id !== activeId) applyLook(d.params, look, true);
+			docs = [...docs];
+		}
+		applyLook(params, look, true);
+		toast(all && docs.length > 1 ? `Settings pasted to ${docs.length} photos` : 'Settings pasted');
+	}
+
 	async function exportImage(): Promise<boolean> {
 		const d = doc;
 		if (!renderer || !d || exporting) return false;
 		exporting = true;
 		try {
 			const snap = $state.snapshot(params) as GrainParams;
-			renderer.process(snap);
-			const full = renderer.readPixels();
-			const c = snap.crop;
-			const x0 = Math.round(c[0] * d.width);
-			const y0 = Math.round(c[1] * d.height);
-			const w = Math.max(1, Math.min(d.width - x0, Math.round(c[2] * d.width)));
-			const h = Math.max(1, Math.min(d.height - y0, Math.round(c[3] * d.height)));
-			let px = full;
-			if (w !== d.width || h !== d.height) {
-				px = new Uint8Array(w * h * 4);
-				for (let y = 0; y < h; y++) px.set(full.subarray(((y0 + y) * d.width + x0) * 4, ((y0 + y) * d.width + x0 + w) * 4), y * w * 4);
-			}
+			const { px, w, h } = grabPixels(d, snap);
 			const ok = await save(px, w, h, d.name, format, quality, d.path);
 			if (ok) {
 				d.baseline = JSON.stringify(snap);
@@ -1296,6 +1353,10 @@
 		} else if (mod && key === 'w') {
 			e.preventDefault();
 			if (activeId !== null) requestClose(activeId);
+		} else if (mod && e.shiftKey && !typing && (key === 'c' || key === 'v')) {
+			e.preventDefault();
+			if (key === 'c') copySettings();
+			else pasteSettings();
 		} else if (mod && (e.key === 'Tab' || e.key === 'PageDown' || e.key === 'PageUp')) {
 			e.preventDefault();
 			if (docs.length < 2) return;
@@ -1556,6 +1617,12 @@
 	onclose={requestClose}
 	onopen={openDialog}
 	onnew={() => (making = true)}
+	multi={docs.length > 1}
+	canPaste={!!clipLook}
+	oncopy={doc ? copySettings : undefined}
+	onpaste={doc && clipLook ? () => pasteSettings() : undefined}
+	onpasteall={doc && clipLook && docs.length > 1 ? () => pasteSettings(true) : undefined}
+	onexportall={docs.length > 1 && isTauri() ? exportAll : undefined}
 	exportFormat={format}
 	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >

@@ -1,6 +1,6 @@
 {
-  "version": "0.6.8",
-  "notes": "Slider handles cut a soft gap in the track. Settings regrouped into five tabs. Text sizes follow Windows. Connect AI app: hrain can be driven by any MCP app on this computer.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JobmVZZzNRWm1lbFl1RVpGZVN0d3ROYnkxNVlnK05XWnZ5WEZIM0hLekV2RXdKa2ljb1IvbXFYSkJ1bWlkM0tLbkxSOEhRakdHOThkc29VVkhiZ3dZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjAxNTU4CWZpbGU6SHJhaW4uZXhlCklTUys0WVlmZ0hkTTVxeG9uUmZaVGhjSityUnBZSnhXQXlDR3NBTW1QUTAzTXZ4dVJUTm9xNm5HenhuY1lEaDlzblNJNHcrVDhPNmNkZi96b1lESUJ3PT0K",
+  "version": "0.6.9",
+  "notes": "before and after split (S), brighter tint tracks",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1h5NHNLT1I3eDJJNE9FT0hac1JqWWZ5eEVyYjVTOUNJKzVLQmFueFZod3czZStYZGMrWUI3VTVtb2Y3dE56bVhXMTNYRERsdTY5aVFJNGFuek1UZEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjAyMDkzCWZpbGU6SHJhaW4uZXhlCnZZOGJPUmVJK0dBVE9GQU92N0dSKzY0V1B2TGdIdTNIdzRtamdqeFlLa09IZDBqOHBYTjVuSDNmVWoxTGNuY3VYYm5sUHdVUXlpTDBWdi8wNUdsREF3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

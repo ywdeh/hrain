@@ -3,7 +3,7 @@
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
 		Sun, Blend as BlendIcon, PaintBucket, Orbit, CircleDotDashed, Lock, LockOpen,
-		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
+		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
@@ -142,6 +142,8 @@
 	let showHisto = $state(false);
 	let clipWarn = $state(false);
 	let monoView = $state(false);
+	let splitView = $state(false);
+	let splitAt = $state(0.5);
 	let guides = $state<Guides>('off');
 	let histCanvas = $state<HTMLCanvasElement>();
 	let guidesEl = $state<HTMLDivElement>();
@@ -614,7 +616,7 @@
 			const l = loupeEl.getBoundingClientRect();
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });
 		}
-		renderer.draw(views, comparing, glass, { clip: clipWarn && !comparing, mono: monoView, band: comparing ? null : mixPicking ? mixUnder : (mixHover ?? null) });
+		renderer.draw(views, comparing, glass, { clip: clipWarn && !comparing, mono: monoView, split: splitView && !cropping && !comparing ? splitAt : null, band: comparing ? null : mixPicking ? mixUnder : (mixHover ?? null) });
 	}
 
 	function placeGuides() {
@@ -677,6 +679,23 @@
 			ctx.lineTo(W, t);
 			ctx.fill();
 		}
+	}
+
+	function dragSplit(e: PointerEvent) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		const el = e.currentTarget as HTMLElement;
+		el.setPointerCapture(e.pointerId);
+		const move = (ev: PointerEvent) => (splitAt = Math.min(0.98, Math.max(0.02, ev.clientX / window.innerWidth)));
+		const up = () => {
+			el.removeEventListener('pointermove', move);
+			el.removeEventListener('pointerup', up);
+			el.removeEventListener('pointercancel', up);
+		};
+		el.addEventListener('pointermove', move);
+		el.addEventListener('pointerup', up);
+		el.addEventListener('pointercancel', up);
+		move(e);
 	}
 
 	const sameDoc = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -746,7 +765,7 @@
 		schedule();
 	});
 	$effect(() => {
-		void clipWarn, monoView, guides, guidesEl;
+		void clipWarn, monoView, splitView, splitAt, cropping, guides, guidesEl;
 		schedule();
 	});
 	$effect(() => {
@@ -1318,6 +1337,7 @@
 			if (key === 'i') showHisto = !showHisto;
 			if (key === 'j') clipWarn = !clipWarn;
 			if (key === 'm') monoView = !monoView;
+			if (key === 's' && !mod) splitView = !splitView;
 			if (key === 'g') {
 				const i = GUIDES.findIndex((g) => g.id === guides);
 				guides = GUIDES[(i + 1) % GUIDES.length].id;
@@ -1529,7 +1549,7 @@
 	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >
 	{#if doc}
-		<ViewMenu bind:loupe={showLoupe} bind:histogram={showHisto} bind:clip={clipWarn} bind:mono={monoView} bind:guides />
+		<ViewMenu bind:loupe={showLoupe} bind:histogram={showHisto} bind:clip={clipWarn} bind:mono={monoView} bind:split={splitView} bind:guides />
 		<div class="seg" role="group" aria-label="Zoom">
 			<button aria-pressed={zoom === 'fit'} title="Fit to window (Ctrl+0)" onclick={() => zoomTo('fit')}>Fit</button>
 			<button aria-pressed={zoom !== 'fit'} title="Actual size (Z)" onclick={() => zoomTo(1)}>{zoom === 'fit' ? '100%' : zoomLabel}</button>
@@ -1549,6 +1569,29 @@
 		</button>
 	{/if}
 </TitleBar>
+
+{#if doc && splitView && !cropping}
+	<div
+		class="split"
+		style="left: {splitAt * 100}%"
+		role="slider"
+		tabindex="0"
+		aria-label="Before and after divider"
+		aria-valuemin={0}
+		aria-valuemax={100}
+		aria-valuenow={Math.round(splitAt * 100)}
+		onpointerdown={dragSplit}
+		onkeydown={(e) => {
+			if (e.key === 'ArrowLeft') splitAt = Math.max(0.02, splitAt - 0.02);
+			if (e.key === 'ArrowRight') splitAt = Math.min(0.98, splitAt + 0.02);
+		}}
+	>
+		<span class="split-line"></span>
+		<span class="split-grip"><ChevronLeft size={14} strokeWidth={2.2} /><ChevronRight size={14} strokeWidth={2.2} /></span>
+		<span class="split-tag left">Before</span>
+		<span class="split-tag right">After</span>
+	</div>
+{/if}
 
 {#if doc && showLoupe && lockMode !== 'follow' && !cropping}
 	<div class="lock-mark" class:placing={lockMode === 'placing'} bind:this={lockMark} aria-hidden="true"></div>
@@ -2419,6 +2462,62 @@
 	.seg button:focus-visible {
 		outline: 2px solid var(--focus);
 		outline-offset: 0;
+	}
+	.split {
+		position: fixed;
+		top: 42px;
+		bottom: 0;
+		z-index: 3;
+		width: 28px;
+		margin-left: -14px;
+		cursor: ew-resize;
+		touch-action: none;
+		outline: none;
+	}
+	.split-line {
+		position: absolute;
+		left: 13px;
+		top: 0;
+		bottom: 0;
+		width: 2px;
+		background: rgb(255 255 255 / 0.85);
+	}
+	.split-grip {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		display: flex;
+		align-items: center;
+		width: 28px;
+		height: 36px;
+		margin: -18px 0 0 -14px;
+		justify-content: center;
+		border-radius: 10px;
+		background: #dcdcdc;
+		color: #161616;
+	}
+	.split-grip :global(svg) {
+		margin: 0 -3px;
+	}
+	.split:focus-visible .split-grip {
+		outline: 2px solid var(--focus);
+		outline-offset: 0;
+	}
+	.split-tag {
+		position: absolute;
+		top: 54px;
+		padding: 3px 9px;
+		border-radius: 8px;
+		background: rgb(20 20 20 / 0.7);
+		color: var(--ink-2);
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	.split-tag.left {
+		right: 22px;
+	}
+	.split-tag.right {
+		left: 22px;
 	}
 	.cropbar {
 		position: fixed;

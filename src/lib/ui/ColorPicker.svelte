@@ -210,7 +210,7 @@
 		flex: none;
 		width: 26px;
 		height: 26px;
-		margin: -3px 0;
+		margin: -3px 0 -3px -3px;
 		padding: 3px;
 		border: 0;
 		border-radius: 9px;

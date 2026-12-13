@@ -20,19 +20,21 @@
 		histogram: boolean;
 		clip: boolean;
 		mono: boolean;
+		split: boolean;
 		guides: Guides;
 	}
-	let { loupe = $bindable(), histogram = $bindable(), clip = $bindable(), mono = $bindable(), guides = $bindable() }: Props = $props();
+	let { loupe = $bindable(), histogram = $bindable(), clip = $bindable(), mono = $bindable(), split = $bindable(), guides = $bindable() }: Props = $props();
 
 	let open = $state(false);
 	let root: HTMLDivElement;
 	const toggles = $derived([
+		{ label: 'Before and after', key: 'S', on: split, flip: () => (split = !split), tip: 'Drag the divider across the photo. The left side is the original, the right side has your edits. Hold \\ to see the whole original.' },
 		{ label: 'Loupe', key: 'L', on: loupe, flip: () => (loupe = !loupe), tip: 'Shows the grain up close while the photo fits the window. Judge grain here, not in the zoomed-out view. Drag it to any corner.' },
 		{ label: 'Histogram', key: 'I', on: histogram, flip: () => (histogram = !histogram), tip: 'Tones from black on the left to white on the right. A tall spike pressed against either edge means detail is being lost there.' },
 		{ label: 'Clipping warning', key: 'J', on: clip, flip: () => (clip = !clip), tip: 'Red marks blown-out highlights, blue marks crushed blacks. Pull Whites or Highlights down until the red goes away.' },
 		{ label: 'Black and white preview', key: 'M', on: mono, flip: () => (mono = !mono), tip: 'Hides colour so you can judge contrast and grain on their own. It does not change the export.' }
 	]);
-	const active = $derived(histogram || clip || mono || guides !== 'off');
+	const active = $derived(split || histogram || clip || mono || guides !== 'off');
 </script>
 
 <svelte:window

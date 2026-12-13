@@ -14,7 +14,8 @@
 
 <Slider
 	{label}
-	track="linear-gradient(to right, #6f6f6f, {color})"
+	track="linear-gradient(to right, #2c2c2c, {color})"
+	dim={0.2}
 	bind:value={amount}
 	min={0}
 	max={100}

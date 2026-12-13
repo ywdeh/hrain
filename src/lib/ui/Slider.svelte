@@ -14,6 +14,7 @@
 		digits?: number;
 		hint?: string;
 		track?: string;
+		dim?: number;
 		changed?: boolean;
 		onreset?: () => void;
 	}
@@ -21,6 +22,7 @@
 		lead,
 		label,
 		track,
+		dim = 0.62,
 		value = $bindable(),
 		min,
 		max,
@@ -162,7 +164,7 @@
 	<div
 		class="rail"
 		class:tinted={!!track}
-		style="--f: {(value - min) / (max - min)}; --fill: {track ? `linear-gradient(rgb(30 30 30 / 0.62), rgb(30 30 30 / 0.62)), ${track}` : fill}"
+		style="--f: {(value - min) / (max - min)}; --fill: {track ? `linear-gradient(rgb(30 30 30 / ${dim}), rgb(30 30 30 / ${dim})), ${track}` : fill}"
 	>
 		<input
 			{id}

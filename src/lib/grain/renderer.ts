@@ -98,7 +98,7 @@ export class GrainRenderer {
 			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal', 'uCA', 'uEdge', 'uLeak', 'uLeakPos', 'uFish', 'uGrainBlend', 'uLeakBlend', 'uGlowBlend'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
-			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop', 'uOrig', 'uBand', 'uBandHue', 'uBandWidth', 'uNeutral'
+			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop', 'uOrig', 'uBand', 'uBandHue', 'uBandWidth', 'uNeutral', 'uSplit'
 		]);
 		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
 		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius', 'uAlpha']);
@@ -337,7 +337,7 @@ export class GrainRenderer {
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 
-	draw(views: View[], original = false, glass: Glass[] = [], look: { clip?: boolean; mono?: boolean; band?: number | null } = {}) {
+	draw(views: View[], original = false, glass: Glass[] = [], look: { clip?: boolean; mono?: boolean; band?: number | null; split?: number | null } = {}) {
 		const gl = this.gl;
 		const { width, height } = this.canvas;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -363,6 +363,7 @@ export class GrainRenderer {
 			gl.uniform1i(this.disp.u.uOrig, 1);
 			gl.activeTexture(gl.TEXTURE0);
 			gl.uniform1f(this.disp.u.uNeutral, this.blank ? 1 : 0);
+			gl.uniform1f(this.disp.u.uSplit, look.split ?? -1);
 			const b = look.band ?? null;
 			gl.uniform1f(this.disp.u.uBand, b === null ? 0 : 1);
 			gl.uniform1f(this.disp.u.uBandHue, b === null ? 0 : BANDS[b].hue);
@@ -421,6 +422,7 @@ export class GrainRenderer {
 			bindDisplay();
 		}
 
+		gl.uniform1f(this.disp.u.uSplit, -1);
 		for (const v of views.slice(1)) this.drawView(v, height, 1, none);
 		gl.disable(gl.SCISSOR_TEST);
 	}

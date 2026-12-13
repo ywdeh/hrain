@@ -216,35 +216,29 @@
 	.reset {
 		position: absolute;
 		right: 100%;
-		top: 0;
-		bottom: 0;
+		top: -4px;
+		bottom: -4px;
 		display: flex;
 		align-items: center;
-		margin-right: 4px;
-		padding: 0 6px;
+		margin-right: 6px;
+		padding: 0 12px;
 		border: 0;
-		border-radius: 6px;
-		background: none;
-		color: var(--ink-3);
+		border-radius: 8px;
+		background: rgb(255 255 255 / 0.07);
+		color: var(--ink-2);
 		font: inherit;
-		font-size: 12px;
+		font-size: 13px;
 		line-height: inherit;
-		font-weight: 430;
-		font-variation-settings: 'wght' 430;
+		font-weight: 480;
+		font-variation-settings: 'wght' 480;
 		white-space: nowrap;
-		opacity: 0;
 		transition:
-			opacity 0.12s ease-out,
 			background-color 0.12s ease-out,
 			color 0.12s ease-out;
 	}
-	.row:hover .reset,
-	.reset:focus-visible {
-		opacity: 1;
-	}
 	.reset:hover {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.08);
+		background: rgb(255 255 255 / 0.15);
 	}
 	.reset:focus-visible {
 		outline: 2px solid var(--focus);

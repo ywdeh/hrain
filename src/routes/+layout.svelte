@@ -88,6 +88,9 @@
 	:global(button) {
 		text-transform: inherit;
 	}
+	:global(kbd) {
+		text-transform: uppercase;
+	}
 	:global([data-keep-case]) {
 		text-transform: none;
 	}

@@ -144,6 +144,7 @@
 	let monoView = $state(false);
 	let splitView = $state(false);
 	let splitAt = $state(0.5);
+	let splitBox = $state({ left: 0, top: 0, width: 0, height: 0 });
 	let guides = $state<Guides>('off');
 	let histCanvas = $state<HTMLCanvasElement>();
 	let guidesEl = $state<HTMLDivElement>();
@@ -595,6 +596,16 @@
 			};
 			if (Object.entries(next).some(([k, v]) => Math.abs(v - cropRect[k as keyof typeof next]) > 0.25)) cropRect = next;
 		}
+		if (splitView) {
+			const z = currentZoom() / d;
+			const next = {
+				left: window.innerWidth / 2 - center.x * z,
+				top: window.innerHeight / 2 - center.y * z,
+				width: doc.width * z,
+				height: doc.height * z
+			};
+			if (Object.entries(next).some(([k, v]) => Math.abs(v - splitBox[k as keyof typeof next]) > 0.25)) splitBox = next;
+		}
 		const views: View[] = [{ x: 0, y: 0, w: cw, h: ch, zoom: currentZoom(), cx: center.x, cy: center.y }];
 		const glass: Glass[] = [];
 		let animating = false;
@@ -686,7 +697,7 @@
 		e.preventDefault();
 		const el = e.currentTarget as HTMLElement;
 		el.setPointerCapture(e.pointerId);
-		const move = (ev: PointerEvent) => (splitAt = Math.min(0.98, Math.max(0.02, ev.clientX / window.innerWidth)));
+		const move = (ev: PointerEvent) => (splitAt = Math.min(1, Math.max(0, (ev.clientX - splitBox.left) / splitBox.width)));
 		const up = () => {
 			el.removeEventListener('pointermove', move);
 			el.removeEventListener('pointerup', up);
@@ -1573,7 +1584,7 @@
 {#if doc && splitView && !cropping}
 	<div
 		class="split"
-		style="left: {splitAt * 100}%"
+		style="left: {splitBox.left + splitAt * splitBox.width}px; top: {Math.max(42, splitBox.top)}px; height: {Math.min(window.innerHeight, splitBox.top + splitBox.height) - Math.max(42, splitBox.top)}px"
 		role="slider"
 		tabindex="0"
 		aria-label="Before and after divider"
@@ -1582,14 +1593,12 @@
 		aria-valuenow={Math.round(splitAt * 100)}
 		onpointerdown={dragSplit}
 		onkeydown={(e) => {
-			if (e.key === 'ArrowLeft') splitAt = Math.max(0.02, splitAt - 0.02);
-			if (e.key === 'ArrowRight') splitAt = Math.min(0.98, splitAt + 0.02);
+			if (e.key === 'ArrowLeft') splitAt = Math.max(0, splitAt - 0.02);
+			if (e.key === 'ArrowRight') splitAt = Math.min(1, splitAt + 0.02);
 		}}
 	>
 		<span class="split-line"></span>
 		<span class="split-grip"><ChevronLeft size={14} strokeWidth={2.2} /><ChevronRight size={14} strokeWidth={2.2} /></span>
-		<span class="split-tag left">Before</span>
-		<span class="split-tag right">After</span>
 	</div>
 {/if}
 
@@ -2465,8 +2474,6 @@
 	}
 	.split {
 		position: fixed;
-		top: 42px;
-		bottom: 0;
 		z-index: 3;
 		width: 28px;
 		margin-left: -14px;
@@ -2502,22 +2509,6 @@
 	.split:focus-visible .split-grip {
 		outline: 2px solid var(--focus);
 		outline-offset: 0;
-	}
-	.split-tag {
-		position: absolute;
-		top: 54px;
-		padding: 3px 9px;
-		border-radius: 8px;
-		background: rgb(20 20 20 / 0.7);
-		color: var(--ink-2);
-		font-size: 12px;
-		white-space: nowrap;
-	}
-	.split-tag.left {
-		right: 22px;
-	}
-	.split-tag.right {
-		left: 22px;
 	}
 	.cropbar {
 		position: fixed;

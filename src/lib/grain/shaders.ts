@@ -364,7 +364,7 @@ void main() {
 		return;
 	}
 	vec4 t = texture(uTex, img / uImgSize);
-	if (uSplit >= 0.0 && local.x < uSplit * uViewSize.x) t = texture(uOrig, img / uImgSize);
+	if (uSplit >= 0.0 && img.x < uSplit * uImgSize.x) t = texture(uOrig, img / uImgSize);
 	vec3 c = t.rgb;
 	if (uMono > 0.5) c = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));
 	if (uClip > 0.5) {

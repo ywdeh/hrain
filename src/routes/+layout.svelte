@@ -33,8 +33,8 @@
 <style>
 	:global(:root) {
 		--bg: #141414;
-		--glass: rgb(26 26 26 / 0.62);
-		--glass-strong: rgb(30 30 30 / 0.86);
+		--glass: rgb(24 24 24 / 0.8);
+		--glass-strong: rgb(28 28 28 / 0.9);
 		--bg-solid: #1e1e1e;
 		--line: rgb(255 255 255 / 0.08);
 		--stroke: 2px;

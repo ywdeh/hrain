@@ -37,6 +37,7 @@
 		width: number;
 		height: number;
 		scaledFrom?: [number, number];
+		blank?: boolean;
 		params: GrainParams;
 		baseline: string;
 		past: string[];
@@ -760,7 +761,7 @@
 		stash();
 		const d = docs.find((x) => x.id === id);
 		if (!d || !renderer) return;
-		renderer.load(d.bitmap, d.width, d.height);
+		renderer.load(d.bitmap, d.width, d.height, !!d.blank);
 		activeId = id;
 		params = structuredClone(d.params);
 		zoom = d.zoom;
@@ -906,20 +907,18 @@
 		if (lastId !== null) activate(lastId);
 	}
 
-	async function createCanvas(w: number, h: number, color: string) {
+	async function createCanvas(w: number, h: number) {
 		making = false;
 		if (!renderer) return;
 		const c = new OffscreenCanvas(w, h);
-		const ctx = c.getContext('2d');
-		if (!ctx) return;
-		ctx.fillStyle = color;
-		ctx.fillRect(0, 0, w, h);
+		c.getContext('2d')?.clearRect(0, 0, w, h);
 		const bitmap = await createImageBitmap(c);
 		const start = { ...fresh(), amount: 16 };
 		const d: Doc = {
 			id: nextId++,
 			name: `canvas ${++canvasCount}.png`,
 			bitmap,
+			blank: true,
 			width: w,
 			height: h,
 			params: start,

@@ -1,6 +1,6 @@
 {
-  "version": "0.5.8",
-  "notes": "PNG transparency is kept, with a checkerboard behind it. New canvas (Ctrl+N) to make grain from scratch. Smoother sliders. Pin the loupe by choosing a spot with the pointer and clicking. Colour mixer: hover a swatch to see which colours it changes, or pick a colour from the photo.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1krcVVlMWJJYmF0MzNWL1BWaTA0aGdGdkRQSGh5MFViemJ4aUU0TlpzT0xZRzFYb1ByWU5XaWZHc2xuN0ZnUzkvWDE3UFhoMW1DM2QyQ2pXcVkzY1FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk0NzU5CWZpbGU6SHJhaW4uZXhlCnMwT1lyR3hISjVERlhWTDRvQWNlQ1VZQXFnMHZyZVI5VnRMNVlCMjNuUytPeHVTS2dxNTRPY0NQeCtDWXNIeHZUR0JqYzdJeXU2d0ZJR1BLS01Wd0FRPT0K",
+  "version": "0.5.9",
+  "notes": "New canvas is simpler and starts transparent: grain saves as a transparent PNG you can lay over anything. Panels are more opaque over bright photos.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1NtcFJvS0NlUVB2RTJrY091QW9LblptcHZPcW5OcGREU3hhUzAzTmxhaHFMcUFBcXBCdGtsNnVqUWN1eTJsdEJqdVRTU2FTcTQ0aCtFa1NPT1A3SWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk1MTU3CWZpbGU6SHJhaW4uZXhlCndHYWlwUlJ1dnZQUjd3ejBBMXFiSjI2U3NiMWFGTTIzTXR0aE5Hbjg0RExjOWtadk5vNWJhaWtXZ05CVHdYaXZDdWM1ZWZXTXpnY1ZHaXBsNXpLOEJnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -94,11 +94,11 @@ export class GrainRenderer {
 		this.proc = program(gl, PROCESS_FRAG, [
 			'uSrc', 'uImg', 'uExposure', 'uContrast', 'uHigh', 'uShad', 'uWhites', 'uBlacks',
 			'uTemp', 'uTintWB', 'uVibrance', 'uSat', 'uMix', 'uClarity', 'uSharpen', 'uClarityLod',
-			'uVignette', 'uFrame', 'uFade', 'uSize', 'uAmount', 'uRough', 'uSoft', 'uColor', 'uResp', 'uSeed',
+			'uVignette', 'uFrame', 'uFade', 'uSize', 'uAmount', 'uBlank', 'uRough', 'uSoft', 'uColor', 'uResp', 'uSeed',
 			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal', 'uCA', 'uEdge', 'uLeak', 'uLeakPos', 'uFish'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
-			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop', 'uOrig', 'uBand', 'uBandHue', 'uBandWidth'
+			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop', 'uOrig', 'uBand', 'uBandHue', 'uBandWidth', 'uNeutral'
 		]);
 		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
 		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius', 'uAlpha']);
@@ -119,7 +119,10 @@ export class GrainRenderer {
 		return t;
 	}
 
-	load(image: TexImageSource, w: number, h: number) {
+	blank = false;
+
+	load(image: TexImageSource, w: number, h: number, blank = false) {
+		this.blank = blank;
 		const gl = this.gl;
 		this.release();
 		this.width = w;
@@ -251,6 +254,7 @@ export class GrainRenderer {
 		gl.uniform1f(u.uFade, v(p.fade));
 		gl.uniform1f(u.uSize, Math.max(0.3, p.size));
 		gl.uniform1f(u.uAmount, v(p.amount));
+		gl.uniform1f(u.uBlank, this.blank ? 1 : 0);
 		gl.uniform1f(u.uRough, v(p.roughness));
 		gl.uniform1f(u.uSoft, v(p.softness));
 		gl.uniform1f(u.uColor, v(p.color));
@@ -355,6 +359,7 @@ export class GrainRenderer {
 			gl.bindTexture(gl.TEXTURE_2D, this.src);
 			gl.uniform1i(this.disp.u.uOrig, 1);
 			gl.activeTexture(gl.TEXTURE0);
+			gl.uniform1f(this.disp.u.uNeutral, this.blank ? 1 : 0);
 			const b = look.band ?? null;
 			gl.uniform1f(this.disp.u.uBand, b === null ? 0 : 1);
 			gl.uniform1f(this.disp.u.uBandHue, b === null ? 0 : BANDS[b].hue);

@@ -2,11 +2,10 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { motion } from '#lib/toast.svelte.ts';
-	import ColorPicker from './ColorPicker.svelte';
 
 	interface Props {
 		max: number;
-		oncreate: (w: number, h: number, color: string) => void;
+		oncreate: (w: number, h: number) => void;
 		oncancel: () => void;
 	}
 	let { max, oncreate, oncancel }: Props = $props();
@@ -17,15 +16,9 @@
 		{ label: '1:1', w: 2048, h: 2048 },
 		{ label: '16:9', w: 3840, h: 2160 }
 	];
-	const TONES = [
-		{ label: 'Grey', c: '#808080' },
-		{ label: 'Black', c: '#000000' },
-		{ label: 'White', c: '#ffffff' }
-	];
 
 	let w = $state('3000');
 	let h = $state('2000');
-	let color = $state('#808080');
 	let box: HTMLDivElement;
 	const id = $props.id();
 
@@ -35,7 +28,7 @@
 	onMount(() => box.querySelector<HTMLInputElement>('input')?.focus());
 
 	function create() {
-		if (valid) oncreate(num(w), num(h), color);
+		if (valid) oncreate(num(w), num(h));
 	}
 
 	function onkey(e: KeyboardEvent) {
@@ -68,18 +61,6 @@
 				<button aria-pressed={num(w) === s.w && num(h) === s.h} onclick={() => ((w = String(s.w)), (h = String(s.h)))}>{s.label}</button>
 			{/each}
 		</div>
-
-		<div class="row">
-			<span class="label">Fill</span>
-			<div class="fill">
-				{#each TONES as t}
-					<button class="tone" aria-pressed={color.toLowerCase() === t.c} onclick={() => (color = t.c)}>{t.label}</button>
-				{/each}
-				<ColorPicker bind:color label="Fill colour" />
-			</div>
-		</div>
-
-		<p class="note">Grey shows grain best. Black and white hide it in the darkest and brightest areas</p>
 
 		<div class="actions">
 			<button class="plain" onclick={oncancel}>Cancel</button>
@@ -141,14 +122,12 @@
 		text-align: center;
 		font-variant-numeric: tabular-nums;
 	}
-	.chips,
-	.fill {
+	.chips {
 		display: flex;
 		align-items: center;
 		gap: 6px;
 	}
-	.chips button,
-	.tone {
+	.chips button {
 		height: 30px;
 		padding: 0 12px;
 		border: 0;
@@ -159,20 +138,13 @@
 	.chips button {
 		flex: 1;
 	}
-	.chips button:hover,
-	.tone:hover {
+	.chips button:hover {
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.09);
 	}
-	.chips button[aria-pressed='true'],
-	.tone[aria-pressed='true'] {
+	.chips button[aria-pressed='true'] {
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.14);
-	}
-	.note {
-		margin: 0;
-		font-size: 13px;
-		color: var(--ink-3);
 	}
 	.actions {
 		display: flex;

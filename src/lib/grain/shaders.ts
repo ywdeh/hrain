@@ -33,6 +33,7 @@ uniform float uFade;
 
 uniform float uSize;
 uniform float uAmount;
+uniform float uBlank;
 uniform float uRough;
 uniform float uSoft;
 uniform float uColor;
@@ -241,6 +242,12 @@ void main() {
 
 	L = dot(c, LUMA);
 	float w = dot(uResp, vec3((1.0 - L) * (1.0 - L), 2.0 * L * (1.0 - L), L * L));
+	if (uBlank > 0.5) {
+		vec3 e = g * (uAmount * 0.128 * dot(uResp, vec3(0.25, 0.5, 0.25)));
+		float a = clamp(max(abs(e.r), max(abs(e.g), abs(e.b))) * 2.0, 0.0, 1.0);
+		outColor = vec4(a > 0.0 ? clamp(0.5 + e / a, 0.0, 1.0) : vec3(0.5), a);
+		return;
+	}
 	c += g * (uAmount * 0.128 * w);
 
 	outColor = vec4(clamp(c, 0.0, 1.0), src.a);
@@ -263,6 +270,7 @@ uniform sampler2D uOrig;
 uniform float uBand;
 uniform float uBandHue;
 uniform float uBandWidth;
+uniform float uNeutral;
 
 out vec4 outColor;
 
@@ -303,7 +311,7 @@ void main() {
 		c = mix(dim, c, w);
 	}
 	vec2 cell = floor(local / 8.0);
-	vec3 board = mod(cell.x + cell.y, 2.0) < 1.0 ? vec3(0.17) : vec3(0.23);
+	vec3 board = uNeutral > 0.5 ? vec3(0.5) : mod(cell.x + cell.y, 2.0) < 1.0 ? vec3(0.17) : vec3(0.23);
 	outColor = vec4(mix(board, c, t.a), 1.0);
 }`;
 

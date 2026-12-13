@@ -255,6 +255,7 @@ uniform sampler2D uTex;
 uniform vec2 uCanvas;
 uniform vec4 uRect;
 uniform float uRadius;
+uniform float uAlpha;
 
 out vec4 outColor;
 
@@ -265,5 +266,5 @@ void main() {
 	vec2 m = max(q, 0.0) / max(uRadius, 0.001);
 	float corner = pow(pow(m.x, 4.0) + pow(m.y, 4.0), 0.25);
 	if (q.x > 0.0 && q.y > 0.0 ? corner > 1.0 : max(q.x, q.y) > uRadius) discard;
-	outColor = vec4(texture(uTex, p / uCanvas).rgb, 1.0);
+	outColor = vec4(texture(uTex, p / uCanvas).rgb, uAlpha);
 }`;

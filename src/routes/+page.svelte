@@ -298,12 +298,21 @@
 		placeGuides();
 		const views: View[] = [{ x: 0, y: 0, w: cw, h: ch, zoom: currentZoom(), cx: center.x, cy: center.y }];
 		const glass: Glass[] = [];
+		let animating = false;
 		for (const el of document.querySelectorAll<HTMLElement>('[data-glass]')) {
 			const r = el.getBoundingClientRect();
-			if (r.width < 1 || r.height < 1 || el.closest('.idle')) continue;
+			if (r.width < 1 || r.height < 1) continue;
+			let a = 1;
+			for (let n: HTMLElement | null = el; n && a > 0; n = n.parentElement) {
+				const cs = getComputedStyle(n);
+				a *= cs.visibility === 'hidden' && n === el ? 0 : parseFloat(cs.opacity);
+				if (n.getAnimations().some((x) => x.playState === 'running')) animating = true;
+			}
+			if (a <= 0.01) continue;
 			const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-			glass.push({ x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, r: radius * d });
+			glass.push({ x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, r: radius * d, a });
 		}
+		if (animating) schedule();
 		if (showLoupe && loupeEl) {
 			const l = loupeEl.getBoundingClientRect();
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });

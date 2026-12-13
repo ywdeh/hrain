@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { RotateCcw } from '@lucide/svelte';
 
 	interface Props {
 		label: string;
@@ -50,11 +49,9 @@
 
 <div class="row" title={hint}>
 	<label for={id} ondblclick={restore}>{label}</label>
-	<span class="num">
+	<span class="num" class:dirty>
 		{#if dirty}
-			<button class="reset" aria-label="Reset {label}" title="Reset {label}" onclick={restore}>
-				<RotateCcw size={12} strokeWidth={1.8} />
-			</button>
+			<button class="reset" title="Back to {(reset ?? 0).toFixed(digits)}{unit.trim()}" aria-label="Reset {label}" onclick={restore}>Reset</button>
 		{/if}
 		<input
 			type="text"
@@ -92,27 +89,44 @@
 		cursor: default;
 	}
 	.num {
+		position: relative;
 		display: flex;
 		align-items: baseline;
-		color: var(--ink-2);
+		color: var(--ink-3);
 		font-variant-numeric: tabular-nums;
+		transition: color 0.12s ease-out;
+	}
+	.num.dirty {
+		color: var(--ink);
 	}
 	.reset {
-		align-self: center;
-		display: grid;
-		place-items: center;
-		width: 18px;
-		height: 18px;
-		padding: 0;
+		position: absolute;
+		right: 100%;
+		top: 50%;
+		margin-right: 6px;
+		padding: 2px 7px;
 		border: 0;
-		margin-right: 4px;
-		border-radius: 5px;
-		background: none;
-		color: var(--ink-3);
+		border-radius: 6px;
+		background: rgb(255 255 255 / 0.06);
+		color: var(--ink-2);
+		font: inherit;
+		font-size: 12.5px;
+		font-weight: 500;
+		white-space: nowrap;
+		transform: translateY(-50%);
+		opacity: 0;
+		transition:
+			opacity 0.12s ease-out,
+			background-color 0.12s ease-out,
+			color 0.12s ease-out;
+	}
+	.row:hover .reset,
+	.reset:focus-visible {
+		opacity: 1;
 	}
 	.reset:hover {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.08);
+		background: rgb(255 255 255 / 0.12);
 	}
 	.reset:focus-visible {
 		outline: 1px solid var(--focus);

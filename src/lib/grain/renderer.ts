@@ -17,6 +17,7 @@ export interface Glass {
 	w: number;
 	h: number;
 	r: number;
+	a?: number;
 }
 
 const BLUR_SCALE = 4;
@@ -93,7 +94,7 @@ export class GrainRenderer {
 			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono'
 		]);
 		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
-		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius']);
+		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius', 'uAlpha']);
 		this.vao = gl.createVertexArray()!;
 	}
 
@@ -289,6 +290,8 @@ export class GrainRenderer {
 			gl.uniform1i(this.glass.u.uTex, 0);
 			gl.uniform2f(this.glass.u.uCanvas, width, height);
 			gl.enable(gl.SCISSOR_TEST);
+			gl.enable(gl.BLEND);
+			gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 			for (const g of glass) {
 				const x = Math.floor(g.x);
 				const w = Math.ceil(g.w);
@@ -298,8 +301,10 @@ export class GrainRenderer {
 				gl.scissor(x, y, w, h);
 				gl.uniform4f(this.glass.u.uRect, x, y, w, h);
 				gl.uniform1f(this.glass.u.uRadius, Math.min(g.r, w / 2, h / 2));
+				gl.uniform1f(this.glass.u.uAlpha, g.a ?? 1);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
 			}
+			gl.disable(gl.BLEND);
 			bindDisplay();
 		}
 

@@ -1,6 +1,6 @@
 {
-  "version": "0.4.5",
-  "notes": "New grainy app icon. Cleaner panel: drag it by its header, see where it will snap, slimmer sliders, reset per tab inside each tab, height follows the tab. Update checks always see the newest release.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2ZQVkZrR0F0eTlETWtxWURIZ0pIa0VyWWU4cXJnWDZicXgxYXJsenBGTnd4RktJa0NsZXJCR0F1UkhkN1Y3ajVwTkEyeE5UNjFIYlNpVGI2TGE2OEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTgwNTE3CWZpbGU6SHJhaW4uZXhlCmJTSU5pdW9CNFVqVkNuMkdEV1VWR3BnUGJzeEs0c3NneHcvNGtKY3hueXpHS0ROSGh1V3cxSWxnc3RqTHhoZk5kN2FnRzE2VklHZEhCRUx5ZUYxL0FRPT0K",
+  "version": "0.4.6",
+  "notes": "Custom colour picker, quieter slider reset, panel blur fades out with menus.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1NnVDREME03S3loWEhOWWpsdkp6RiszdDZ1a3RRdVo0RllqQWpsMnFMejhQaEhvUllXRkhHcWJEUTE0cUZXK013TkN0SDMzODA1ZlpVTmVaZUhsMFFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTgyMDU1CWZpbGU6SHJhaW4uZXhlCkRqUXJCRXZRUHgwYWVXaDF2UitxTmRaN3U1d3dRUVNjdmhSZHUzU3ZwajJsMjBTMDQwWnphRTB2L1hobHhxR1RVWXFmbE5EYkhncFhQc0xNSG9JNEF3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -94,7 +94,6 @@
 	.num {
 		display: flex;
 		align-items: baseline;
-		gap: 4px;
 		color: var(--ink-2);
 		font-variant-numeric: tabular-nums;
 	}
@@ -106,6 +105,7 @@
 		height: 18px;
 		padding: 0;
 		border: 0;
+		margin-right: 4px;
 		border-radius: 5px;
 		background: none;
 		color: var(--ink-3);
@@ -133,22 +133,22 @@
 		color: var(--ink);
 	}
 	.range {
-		--h: 30px;
-		--t: 28px;
+		--h: 22px;
+		--t: 22px;
 		--fa: calc(var(--t) / 2 + (100% - var(--t)) * var(--a));
 		--fb: calc(var(--t) / 2 + (100% - var(--t)) * var(--b));
 		grid-column: 1 / -1;
 		appearance: none;
 		width: 100%;
 		height: var(--h);
-		margin: 4px 0 0;
+		margin: 6px 0 0;
 		padding: 0;
 		background: transparent;
 		cursor: default;
 	}
 	.range::-webkit-slider-runnable-track {
 		height: var(--h);
-		border-radius: 11px;
+		border-radius: 8px;
 		border: 1px solid rgb(255 255 255 / 0.07);
 		background:
 			linear-gradient(to right, transparent var(--fa), rgb(255 255 255 / 0.1) var(--fa), rgb(255 255 255 / 0.1) var(--fb), transparent var(--fb)),
@@ -164,7 +164,7 @@
 		height: var(--t);
 		margin-top: 0;
 		border: 3px solid transparent;
-		border-radius: 10px;
+		border-radius: 8px;
 		background: #dcdcdc;
 		background-clip: padding-box;
 		box-shadow: none;
@@ -176,15 +176,15 @@
 	}
 	.range::-moz-range-track {
 		height: calc(var(--h) - 2px);
-		border-radius: 11px;
+		border-radius: 8px;
 		border: 1px solid rgb(255 255 255 / 0.07);
 		background: rgb(255 255 255 / 0.035);
 	}
 	.range::-moz-range-thumb {
-		width: 22px;
-		height: 22px;
+		width: 16px;
+		height: 16px;
 		border: 0;
-		border-radius: 7px;
+		border-radius: 5px;
 		background: #dcdcdc;
 	}
 	.range:focus-visible {

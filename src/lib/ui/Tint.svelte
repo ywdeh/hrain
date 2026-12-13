@@ -35,18 +35,18 @@
 <style>
 	.tint {
 		display: grid;
-		grid-template-columns: 30px 1fr;
-		column-gap: 12px;
+		grid-template-columns: 22px 1fr;
+		column-gap: 10px;
 		align-items: end;
 	}
 	.swatch {
 		flex: none;
 		appearance: none;
-		width: 30px;
-		height: 30px;
+		width: 22px;
+		height: 22px;
 		padding: 0;
 		border: 0;
-		border-radius: 11px;
+		border-radius: 8px;
 		background: var(--c);
 		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
 		cursor: default;
@@ -56,11 +56,11 @@
 	}
 	.swatch::-webkit-color-swatch {
 		border: 0;
-		border-radius: 11px;
+		border-radius: 8px;
 	}
 	.swatch::-moz-color-swatch {
 		border: 0;
-		border-radius: 11px;
+		border-radius: 8px;
 	}
 	.swatch:focus-visible {
 		outline: 2px solid var(--focus);

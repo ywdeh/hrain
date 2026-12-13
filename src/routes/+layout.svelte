@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '@fontsource-variable/instrument-sans/wdth.css';
 	import { onMount } from 'svelte';
-	import favicon from '#lib/assets/favicon.svg';
+	import favicon from '#lib/assets/favicon.png';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();

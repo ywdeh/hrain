@@ -34,8 +34,17 @@ fn newer(candidate: &str, current: &str) -> bool {
     parse(candidate) > parse(current)
 }
 
+fn fresh(url: &str) -> String {
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    format!("{url}{}t={t}", if url.contains('?') { '&' } else { '?' })
+}
+
 fn fetch_latest() -> Result<Latest, String> {
-    let mut res = ureq::get(LATEST_URL)
+    let mut res = ureq::get(&fresh(LATEST_URL))
+        .header("Cache-Control", "no-cache")
         .header("User-Agent", "hrain-updater")
         .call()
         .map_err(|e| format!("Could not check for updates: {e}"))?;
@@ -78,7 +87,8 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         if !newer(&latest.version, env!("CARGO_PKG_VERSION")) {
             return Err("You already have the latest version.".into());
         }
-        let bytes = ureq::get(&latest.url)
+        let bytes = ureq::get(&fresh(&latest.url))
+            .header("Cache-Control", "no-cache")
             .header("User-Agent", "hrain-updater")
             .call()
             .map_err(|e| format!("Could not download the update: {e}"))?

@@ -2,7 +2,8 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { Plus, X, RefreshCw, ArrowUpRight } from '@lucide/svelte';
+	import { Plus, X, RefreshCw } from '@lucide/svelte';
+	import avatar from '#lib/assets/hedwy.png';
 	import { isTauri } from '#lib/io.ts';
 	import { toast, wait, motion } from '#lib/toast.svelte.ts';
 
@@ -86,9 +87,19 @@
 		});
 		import('@tauri-apps/api/app').then(async ({ getVersion }) => (version = await getVersion())).catch(() => {});
 		const t = setTimeout(() => check(false), 2500);
+		let last = Date.now();
+		const again = () => {
+			if (Date.now() - last < 10 * 60 * 1000 || update) return;
+			last = Date.now();
+			check(false);
+		};
+		const every = setInterval(again, 30 * 60 * 1000);
+		window.addEventListener('focus', again);
 		return () => {
 			unlisten?.();
 			clearTimeout(t);
+			clearInterval(every);
+			window.removeEventListener('focus', again);
 		};
 	});
 </script>
@@ -118,7 +129,7 @@
 					{/if}
 				{/if}
 				<button role="menuitem" class="item" onclick={openSite}>
-					<ArrowUpRight size={16} strokeWidth={1.9} />
+					<img class="avatar" src={avatar} alt="" draggable="false" />
 					<span>by hedwy</span>
 					<span class="host">hedwy.art</span>
 				</button>
@@ -253,6 +264,14 @@
 	}
 	.item.strong {
 		font-weight: 600;
+	}
+	.avatar {
+		width: 18px;
+		height: 18px;
+		flex: none;
+		border-radius: 50%;
+		corner-shape: round;
+		box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
 	}
 	.host {
 		margin-left: auto;

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { BUILT_IN, type UserPreset, type Look } from '#lib/grain/params.ts';
-	import { SwatchBook, Check, X } from '@lucide/svelte';
+	import { SwatchBook, Check, X, ChevronsUpDown } from '@lucide/svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { motion, toast } from '#lib/toast.svelte.ts';
@@ -41,6 +41,7 @@
 	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets: save and apply looks">
 		<SwatchBook size={17} strokeWidth={1.6} />
 		<span>{current ?? 'Custom'}</span>
+		<ChevronsUpDown size={14} strokeWidth={1.9} class="caret" />
 	</button>
 
 	{#if open}
@@ -92,8 +93,13 @@
 		background: rgb(255 255 255 / 0.05);
 		color: var(--ink);
 		border-radius: 10px;
-		padding: 0 12px 0 10px;
-		width: 158px;
+		padding: 0 8px 0 10px;
+		width: 168px;
+		max-width: 100%;
+	}
+	.trigger :global(.caret) {
+		margin-left: auto;
+		color: var(--ink-3);
 	}
 	.trigger span {
 		overflow: hidden;

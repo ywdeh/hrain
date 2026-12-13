@@ -1,6 +1,6 @@
 {
-  "version": "0.4.4",
-  "notes": "Histogram, clipping warning, black and white preview, composition guides, undo and redo, one window, squircle corners",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JnbUZsSTZFZXpiemhnV2Q3WVJnelNacElFUFNQZkwvMmwxejhTbXNSYnhMRUkvaU12TXU4QjFoZkdocXE4cHU4Wko4b210aDJLSXR4NHZNTTJ1ckFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTc4NzM5CWZpbGU6SHJhaW4uZXhlCk44NHdvV0k0ZjE5K1gySVJPSHB4RndPcjYyK1VUbUpoWjY4VzZQUTNzTWpVb3JIUDdBMTc4ODRLT0FQSlI3aFpZeXM0WEQ5cU1hWW9pMm5idUptY0J3PT0K",
+  "version": "0.4.5",
+  "notes": "New grainy app icon. Cleaner panel: drag it by its header, see where it will snap, slimmer sliders, reset per tab inside each tab, height follows the tab. Update checks always see the newest release.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2ZQVkZrR0F0eTlETWtxWURIZ0pIa0VyWWU4cXJnWDZicXgxYXJsenBGTnd4RktJa0NsZXJCR0F1UkhkN1Y3ajVwTkEyeE5UNjFIYlNpVGI2TGE2OEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTgwNTE3CWZpbGU6SHJhaW4uZXhlCmJTSU5pdW9CNFVqVkNuMkdEV1VWR3BnUGJzeEs0c3NneHcvNGtKY3hueXpHS0ROSGh1V3cxSWxnc3RqTHhoZk5kN2FnRzE2VklHZEhCRUx5ZUYxL0FRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

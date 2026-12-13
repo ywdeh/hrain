@@ -3,7 +3,7 @@
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
 		Sun, Palette, Blend, Contrast, Aperture, Film, RotateCcw, Dices, Fullscreen, ZoomIn,
-		PictureInPicture2, SquareSplitHorizontal, Download, ChevronDown, ChevronUp, GripVertical, Undo2, Redo2
+		PictureInPicture2, SquareSplitHorizontal, Download, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
@@ -106,15 +106,26 @@
 	let dockSide = $state<Side>('bottom');
 	let loupeCorner = $state<Corner>('tr');
 	let dockSize = $state({ w: 0, h: 0 });
-	let loupeFig = $state<HTMLElement>();
 	const vertical = $derived(dockSide === 'left' || dockSide === 'right');
+	let headH = $state(0);
+	let viewH = $state(900);
+	let viewW = $state(1440);
+	let panelH = $state<Record<string, number>>({});
+	const BODY_MAX = 0.42;
+	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
+	const bodyH = $derived(vertical ? (panelH[tab] ?? 0) : Math.min(panelH[tab] ?? 0, Math.round(viewH * BODY_MAX)));
+	const reserve = $derived.by(() => {
+		if (vertical || collapsed) return dockSize;
+		return { w: dockSize.w, h: headH + Math.min(maxPanel, Math.round(viewH * BODY_MAX)) + 2 };
+	});
+	let snap = $state<{ kind: 'dock' | 'loupe'; target: string; w: number; h: number } | null>(null);
+	let loupeFig = $state<HTMLElement>();
 
 	function safeRect() {
 		const W = window.innerWidth;
 		const H = window.innerHeight;
 		const gap = 24;
-		const w = dockEl.offsetWidth;
-		const h = dockEl.offsetHeight;
+		const { w, h } = reserve;
 		const r = { l: gap, t: TITLE_H + gap, r: W - gap, b: H - gap };
 		if (dockSide === 'bottom') r.b = H - EDGE - h - gap;
 		if (dockSide === 'top') r.t = TITLE_H + EDGE + h + gap;
@@ -125,16 +136,33 @@
 		return r;
 	}
 
-	const loupeStyle = $derived.by(() => {
-		const { w, h } = dockSize;
+	function loupeAt(corner: Corner) {
+		const { w, h } = reserve;
 		const top = dockSide === 'top' ? TITLE_H + EDGE + h + 12 : TITLE_H + 16;
 		const bottom = dockSide === 'bottom' ? EDGE + h + 12 : 16;
 		const left = dockSide === 'left' ? EDGE + w + 12 : 16;
 		const right = dockSide === 'right' ? EDGE + w + 12 : 16;
-		const v = loupeCorner[0] === 't' ? `top: ${top}px` : `bottom: ${bottom}px`;
-		const hz = loupeCorner[1] === 'l' ? `left: ${left}px` : `right: ${right}px`;
-		return `${v}; ${hz}`;
-	});
+		return { top: corner[0] === 't' ? top : null, bottom: corner[0] === 'b' ? bottom : null, left: corner[1] === 'l' ? left : null, right: corner[1] === 'r' ? right : null };
+	}
+	const css = (r: Record<string, number | null>) =>
+		Object.entries(r)
+			.filter(([, v]) => v !== null)
+			.map(([k, v]) => `${k}: ${v}px`)
+			.join('; ');
+	const loupeStyle = $derived(css(loupeAt(loupeCorner)));
+
+	const VERTICAL_W = 320;
+	let horizontalH = 0;
+	function ghostAt(kind: 'dock' | 'loupe', target: string, w: number, h: number) {
+		if (kind === 'loupe') return css({ ...loupeAt(target as Corner), width: w, height: h });
+		if (target === 'left' || target === 'right') {
+			const height = Math.min(vertical ? h : 560, viewH - TITLE_H - EDGE * 2);
+			return css({ top: TITLE_H + EDGE, [target]: EDGE, width: VERTICAL_W, height });
+		}
+		const width = Math.min(viewW - EDGE * 2, 1140);
+		const height = vertical ? horizontalH || 260 : h;
+		return css({ [target]: target === 'top' ? TITLE_H + EDGE : EDGE, left: (viewW - width) / 2, width, height });
+	}
 
 	function storeLayout() {
 		try {
@@ -162,11 +190,13 @@
 		requestAnimationFrame(step);
 	}
 
-	function dragPanel(e: PointerEvent, el: HTMLElement | undefined, drop: (x: number, y: number) => void) {
+	function dragPanel(e: PointerEvent, el: HTMLElement | undefined, kind: 'dock' | 'loupe') {
 		if (!el || e.button !== 0) return;
 		e.preventDefault();
 		const sx = e.clientX;
 		const sy = e.clientY;
+		const pick = kind === 'dock' ? pickSide : pickCorner;
+		const size = { w: el.offsetWidth, h: el.offsetHeight };
 		let moved = false;
 		const move = (ev: PointerEvent) => {
 			const dx = ev.clientX - sx;
@@ -176,14 +206,19 @@
 			el.style.transition = 'none';
 			el.style.transform = `translate(${dx}px, ${dy}px)`;
 			el.classList.add('moving');
+			snap = { kind, target: pick(ev.clientX, ev.clientY), ...size };
 			schedule();
 		};
 		const up = async (ev: PointerEvent) => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
+			snap = null;
 			if (!moved) return;
 			const first = el.getBoundingClientRect();
-			drop(ev.clientX, ev.clientY);
+			if (kind === 'dock') {
+				if (!vertical) horizontalH = el.offsetHeight;
+				dockSide = pickSide(ev.clientX, ev.clientY);
+			} else loupeCorner = pickCorner(ev.clientX, ev.clientY);
 			el.style.transform = '';
 			await tick();
 			const last = el.getBoundingClientRect();
@@ -201,16 +236,18 @@
 		window.addEventListener('pointerup', up);
 	}
 
-	function dropDock(x: number, y: number) {
+	function pickSide(x: number, y: number): Side {
 		const W = window.innerWidth;
 		const H = window.innerHeight;
 		const d: [Side, number][] = [['left', x / W], ['right', 1 - x / W], ['top', (y - TITLE_H) / (H - TITLE_H)], ['bottom', 1 - y / H]];
-		dockSide = d.sort((a, b) => a[1] - b[1])[0][0];
+		return d.sort((a, b) => a[1] - b[1])[0][0];
 	}
-	function dropLoupe(x: number, y: number) {
-		loupeCorner = `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
+	function pickCorner(x: number, y: number): Corner {
+		return `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
 	}
-	const SIDES: Side[] = ['bottom', 'left', 'top', 'right'];
+	function startDockDrag(e: PointerEvent) {
+		if ((e.target as HTMLElement).hasAttribute('data-drag')) dragPanel(e, dockEl, 'dock');
+	}
 
 	function fitZoom() {
 		if (!doc) return 1;
@@ -263,7 +300,7 @@
 		const glass: Glass[] = [];
 		for (const el of document.querySelectorAll<HTMLElement>('[data-glass]')) {
 			const r = el.getBoundingClientRect();
-			if (r.width < 1 || r.height < 1) continue;
+			if (r.width < 1 || r.height < 1 || el.closest('.idle')) continue;
 			const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
 			glass.push({ x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, r: radius * d });
 		}
@@ -427,7 +464,11 @@
 		schedule(true);
 	});
 	$effect(() => {
-		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, loupeCorner;
+		void bodyH, collapsed;
+		animateFrames(motion(180) + 40);
+	});
+	$effect(() => {
+		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, loupeCorner, reserve.w, reserve.h, bodyH;
 		schedule();
 	});
 
@@ -728,10 +769,10 @@
 		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights'],
 		toning: ['grainTint', 'grainTintAmount', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount']
 	};
-	function resetTab() {
+	function resetTab(id: Tab = tab) {
 		const f = fresh() as unknown as Record<string, unknown>;
 		const p = params as unknown as Record<string, unknown>;
-		for (const k of TAB_KEYS[tab]) p[k] = f[k];
+		for (const k of TAB_KEYS[id]) p[k] = f[k];
 	}
 	const ALL_KEYS = Object.values(TAB_KEYS).flat();
 	const LOOK_KEYS = [...TAB_KEYS.grain, ...TAB_KEYS.toning];
@@ -837,6 +878,8 @@
 		loadLayout();
 		const ro = new ResizeObserver(() => {
 			dockSize = { w: dockEl.offsetWidth, h: dockEl.offsetHeight };
+			viewH = window.innerHeight;
+			viewW = window.innerWidth;
 			schedule();
 		});
 		ro.observe(document.body);
@@ -1030,7 +1073,7 @@
 		style={loupeStyle}
 		role="presentation"
 		title="Drag to move to another corner"
-		onpointerdown={(e) => !(e.target as HTMLElement).closest('button') && dragPanel(e, loupeFig, dropLoupe)}
+		onpointerdown={(e) => !(e.target as HTMLElement).closest('button') && dragPanel(e, loupeFig, 'loupe')}
 	>
 		{#if showHisto}
 			<div class="histo" data-glass>
@@ -1052,29 +1095,43 @@
 
 <Toasts />
 
+{#snippet resetButton(id: Tab)}
+	<button class="ghost" disabled={!changedTabs.has(id)} onclick={() => resetTab(id)} title="Set every {tabs.find((t) => t.id === id)?.label.toLowerCase()} setting back to its default">
+		<RotateCcw size={16} strokeWidth={1.9} />
+		Reset {tabs.find((t) => t.id === id)?.label.toLowerCase()}
+	</button>
+{/snippet}
+
+{#snippet output()}
+	<div class="out" data-drag>
+		<div class="seg" role="group" aria-label="Format">
+			<button aria-pressed={format === 'jpeg'} onclick={() => (format = 'jpeg')} title="Export as JPEG, quality {quality}">JPG</button>
+			<button aria-pressed={format === 'png'} onclick={() => (format = 'png')} title="Export as PNG, lossless">PNG</button>
+		</div>
+		<button class="primary" disabled={!doc || exporting} onclick={exportImage} title="Export (Ctrl+E)">
+			<Download size={17} strokeWidth={2} />
+			{exporting ? 'Exporting…' : exportNote === 'Exported' ? 'Exported' : 'Export'}
+		</button>
+	</div>
+{/snippet}
+
+{#if snap}
+	<div class="snap-ghost" class:loupe-ghost={snap.kind === 'loupe'} style={ghostAt(snap.kind, snap.target, snap.w, snap.h)} aria-hidden="true"></div>
+{/if}
+
 <section
 	class="dock side-{dockSide}"
 	class:vertical
 	class:collapsed
+	class:idle={!doc}
+	inert={!doc}
 	bind:this={dockEl}
 	aria-label="Adjustments"
 	data-glass
+	data-drag
+	onpointerdown={startDockDrag}
 >
-	<div class="dock-head" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && dragPanel(e, dockEl, dropDock)}>
-		<button
-			class="grip"
-			aria-label="Move panel"
-			title="Drag to move the panel to another side"
-			onpointerdown={(e) => dragPanel(e, dockEl, dropDock)}
-			onclick={(e) => {
-				if (e.detail === 0) {
-					dockSide = SIDES[(SIDES.indexOf(dockSide) + 1) % SIDES.length];
-					storeLayout();
-				}
-			}}
-		>
-			<GripVertical size={17} strokeWidth={1.9} />
-		</button>
+	<div class="dock-head" data-drag bind:offsetHeight={headH}>
 		<Presets
 			user={userPresets}
 			current={currentPreset}
@@ -1084,7 +1141,7 @@
 			onreset={resetAll}
 		/>
 		<span class="sep" aria-hidden="true"></span>
-		<div class="tabs" role="tablist" aria-label="Adjustments">
+		<div class="tabs" role="tablist" aria-label="Adjustments" data-drag>
 			{#each tabs as t}
 				<button
 					role="tab"
@@ -1093,11 +1150,8 @@
 					title="{t.label}: {t.hint}"
 					class:changed={changedTabs.has(t.id)}
 					onclick={() => {
-						if (tab === t.id && !collapsed) collapsed = true;
-						else {
-							tab = t.id;
-							collapsed = false;
-						}
+						tab = t.id;
+						collapsed = false;
 					}}
 				>
 					<t.icon size={18} strokeWidth={1.9} />
@@ -1105,14 +1159,7 @@
 				</button>
 			{/each}
 		</div>
-		{#if !collapsed && changedTabs.has(tab)}
-			<button class="labelled reset-tab" title="Reset {tabs.find((t) => t.id === tab)?.label.toLowerCase()}" onclick={resetTab} transition:fade={{ duration: motion(110) }}>
-				<RotateCcw size={16} strokeWidth={1.9} />
-				<span>Reset</span>
-			</button>
-		{/if}
-
-		<div class="history">
+		<div class="tools" data-drag>
 			<button class="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onclick={undo}>
 				<Undo2 size={17} strokeWidth={1.9} />
 			</button>
@@ -1120,57 +1167,55 @@
 				<Redo2 size={17} strokeWidth={1.9} />
 			</button>
 		</div>
-
-		<div class="out">
-			<div class="seg" role="group" aria-label="Format">
-				<button aria-pressed={format === 'jpeg'} onclick={() => (format = 'jpeg')} title="Export as JPEG, quality {quality}">JPG</button>
-				<button aria-pressed={format === 'png'} onclick={() => (format = 'png')} title="Export as PNG, lossless">PNG</button>
-			</div>
-			<button class="primary" disabled={!doc || exporting} onclick={exportImage} title="Export (Ctrl+E)">
-				<Download size={17} strokeWidth={2} />
-				{exporting ? 'Exporting…' : exportNote === 'Exported' ? 'Exported' : 'Export'}
-			</button>
-			<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
-				{#if collapsed}<ChevronUp size={17} strokeWidth={1.9} />{:else}<ChevronDown size={17} strokeWidth={1.9} />{/if}
-			</button>
-		</div>
+		{#if !vertical}
+			<span class="sep" aria-hidden="true"></span>
+			{@render output()}
+		{/if}
+		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
+			{#if collapsed === (dockSide !== 'bottom')}<ChevronDown size={17} strokeWidth={1.9} />{:else}<ChevronUp size={17} strokeWidth={1.9} />{/if}
+		</button>
 	</div>
 
 	{#if !collapsed}
-		<div class="dock-body" transition:slide={{ duration: motion(160), easing: cubicOut }}>
+		<div class="dock-body" style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
 			<div class="panels">
-				<div class="panel" class:on={tab === 'light'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
+				<div class="panel" class:on={tab === 'light'} bind:offsetHeight={panelH.light} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
 					<Slider label="Exposure" bind:value={params.exposure} min={-3} max={3} step={0.05} digits={2} reset={0} />
 					<Slider label="Contrast" bind:value={params.contrast} min={-100} max={100} reset={0} />
 					<Slider label="Highlights" bind:value={params.highlights} min={-100} max={100} reset={0} />
 					<Slider label="Shadows" bind:value={params.shadows} min={-100} max={100} reset={0} />
 					<Slider label="Whites" bind:value={params.whites} min={-100} max={100} reset={0} />
 					<Slider label="Blacks" bind:value={params.blacks} min={-100} max={100} reset={0} />
+					<div class="cell-action">{@render resetButton('light')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'colour'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
+				<div class="panel" class:on={tab === 'colour'} bind:offsetHeight={panelH.colour} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
 					<Slider label="Temperature" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
 					<Slider label="Tint" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
 					<Slider label="Vibrance" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Saturation that spares already-strong colours" />
 					<Slider label="Saturation" bind:value={params.saturation} min={-100} max={100} reset={0} />
+					<div class="cell-action">{@render resetButton('colour')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'mixer'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
+				<div class="panel" class:on={tab === 'mixer'} bind:offsetHeight={panelH.mixer} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
 					<Mixer bind:mixer={params.mixer} />
+					<div class="cell-action">{@render resetButton('mixer')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'toning'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'toning')?.label} inert={tab !== 'toning'}>
+				<div class="panel" class:on={tab === 'toning'} bind:offsetHeight={panelH.toning} role="tabpanel" aria-label={tabs.find((t) => t.id === 'toning')?.label} inert={tab !== 'toning'}>
 					<Tint label="Grain colour" bind:color={params.grainTint} bind:amount={params.grainTintAmount}
 						resetColor={DEFAULTS.grainTint} hint="Gives the grain itself a colour" />
 					<Tint label="Shadows" bind:color={params.shadowTint} bind:amount={params.shadowTintAmount}
 						resetColor={DEFAULTS.shadowTint} hint="Tints the dark parts of the photo" />
 					<Tint label="Highlights" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
 						resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
+					<div class="cell-action">{@render resetButton('toning')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'detail'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'detail')?.label} inert={tab !== 'detail'}>
+				<div class="panel" class:on={tab === 'detail'} bind:offsetHeight={panelH.detail} role="tabpanel" aria-label={tabs.find((t) => t.id === 'detail')?.label} inert={tab !== 'detail'}>
 					<Slider label="Clarity" bind:value={params.clarity} min={-100} max={100} reset={0} hint="Local contrast in midtones" />
 					<Slider label="Sharpen" bind:value={params.sharpen} min={0} max={100} reset={0} />
 					<Slider label="Vignette" bind:value={params.vignette} min={-100} max={100} reset={0} hint="Darkens or lightens the corners" />
 					<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
+					<div class="cell-action">{@render resetButton('detail')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'grain'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
+				<div class="panel" class:on={tab === 'grain'} bind:offsetHeight={panelH.grain} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
 					<Slider label="Amount" bind:value={params.amount} min={0} max={100} reset={DEFAULTS.amount} />
 					<Slider label="Size" bind:value={params.size} min={0.5} max={12} step={0.1} digits={1} unit=" px" reset={DEFAULTS.size}
 						hint="Approximate size of one grain clump, in image pixels" />
@@ -1184,6 +1229,7 @@
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
 					<div class="cell-action">
+						{@render resetButton('grain')}
 						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, a different random grain">
 							<Dices size={17} strokeWidth={1.9} />
 							New pattern
@@ -1192,6 +1238,9 @@
 				</div>
 			</div>
 		</div>
+	{/if}
+	{#if vertical}
+		<div class="dock-foot" data-drag>{@render output()}</div>
 	{/if}
 </section>
 
@@ -1468,54 +1517,83 @@
 		-webkit-backdrop-filter: blur(20px) saturate(1.35);
 		border: 1px solid var(--line);
 		box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
+		container: dock / inline-size;
+	}
+	.dock.idle {
+		opacity: 0;
+		visibility: hidden;
+	}
+	.dock {
+		transition:
+			opacity 0.16s ease-out,
+			visibility 0s;
 	}
 	.dock.side-top {
 		top: 62px;
 		bottom: auto;
 	}
-	.dock :global(.moving),
+	[data-drag] {
+		cursor: grab;
+	}
+	.dock :global(button),
+	.dock :global(input),
+	.dock :global(label),
+	.dock :global([role='menu']) {
+		cursor: default;
+	}
 	:global(.moving) {
 		cursor: grabbing;
+		opacity: 0.88;
 		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+		z-index: 40;
+	}
+	.snap-ghost {
+		position: fixed;
+		z-index: 2;
+		border-radius: 20px;
+		border: 1px solid rgb(255 255 255 / 0.4);
+		background: rgb(255 255 255 / 0.07);
+		box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.03);
+		pointer-events: none;
+		transition:
+			top 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+			bottom 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+			left 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+			right 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+			width 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+			height 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+		animation: ghost-in 0.12s ease-out;
+	}
+	.snap-ghost.loupe-ghost {
+		border-radius: 16px;
+	}
+	@keyframes ghost-in {
+		from {
+			opacity: 0;
+		}
 	}
 	.dock-head {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		padding: 10px 12px 10px 6px;
+		gap: 10px;
+		padding: 9px 10px 9px 9px;
 	}
-	.grip {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 22px;
-		height: 36px;
-		padding: 0;
-		border: 0;
-		border-radius: 10px;
-		background: none;
-		color: var(--ink-3);
-		cursor: grab;
-	}
-	.grip:hover {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.05);
-	}
-	.grip:focus-visible {
-		outline: 2px solid var(--focus);
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		margin-left: auto;
 	}
 
 	.dock.vertical {
 		top: 62px;
-		bottom: 20px;
-		width: 340px;
+		bottom: auto;
+		width: 320px;
 		max-width: none;
+		max-height: calc(100vh - 82px);
 		margin: 0;
-		display: grid;
-		grid-template-columns: auto 1fr auto auto auto;
-		grid-template-rows: auto auto 1fr auto;
-		gap: 10px 8px;
-		padding: 10px 12px 12px 6px;
+		display: flex;
+		flex-direction: column;
 	}
 	.dock.side-left {
 		right: auto;
@@ -1523,72 +1601,65 @@
 	.dock.side-right {
 		left: auto;
 	}
-	.dock.vertical.collapsed {
-		bottom: auto;
-		grid-template-rows: auto auto auto;
-	}
-	.vertical .dock-head,
-	.vertical .out {
-		display: contents;
-	}
-	.vertical .grip {
-		grid-area: 1 / 1;
+	.vertical .dock-head {
+		display: grid;
+		grid-template-columns: minmax(0, auto) 1fr auto auto;
+		grid-template-areas: 'presets . tools chev' 'tabs tabs tabs tabs';
+		gap: 8px 4px;
+		padding: 9px 9px 8px;
 	}
 	.vertical .dock-head > :global(.presets) {
-		grid-area: 1 / 2;
+		grid-area: presets;
+		min-width: 0;
 	}
-	.vertical .history {
-		grid-area: 1 / 3;
+	.vertical .tools {
+		grid-area: tools;
 		margin: 0;
 	}
-	.vertical .reset-tab {
-		grid-area: 1 / 4;
-	}
 	.vertical .chev-btn {
-		grid-area: 1 / 5;
+		grid-area: chev;
 	}
 	.vertical .sep {
 		display: none;
 	}
 	.vertical .tabs {
-		grid-area: 2 / 1 / 3 / 6;
+		grid-area: tabs;
 		justify-content: space-between;
-		padding-left: 6px;
 	}
-	.vertical .tabs button span,
-	.vertical .reset-tab span {
+	.vertical .tabs button span {
 		display: none;
 	}
-	.vertical .tabs button,
-	.vertical .reset-tab {
-		padding: 0 9px;
+	.vertical .tabs button {
+		flex: 1;
+		padding: 0;
 	}
 	.vertical .dock-body {
-		grid-area: 3 / 1 / 4 / 6;
-		max-height: none;
+		flex: 0 1 auto;
 		min-height: 0;
-		margin: 0 -12px 0 -6px;
+		max-height: none;
 		border-top: 1px solid var(--line);
-		border-bottom: 1px solid var(--line);
 	}
-	.vertical .panels {
-		padding: 18px 20px;
+	.vertical .panel {
+		grid-template-columns: 1fr;
+		padding: 18px 20px 20px;
+		gap: 16px;
 	}
-	.vertical .out > .seg {
-		grid-area: 4 / 1 / 5 / 3;
-		justify-self: start;
-		margin-left: 6px;
+	.dock-foot {
+		display: flex;
+		padding: 9px;
+		border-top: 1px solid var(--line);
 	}
-	.vertical .primary {
-		grid-area: 4 / 3 / 5 / 6;
+	.dock-foot .out {
+		flex: 1;
+		justify-content: space-between;
 	}
-	.vertical.collapsed .out > .seg {
-		grid-area: 3 / 1 / 4 / 3;
-	}
-	.vertical.collapsed .primary {
-		grid-area: 3 / 3 / 4 / 6;
+	.vertical.collapsed .dock-foot {
+		border-top-color: transparent;
 	}
 	.dock:not(.collapsed):not(.vertical) .dock-head {
+		border-bottom: 1px solid var(--line);
+	}
+	.dock.side-top:not(.collapsed) .dock-head {
 		border-bottom: 1px solid var(--line);
 	}
 	.sep {
@@ -1613,7 +1684,7 @@
 		border: 0;
 		background: none;
 		color: var(--ink-2);
-		padding: 0 13px 0 10px;
+		padding: 0 11px 0 9px;
 		border-radius: 10px;
 		white-space: nowrap;
 		font-weight: 520;
@@ -1729,11 +1800,6 @@
 	.icon:disabled {
 		opacity: 0.35;
 	}
-	.history {
-		display: flex;
-		gap: 2px;
-		margin-left: auto;
-	}
 	.icon:hover:not(:disabled) {
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.06);
@@ -1749,6 +1815,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
+		white-space: nowrap;
 		border: 1px solid var(--line);
 		background: none;
 		border-radius: 10px;
@@ -1774,7 +1841,7 @@
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
-		width: 122px;
+		min-width: 112px;
 	}
 	.primary:hover:not(:disabled) {
 		background: #fff;
@@ -1785,20 +1852,25 @@
 
 	.dock-body {
 		max-height: 42vh;
+		overflow-x: hidden;
 		overflow-y: auto;
 		scrollbar-width: thin;
 		scrollbar-color: rgb(255 255 255 / 0.15) transparent;
+		transition: height 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 	.panels {
-		display: grid;
-		padding: 22px 28px 24px;
+		position: relative;
 	}
 	.panel {
-		grid-area: 1 / 1;
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-		gap: 20px 36px;
+		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+		gap: 18px 32px;
 		align-content: start;
+		padding: 18px 24px 20px;
 		opacity: 0;
 		visibility: hidden;
 		transform: translateY(3px);
@@ -1808,6 +1880,7 @@
 			visibility 0s linear 0.12s;
 	}
 	.panel.on {
+		position: relative;
 		opacity: 1;
 		visibility: visible;
 		transform: none;
@@ -1818,7 +1891,12 @@
 	.cell-action {
 		display: flex;
 		align-items: center;
+		gap: 8px;
 		min-height: 40px;
+		grid-column: span 2;
+	}
+	.vertical .cell-action {
+		grid-column: auto;
 	}
 	.text {
 		border: 0;
@@ -1836,13 +1914,11 @@
 			display: none;
 		}
 	}
-	@media (max-width: 1220px) {
-		.tabs button span,
-		.reset-tab span {
+	@container dock (max-width: 1110px) {
+		.tabs button span {
 			display: none;
 		}
-		.tabs button,
-		.reset-tab {
+		.tabs button {
 			padding: 0 9px;
 		}
 	}

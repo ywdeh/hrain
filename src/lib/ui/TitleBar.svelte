@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
+	import { Plus, X, RefreshCw } from '@lucide/svelte';
 	import { isTauri } from '#lib/io.ts';
 
 	interface Tab {
 		id: number;
 		name: string;
+		dirty: boolean;
 	}
 	interface Props {
 		tabs: Tab[];
@@ -16,12 +18,32 @@
 	}
 	let { tabs, active, onselect, onclose, onopen, children }: Props = $props();
 
+	type Info = { version: string; notes: string };
 	const desktop = isTauri();
 	let maximized = $state(false);
 	let version = $state('');
-	let update = $state<{ version: string; notes: string } | null>(null);
+	let update = $state<Info | null>(null);
 	let updating = $state(false);
 	let updateError = $state('');
+	let menuOpen = $state(false);
+	let checking = $state(false);
+	let checkResult = $state('');
+	let menuRoot = $state<HTMLDivElement>();
+
+	async function check(manual: boolean) {
+		if (checking) return;
+		checking = manual;
+		if (manual) checkResult = '';
+		try {
+			const { invoke } = await import('@tauri-apps/api/core');
+			update = await invoke<Info | null>('check_update');
+			if (manual) checkResult = update ? '' : 'You have the latest version.';
+		} catch (e) {
+			if (manual) checkResult = `Could not check for updates. ${String(e)}`;
+		} finally {
+			checking = false;
+		}
+	}
 
 	async function installUpdate() {
 		if (updating) return;
@@ -46,15 +68,7 @@
 			unlisten = await win.onResized(async () => (maximized = (await win?.isMaximized()) ?? false));
 		});
 		import('@tauri-apps/api/app').then(async ({ getVersion }) => (version = await getVersion())).catch(() => {});
-
-		const t = setTimeout(async () => {
-			try {
-				const { invoke } = await import('@tauri-apps/api/core');
-				update = await invoke<{ version: string; notes: string } | null>('check_update');
-			} catch {
-				update = null;
-			}
-		}, 2500);
+		const t = setTimeout(() => check(false), 2500);
 		return () => {
 			unlisten?.();
 			clearTimeout(t);
@@ -62,8 +76,38 @@
 	});
 </script>
 
-<header class="titlebar" data-tauri-drag-region>
-	<span class="app" data-tauri-drag-region title={version ? `Hrain ${version}` : 'Hrain'}>Hrain</span>
+<svelte:window
+	onpointerdown={(e) => menuOpen && menuRoot && !menuRoot.contains(e.target as Node) && (menuOpen = false)}
+	onkeydown={(e) => menuOpen && e.key === 'Escape' && (menuOpen = false)}
+/>
+
+<header class="titlebar" data-tauri-drag-region data-glass>
+	<div class="appmenu" bind:this={menuRoot}>
+		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} title="About Hrain" onclick={() => (menuOpen = !menuOpen)}>Hrain</button>
+		{#if menuOpen}
+			<div class="menu" role="menu" data-glass>
+				<p class="ver">Hrain {version || ''}</p>
+				{#if desktop}
+					{#if update}
+						<button role="menuitem" class="item strong" disabled={updating} onclick={installUpdate}>
+							<RefreshCw size={15} strokeWidth={1.6} />
+							{updating ? 'Updating…' : `Update to ${update.version} and restart`}
+						</button>
+						{#if update.notes}<p class="note">{update.notes}</p>{/if}
+						{#if updateError}<p class="note err">{updateError}</p>{/if}
+					{:else}
+						<button role="menuitem" class="item" disabled={checking} onclick={() => check(true)}>
+							<RefreshCw size={15} strokeWidth={1.6} class={checking ? 'spin' : ''} />
+							{checking ? 'Checking…' : 'Check for updates'}
+						</button>
+						{#if checkResult}<p class="note">{checkResult}</p>{/if}
+					{/if}
+				{:else}
+					<p class="note">Updates are available in the desktop app.</p>
+				{/if}
+			</div>
+		{/if}
+	</div>
 
 	<div class="tabs" role="tablist" aria-label="Open photos" data-tauri-drag-region>
 		{#each tabs as t (t.id)}
@@ -72,17 +116,18 @@
 					role="tab"
 					aria-selected={t.id === active}
 					class="label"
-					title={t.name}
+					title={t.dirty ? `${t.name} (edits not exported)` : t.name}
 					onclick={() => onselect(t.id)}
 					onauxclick={(e) => e.button === 1 && onclose(t.id)}
 				>{t.name}</button>
-				<button class="x" aria-label="Close {t.name}" onclick={() => onclose(t.id)}>
-					<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
+				<button class="x" class:dirty={t.dirty} aria-label="Close {t.name}" title="Close (Ctrl+W)" onclick={() => onclose(t.id)}>
+					<span class="dot" aria-hidden="true"></span>
+					<X size={13} strokeWidth={1.8} />
 				</button>
 			</div>
 		{/each}
 		<button class="add" aria-label="Open photos" title="Open photos (Ctrl+O)" onclick={onopen}>
-			<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5v9M0.5 5h9" stroke="currentColor" stroke-width="1.2" /></svg>
+			<Plus size={16} strokeWidth={1.7} />
 		</button>
 	</div>
 
@@ -127,17 +172,85 @@
 		align-items: stretch;
 		z-index: 10;
 		background: rgb(18 18 18 / 0.72);
-		backdrop-filter: blur(30px) saturate(1.3);
-		-webkit-backdrop-filter: blur(30px) saturate(1.3);
+		backdrop-filter: blur(20px) saturate(1.3);
+		-webkit-backdrop-filter: blur(20px) saturate(1.3);
 		border-bottom: 1px solid var(--line);
 	}
-	.app {
+	.appmenu {
+		position: relative;
 		display: flex;
 		align-items: center;
-		padding: 0 18px 0 18px;
+		padding: 0 10px 0 8px;
+	}
+	.app {
+		height: 30px;
+		padding: 0 10px;
+		border: 0;
+		border-radius: 8px;
+		background: none;
 		font-weight: 600;
 		font-stretch: 100%;
 		letter-spacing: -0.01em;
+	}
+	.app:hover,
+	.app[aria-expanded='true'] {
+		background: rgb(255 255 255 / 0.07);
+	}
+	.menu {
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 6px;
+		width: 270px;
+		padding: 6px;
+		border-radius: 12px;
+		background: var(--glass-strong);
+		backdrop-filter: blur(20px) saturate(1.3);
+		-webkit-backdrop-filter: blur(20px) saturate(1.3);
+		border: 1px solid var(--line);
+		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+		z-index: 30;
+	}
+	.ver {
+		margin: 6px 10px 8px;
+		color: var(--ink-3);
+		font-size: 12px;
+	}
+	.item {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		padding: 8px 10px;
+		border: 0;
+		border-radius: 8px;
+		background: none;
+		color: var(--ink);
+		text-align: left;
+	}
+	.item:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.07);
+	}
+	.item:disabled {
+		color: var(--ink-2);
+	}
+	.item.strong {
+		font-weight: 600;
+	}
+	.note {
+		margin: 2px 10px 8px 35px;
+		color: var(--ink-2);
+		font-size: 12.5px;
+	}
+	.note.err {
+		color: #f2a99a;
+	}
+	.item :global(.spin) {
+		animation: spin 0.9s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 	.tabs {
 		flex: 1;
@@ -192,8 +305,30 @@
 	}
 	.tab:hover .x,
 	.tab.on .x,
+	.x.dirty,
 	.x:focus-visible {
 		opacity: 1;
+	}
+	.dot {
+		display: none;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--ink-2);
+	}
+	.x.dirty .dot {
+		display: block;
+	}
+	.x.dirty :global(svg) {
+		display: none;
+	}
+	.x.dirty:hover .dot,
+	.x.dirty:focus-visible .dot {
+		display: none;
+	}
+	.x.dirty:hover :global(svg),
+	.x.dirty:focus-visible :global(svg) {
+		display: block;
 	}
 	.x:hover {
 		color: var(--ink);

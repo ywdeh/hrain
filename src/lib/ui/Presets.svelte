@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { BUILT_IN, type UserPreset, type Look } from '#lib/grain/params.ts';
+	import { SwatchBook, Check, X } from '@lucide/svelte';
 
 	interface Props {
 		user: UserPreset[];
@@ -32,13 +33,13 @@
 />
 
 <div class="presets" bind:this={root}>
-	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets">
-		<span>{current ?? 'Presets'}</span>
-		<svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M.5 4.5 4 1l3.5 3.5" fill="none" stroke="currentColor" /></svg>
+	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets: save and apply looks">
+		<SwatchBook size={17} strokeWidth={1.6} />
+		<span>{current ?? 'Custom'}</span>
 	</button>
 
 	{#if open}
-		<div class="menu" role="menu">
+		<div class="menu" role="menu" data-glass>
 			<form class="save" onsubmit={save}>
 				<input bind:this={input} bind:value={name} placeholder="Name this look" aria-label="Preset name" maxlength="40" />
 				<button type="submit">{exists ? 'Replace' : 'Save'}</button>
@@ -46,6 +47,7 @@
 
 			<div class="item" class:on={current === 'Original'}>
 				<button role="menuitem" onclick={() => { onreset(); open = false; }}>Original<span>Every setting back to zero</span></button>
+				{#if current === 'Original'}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 			</div>
 
 			{#if user.length}
@@ -53,8 +55,9 @@
 				{#each user as p (p.name)}
 					<div class="item" class:on={current === p.name}>
 						<button role="menuitem" onclick={() => { onapply(p.params, true); open = false; }}>{p.name}</button>
+						{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 						<button class="del" aria-label="Delete {p.name}" title="Delete" onclick={() => ondelete(p.name)}>
-							<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
+							<X size={13} strokeWidth={1.8} />
 						</button>
 					</div>
 				{/each}
@@ -64,6 +67,7 @@
 			{#each BUILT_IN as p}
 				<div class="item" class:on={current === p.name}>
 					<button role="menuitem" onclick={() => { onapply(p.params, false); open = false; }}>{p.name}</button>
+					{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 				</div>
 			{/each}
 		</div>
@@ -78,20 +82,22 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		border: 1px solid var(--line);
-		background: none;
+		height: 34px;
+		border: 0;
+		background: rgb(255 255 255 / 0.05);
 		color: var(--ink);
 		border-radius: 10px;
-		padding: 6px 10px 6px 12px;
-		max-width: 180px;
+		padding: 0 12px 0 10px;
+		max-width: 190px;
 	}
 	.trigger span {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.trigger svg {
+	.trigger :global(svg) {
 		flex: none;
+		color: var(--ink-2);
 	}
 	.trigger:hover,
 	.trigger[aria-expanded='true'] {
@@ -106,9 +112,9 @@
 		overflow-y: auto;
 		padding: 8px;
 		border-radius: 14px;
-		background: rgb(30 30 30 / 0.92);
-		backdrop-filter: blur(30px) saturate(1.3);
-		-webkit-backdrop-filter: blur(30px) saturate(1.3);
+		background: var(--glass-strong);
+		backdrop-filter: blur(20px) saturate(1.3);
+		-webkit-backdrop-filter: blur(20px) saturate(1.3);
 		border: 1px solid var(--line);
 		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
 		z-index: 20;
@@ -163,6 +169,11 @@
 	}
 	.item.on {
 		background: rgb(255 255 255 / 0.1);
+	}
+	.item :global(.tick) {
+		flex: none;
+		margin-right: 8px;
+		color: var(--ink);
 	}
 	.item button[role='menuitem'] span {
 		display: block;

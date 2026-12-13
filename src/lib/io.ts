@@ -4,7 +4,6 @@ export interface Decoded {
 	bitmap: ImageBitmap;
 	width: number;
 	height: number;
-
 	originalWidth: number;
 	originalHeight: number;
 }
@@ -31,6 +30,39 @@ export async function decode(blob: Blob, maxSize: number): Promise<Decoded> {
 		});
 	}
 	return { bitmap, width: bitmap.width, height: bitmap.height, originalWidth: ow, originalHeight: oh };
+}
+
+export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'bmp'];
+
+const MIME: Record<string, string> = {
+	jpg: 'image/jpeg',
+	jpeg: 'image/jpeg',
+	png: 'image/png',
+	webp: 'image/webp',
+	avif: 'image/avif',
+	gif: 'image/gif',
+	bmp: 'image/bmp'
+};
+
+export const fileName = (path: string) => path.split(/[\\/]/).pop() || 'photo';
+
+export async function pickPaths(): Promise<string[]> {
+	const { open } = await import('@tauri-apps/plugin-dialog');
+	const picked = await open({
+		multiple: true,
+		directory: false,
+		filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS }]
+	});
+	if (!picked) return [];
+	return Array.isArray(picked) ? picked : [picked];
+}
+
+export async function readPath(path: string): Promise<File> {
+	const { invoke } = await import('@tauri-apps/api/core');
+	const buf = await invoke<ArrayBuffer>('read_image', { path });
+	const name = fileName(path);
+	const ext = name.split('.').pop()?.toLowerCase() ?? '';
+	return new File([buf], name, { type: MIME[ext] ?? 'application/octet-stream' });
 }
 
 export type Format = 'jpeg' | 'png';

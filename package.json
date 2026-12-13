@@ -17,6 +17,7 @@
 		"tauri": "tauri"
 	},
 	"devDependencies": {
+		"@lucide/svelte": "^1.91.0",
 		"@sveltejs/adapter-auto": "^8.0.1",
 		"@sveltejs/adapter-static": "^4.0.1",
 		"@sveltejs/kit": "^3.2.0",

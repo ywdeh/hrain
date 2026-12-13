@@ -202,6 +202,7 @@ uniform vec2  uViewSize;
 uniform vec2  uOffset;
 uniform float uZoom;
 uniform vec2  uImgSize;
+uniform vec4  uBg;
 
 out vec4 outColor;
 
@@ -210,9 +211,51 @@ void main() {
 	local.y = uViewSize.y - local.y;
 	vec2 img = (local + uOffset) / uZoom;
 	if (img.x < 0.0 || img.y < 0.0 || img.x >= uImgSize.x || img.y >= uImgSize.y) {
-		outColor = vec4(0.0);
+		outColor = uBg;
 		return;
 	}
 	vec4 c = texture(uTex, img / uImgSize);
 	outColor = vec4(c.rgb, 1.0);
+}`;
+
+
+export const BLUR_FRAG = `#version 300 es
+precision highp float;
+
+uniform sampler2D uTex;
+uniform vec2 uStep;
+
+out vec4 outColor;
+
+void main() {
+	vec2 size = vec2(textureSize(uTex, 0));
+	vec2 uv = gl_FragCoord.xy / size;
+	vec4 acc = vec4(0.0);
+	float total = 0.0;
+	for (int i = -9; i <= 9; i++) {
+		float x = float(i);
+		float w = exp(-x * x / 24.0);
+		acc += texture(uTex, uv + uStep * x / size) * w;
+		total += w;
+	}
+	outColor = acc / total;
+}`;
+
+export const GLASS_FRAG = `#version 300 es
+precision highp float;
+
+uniform sampler2D uTex;
+uniform vec2 uCanvas;
+uniform vec4 uRect;
+uniform float uRadius;
+
+out vec4 outColor;
+
+void main() {
+	vec2 p = gl_FragCoord.xy;
+	vec2 half_ = uRect.zw * 0.5;
+	vec2 q = abs(p - (uRect.xy + half_)) - (half_ - vec2(uRadius));
+	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;
+	if (d > 0.0) discard;
+	outColor = vec4(texture(uTex, p / uCanvas).rgb, 1.0);
 }`;

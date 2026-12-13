@@ -1,11 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { GrainRenderer, type View } from '#lib/grain/renderer.ts';
+	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
+	import {
+		Sun, Palette, Blend, Contrast, Aperture, Film, RotateCcw, Dices, Fullscreen, ZoomIn,
+		PictureInPicture2, SquareSplitHorizontal, Download, ChevronDown, ChevronUp
+	} from '@lucide/svelte';
+	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
 	import {
 		DEFAULTS, BUILT_IN, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
 		type GrainParams, type Look, type UserPreset
 	} from '#lib/grain/params.ts';
-	import { decode, save, isTauri, type Format } from '#lib/io.ts';
+	import { decode, save, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
+	import { loadRecent, storeRecent, addRecent, removeRecent, thumbnail, type Recent } from '#lib/recent.ts';
 	import Slider from '#lib/ui/Slider.svelte';
 	import Tint from '#lib/ui/Tint.svelte';
 	import Mixer from '#lib/ui/Mixer.svelte';
@@ -15,11 +21,13 @@
 	interface Doc {
 		id: number;
 		name: string;
+		path?: string;
 		bitmap: ImageBitmap;
 		width: number;
 		height: number;
 		scaledFrom?: [number, number];
 		params: GrainParams;
+		baseline: string;
 		zoom: 'fit' | number;
 		center: { x: number; y: number };
 		loupe: { x: number; y: number };
@@ -39,6 +47,7 @@
 
 	let params = $state<GrainParams>(fresh());
 	let userPresets = $state<UserPreset[]>([]);
+	let recent = $state<Recent[]>([]);
 
 	let error = $state('');
 	let loading = $state(0);
@@ -60,6 +69,9 @@
 	let quality = $state(95);
 	let exporting = $state(false);
 	let exportNote = $state('');
+
+	let confirm = $state<{ title: string; body: string; actions: Action[] } | null>(null);
+	let quitting = false;
 
 	let needProcess = false;
 	let frame = 0;
@@ -115,11 +127,18 @@
 		}
 		syncFit();
 		const views: View[] = [{ x: 0, y: 0, w: cw, h: ch, zoom: currentZoom(), cx: center.x, cy: center.y }];
+		const glass: Glass[] = [];
+		for (const el of document.querySelectorAll<HTMLElement>('[data-glass]')) {
+			const r = el.getBoundingClientRect();
+			if (r.width < 1 || r.height < 1) continue;
+			const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+			glass.push({ x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, r: radius * d });
+		}
 		if (showLoupe && loupeEl) {
 			const l = loupeEl.getBoundingClientRect();
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });
 		}
-		renderer.draw(views, comparing);
+		renderer.draw(views, comparing, glass);
 	}
 
 	$effect(() => {
@@ -155,6 +174,44 @@
 		schedule(true);
 	}
 
+	const isDirty = (d: Doc) => (d.id === activeId ? JSON.stringify(params) : JSON.stringify(d.params)) !== d.baseline;
+	const dirtyIds = $derived.by(() => {
+		JSON.stringify(params);
+		return new Set(docs.filter(isDirty).map((d) => d.id));
+	});
+
+	function requestClose(id: number) {
+		const d = docs.find((x) => x.id === id);
+		if (!d) return;
+		if (!isDirty(d)) return closeDoc(id);
+		confirm = {
+			title: `Close ${d.name}?`,
+			body: 'Your edits to this photo haven\'t been exported. If you close it, they are lost.',
+			actions: [
+				{ label: 'Close without exporting', kind: 'danger', run: () => { confirm = null; closeDoc(id); } },
+				{
+					label: 'Export…',
+					kind: 'primary',
+					run: async () => {
+						confirm = null;
+						activate(id);
+						if (await exportImage()) closeDoc(id);
+					}
+				}
+			]
+		};
+	}
+
+	function requestQuit(quit: () => void) {
+		const n = dirtyIds.size;
+		if (!n || quitting) return quit();
+		confirm = {
+			title: 'Quit Hrain?',
+			body: n === 1 ? 'One photo has edits that haven\'t been exported. They are lost if you quit.' : `${n} photos have edits that haven't been exported. They are lost if you quit.`,
+			actions: [{ label: 'Quit without exporting', kind: 'danger', run: () => { confirm = null; quitting = true; quit(); } }]
+		};
+	}
+
 	function closeDoc(id: number) {
 		const i = docs.findIndex((d) => d.id === id);
 		if (i < 0) return;
@@ -177,40 +234,79 @@
 
 	const isImage = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|tiff?)$/i.test(f.name);
 
-	async function openFiles(files: Iterable<File>) {
-		if (!renderer) return;
+	type Source = { file: File; path?: undefined } | { path: string; file?: undefined };
+
+	function remember(path: string, bitmap: ImageBitmap) {
+		recent = addRecent(recent, { path, name: fileName(path), thumb: thumbnail(bitmap), at: Date.now() });
+		storeRecent($state.snapshot(recent));
+	}
+	function forget(path: string) {
+		recent = removeRecent(recent, path);
+		storeRecent($state.snapshot(recent));
+	}
+
+	async function openSources(list: Source[]) {
+		if (!renderer || !list.length) return;
 		error = '';
-		const list = [...files];
-		const skipped = list.filter((f) => !isImage(f));
+		const problems: string[] = [];
+		const skipped: string[] = [];
 		let lastId: number | null = null;
-		for (const file of list.filter(isImage)) {
+		for (const src of list) {
 			loading++;
 			try {
+				let file: File;
+				try {
+					file = src.file ?? (await readPath(src.path!));
+				} catch (err) {
+					const msg = String(err instanceof Error ? err.message : err);
+					if (src.path && msg.includes('no longer there')) forget(src.path);
+					problems.push(msg);
+					continue;
+				}
+				if (!isImage(file)) {
+					skipped.push(file.name);
+					continue;
+				}
 				const dec = await decode(file, renderer.maxSize);
-
-				const start = fresh();
 				const d: Doc = {
 					id: nextId++,
 					name: file.name,
+					path: src.path,
 					bitmap: dec.bitmap,
 					width: dec.width,
 					height: dec.height,
 					scaledFrom: dec.width !== dec.originalWidth ? [dec.originalWidth, dec.originalHeight] : undefined,
-					params: start,
+					params: fresh(),
+					baseline: JSON.stringify(fresh()),
 					zoom: 'fit',
 					center: { x: dec.width / 2, y: dec.height / 2 },
 					loupe: { x: dec.width / 2, y: dec.height / 2 }
 				};
 				docs = [...docs, d];
 				lastId = d.id;
+				if (src.path) remember(src.path, dec.bitmap);
 			} catch (err) {
-				error = `Could not open ${file.name}. ${err instanceof Error ? err.message : ''}`.trim();
+				problems.push(`Could not open ${src.file?.name ?? fileName(src.path!)}. ${err instanceof Error ? err.message : ''}`.trim());
 			} finally {
 				loading--;
 			}
 		}
-		if (skipped.length) error = `${skipped.map((f) => f.name).join(', ')} ${skipped.length > 1 ? 'are not images' : 'is not an image'} this app can open.`;
+		if (skipped.length) problems.push(`${skipped.join(', ')} ${skipped.length > 1 ? 'are not images' : 'is not an image'} this app can open.`);
+		error = problems.join(' ');
 		if (lastId !== null) activate(lastId);
+	}
+
+	const openFiles = (files: Iterable<File>) => openSources([...files].map((file) => ({ file })));
+	const openPaths = (paths: string[]) => openSources(paths.map((path) => ({ path })));
+
+	async function openDialog() {
+		if (!isTauri()) return fileInput.click();
+		try {
+			const paths = await pickPaths();
+			if (paths.length) await openPaths(paths);
+		} catch (err) {
+			error = err instanceof Error ? err.message : String(err);
+		}
 	}
 
 	function clampCenter() {
@@ -283,20 +379,26 @@
 		else zoomTo('fit');
 	}
 
-	async function exportImage() {
-		if (!renderer || !doc || exporting) return;
+	async function exportImage(): Promise<boolean> {
+		const d = doc;
+		if (!renderer || !d || exporting) return false;
 		exporting = true;
 		exportNote = '';
 		try {
-			renderer.process($state.snapshot(params));
+			const snap = $state.snapshot(params) as GrainParams;
+			renderer.process(snap);
 			const px = renderer.readPixels();
-			const ok = await save(px, doc.width, doc.height, doc.name, format, quality);
+			const ok = await save(px, d.width, d.height, d.name, format, quality);
 			if (ok) {
+				d.baseline = JSON.stringify(snap);
+				docs = [...docs];
 				exportNote = 'Exported';
 				setTimeout(() => exportNote === 'Exported' && (exportNote = ''), 2500);
 			}
+			return ok;
 		} catch (err) {
 			exportNote = `Export failed. ${err instanceof Error ? err.message : String(err)}`;
+			return false;
 		} finally {
 			exporting = false;
 			schedule();
@@ -358,13 +460,13 @@
 		const key = e.key.toLowerCase();
 		if (mod && key === 'o') {
 			e.preventDefault();
-			fileInput.click();
+			openDialog();
 		} else if (mod && key === 'e') {
 			e.preventDefault();
 			exportImage();
 		} else if (mod && key === 'w') {
 			e.preventDefault();
-			if (activeId !== null) closeDoc(activeId);
+			if (activeId !== null) requestClose(activeId);
 		} else if (mod && e.key === 'Tab' && docs.length > 1) {
 			e.preventDefault();
 			const i = docs.findIndex((d) => d.id === activeId);
@@ -382,6 +484,21 @@
 
 	onMount(() => {
 		userPresets = loadUserPresets();
+		recent = isTauri() ? loadRecent() : [];
+		let undrop: (() => void) | undefined;
+		if (isTauri()) {
+			import('@tauri-apps/api/webview').then(async ({ getCurrentWebview }) => {
+				undrop = await getCurrentWebview().onDragDropEvent((e) => {
+					const p = e.payload;
+					if (p.type === 'enter') dropping = true;
+					else if (p.type === 'leave') dropping = false;
+					else if (p.type === 'drop') {
+						dropping = false;
+						openPaths(p.paths);
+					}
+				});
+			});
+		}
 		try {
 			renderer = new GrainRenderer(canvas);
 		} catch (err) {
@@ -390,9 +507,30 @@
 		const ro = new ResizeObserver(() => schedule());
 		ro.observe(document.body);
 		ro.observe(dockEl);
+		const mo = new MutationObserver(() => schedule());
+		mo.observe(document.body, { childList: true, subtree: true });
+		let unclose: (() => void) | undefined;
+		if (isTauri()) {
+			import('@tauri-apps/api/window').then(async ({ getCurrentWindow }) => {
+				const w = getCurrentWindow();
+				unclose = await w.onCloseRequested((e) => {
+					if (quitting || !dirtyIds.size) return;
+					e.preventDefault();
+					requestQuit(() => w.destroy());
+				});
+			});
+		}
+		const beforeUnload = (e: BeforeUnloadEvent) => {
+			if (!isTauri() && dirtyIds.size) e.preventDefault();
+		};
+		window.addEventListener('beforeunload', beforeUnload);
 		const onResize = () => schedule();
 		window.addEventListener('resize', onResize);
 		return () => {
+			undrop?.();
+			unclose?.();
+			mo.disconnect();
+			window.removeEventListener('beforeunload', beforeUnload);
 			ro.disconnect();
 			window.removeEventListener('resize', onResize);
 			cancelAnimationFrame(frame);
@@ -401,13 +539,13 @@
 	});
 
 	const zoomLabel = $derived(zoom === 'fit' ? 'Fit' : `${Math.round(zoom * 100)}%`);
-	const tabs: { id: Tab; label: string }[] = [
-		{ id: 'light', label: 'Light' },
-		{ id: 'colour', label: 'Colour' },
-		{ id: 'mixer', label: 'Mixer' },
-		{ id: 'detail', label: 'Detail' },
-		{ id: 'grain', label: 'Grain' },
-		{ id: 'toning', label: 'Toning' }
+	const tabs: { id: Tab; label: string; hint: string; icon: typeof Sun }[] = [
+		{ id: 'light', label: 'Light', hint: 'Exposure, contrast, highlights and shadows', icon: Sun },
+		{ id: 'colour', label: 'Colour', hint: 'White balance, vibrance and saturation', icon: Palette },
+		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: Blend },
+		{ id: 'toning', label: 'Toning', hint: 'Tint the shadows, highlights and grain', icon: Contrast },
+		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Aperture },
+		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: Film }
 	];
 </script>
 
@@ -466,8 +604,29 @@
 			{#if loading}
 				<p>Opening…</p>
 			{:else}
-				<button class="open" onclick={() => fileInput.click()}>Open photos</button>
+				<button class="open" onclick={openDialog}>Open photos</button>
 				<p>or drop them anywhere in the window</p>
+				{#if recent.length}
+					<section class="recent" aria-label="Recent photos">
+						<div class="recent-head">
+							<h2>Recent</h2>
+							<button class="text" onclick={() => { recent = []; storeRecent([]); }}>Clear</button>
+						</div>
+						<ul>
+							{#each recent as r (r.path)}
+								<li>
+									<button class="thumb" title={r.path} onclick={() => openPaths([r.path])}>
+										{#if r.thumb}<img src={r.thumb} alt="" draggable="false" />{:else}<span class="ph"></span>{/if}
+										<span class="rname">{r.name}</span>
+									</button>
+									<button class="rx" aria-label="Remove {r.name} from recent" title="Remove from recent" onclick={() => forget(r.path)}>
+										<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
 			{/if}
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</div>
@@ -475,28 +634,35 @@
 </div>
 
 <TitleBar
-	tabs={docs.map((d) => ({ id: d.id, name: d.name }))}
+	tabs={docs.map((d) => ({ id: d.id, name: d.name, dirty: dirtyIds.has(d.id) }))}
 	active={activeId}
 	onselect={activate}
-	onclose={closeDoc}
-	onopen={() => fileInput.click()}
+	onclose={requestClose}
+	onopen={openDialog}
 >
 	{#if doc}
-		<div class="seg" role="group" aria-label="Zoom">
-			<button aria-pressed={zoom === 'fit'} onclick={() => zoomTo('fit')} title="Fit (0)">Fit</button>
-			<button aria-pressed={zoom === 1} onclick={() => zoomTo(1)} title="Actual pixels (1)">100%</button>
-			{#if zoom !== 'fit' && zoom !== 1}<span class="dim">{zoomLabel}</span>{/if}
-		</div>
+		{#if zoom !== 'fit' && zoom !== 1}<span class="dim">{zoomLabel}</span>{/if}
+		<button class="icon" aria-pressed={zoom === 'fit'} aria-label="Fit to window" title="Fit to window (0)" onclick={() => zoomTo('fit')}>
+			<Fullscreen size={17} strokeWidth={1.6} />
+		</button>
+		<button class="icon" aria-pressed={zoom === 1} aria-label="Actual pixels" title="Actual pixels, 100% (1)" onclick={() => zoomTo(1)}>
+			<ZoomIn size={17} strokeWidth={1.6} />
+		</button>
 		<span class="sep" aria-hidden="true"></span>
-		<button class="tool" aria-pressed={showLoupe} onclick={() => (showLoupe = !showLoupe)} title="Grain detail under the cursor (D)">Loupe</button>
+		<button class="icon" aria-pressed={showLoupe} aria-label="Loupe" title="Loupe: grain detail under the cursor (D)" onclick={() => (showLoupe = !showLoupe)}>
+			<PictureInPicture2 size={17} strokeWidth={1.6} />
+		</button>
 		<button
-			class="tool"
+			class="icon"
 			aria-pressed={comparing}
+			aria-label="Compare with original"
+			title="Hold to see the original (or hold \)"
 			onpointerdown={() => (comparing = true)}
 			onpointerup={() => (comparing = false)}
 			onpointerleave={() => (comparing = false)}
-			title="Hold to see the original (or hold \)"
-		>{comparing ? 'Original' : 'Compare'}</button>
+		>
+			<SquareSplitHorizontal size={17} strokeWidth={1.6} />
+		</button>
 	{/if}
 </TitleBar>
 
@@ -512,12 +678,12 @@
 {/if}
 
 {#if doc && (error || doc.scaledFrom)}
-	<p class="toast" role="status">
+	<p class="toast" role="status" data-glass>
 		{error || `Reduced from ${doc.scaledFrom?.[0]} × ${doc.scaledFrom?.[1]} to fit this GPU`}
 	</p>
 {/if}
 
-<section class="dock" class:collapsed bind:this={dockEl} aria-label="Adjustments">
+<section class="dock" class:collapsed bind:this={dockEl} aria-label="Adjustments" data-glass>
 	<div class="dock-head">
 		<Presets
 			user={userPresets}
@@ -533,6 +699,8 @@
 				<button
 					role="tab"
 					aria-selected={tab === t.id}
+					aria-label={t.label}
+					title="{t.label}: {t.hint}"
 					class:changed={changedTabs.has(t.id)}
 					onclick={() => {
 						if (tab === t.id && !collapsed) collapsed = true;
@@ -541,23 +709,29 @@
 							collapsed = false;
 						}
 					}}
-				>{t.label}</button>
+				>
+					<t.icon size={17} strokeWidth={1.6} />
+					{#if tab === t.id && !collapsed}<span>{t.label}</span>{/if}
+				</button>
 			{/each}
 		</div>
 		{#if !collapsed && changedTabs.has(tab)}
-			<button class="text" onclick={resetTab}>Reset {tabs.find((t) => t.id === tab)?.label.toLowerCase()}</button>
+			<button class="icon" aria-label="Reset {tabs.find((t) => t.id === tab)?.label}" title="Reset {tabs.find((t) => t.id === tab)?.label.toLowerCase()}" onclick={resetTab}>
+				<RotateCcw size={16} strokeWidth={1.6} />
+			</button>
 		{/if}
 
 		<div class="out">
 			<div class="seg" role="group" aria-label="Format">
-				<button aria-pressed={format === 'jpeg'} onclick={() => (format = 'jpeg')} title="JPEG, quality {quality}">JPEG</button>
-				<button aria-pressed={format === 'png'} onclick={() => (format = 'png')}>PNG</button>
+				<button aria-pressed={format === 'jpeg'} onclick={() => (format = 'jpeg')} title="Export as JPEG, quality {quality}">JPG</button>
+				<button aria-pressed={format === 'png'} onclick={() => (format = 'png')} title="Export as PNG, lossless">PNG</button>
 			</div>
-			<button class="primary" disabled={!doc || exporting} onclick={exportImage} title="Ctrl+E">
-				{exporting ? 'Exporting…' : exportNote === 'Exported' ? 'Exported' : isTauri() ? 'Export…' : 'Export'}
+			<button class="primary" disabled={!doc || exporting} onclick={exportImage} title="Export (Ctrl+E)">
+				<Download size={16} strokeWidth={1.9} />
+				{exporting ? 'Exporting…' : exportNote === 'Exported' ? 'Exported' : 'Export'}
 			</button>
-			<button class="chev" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
-				<svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d={collapsed ? 'M1 5l4-4 4 4' : 'M1 1l4 4 4-4'} fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
+			<button class="icon" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
+				{#if collapsed}<ChevronUp size={17} strokeWidth={1.6} />{:else}<ChevronDown size={17} strokeWidth={1.6} />{/if}
 			</button>
 		</div>
 	</div>
@@ -606,7 +780,10 @@
 			{/if}
 			{#if tab === 'grain'}
 				<div class="cell-action">
-					<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, a different random grain">New pattern</button>
+					<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, a different random grain">
+						<Dices size={15} strokeWidth={1.6} />
+						New pattern
+					</button>
 				</div>
 			{/if}
 		</div>
@@ -614,8 +791,12 @@
 	{#if exportNote && exportNote !== 'Exported'}<p class="error note" role="alert">{exportNote}</p>{/if}
 </section>
 
+{#if confirm}
+	<Confirm title={confirm.title} body={confirm.body} actions={confirm.actions} oncancel={() => (confirm = null)} />
+{/if}
+
 {#if dropping}
-	<div class="drop" aria-hidden="true"><p>Drop to open {docs.length ? 'in new tabs' : ''}</p></div>
+	<div class="drop" aria-hidden="true"><p data-glass>Drop to open {docs.length ? 'in new tabs' : ''}</p></div>
 {/if}
 
 <style>
@@ -650,6 +831,97 @@
 		margin: 0;
 		color: var(--ink-2);
 	}
+	.recent {
+		width: min(640px, 90vw);
+		margin-top: 26px;
+		text-align: left;
+	}
+	.recent-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: 10px;
+	}
+	.recent h2 {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--ink-2);
+	}
+	.recent ul {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 12px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.recent li {
+		position: relative;
+		min-width: 0;
+	}
+	.thumb {
+		display: grid;
+		gap: 6px;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--ink-2);
+		text-align: left;
+	}
+	.thumb img,
+	.ph {
+		display: block;
+		width: 100%;
+		aspect-ratio: 4 / 3;
+		object-fit: cover;
+		border-radius: 8px;
+		background: rgb(255 255 255 / 0.04);
+		box-shadow: inset 0 0 0 1px var(--line);
+		opacity: 0.85;
+	}
+	.thumb:hover img {
+		opacity: 1;
+	}
+	.thumb:hover,
+	.thumb:focus-visible {
+		color: var(--ink);
+	}
+	.thumb:focus-visible {
+		outline: none;
+	}
+	.thumb:focus-visible img {
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
+	}
+	.rname {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 12.5px;
+	}
+	.rx {
+		position: absolute;
+		top: 6px;
+		right: 6px;
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border: 0;
+		border-radius: 6px;
+		background: rgb(20 20 20 / 0.7);
+		color: var(--ink-2);
+		opacity: 0;
+	}
+	.recent li:hover .rx,
+	.rx:focus-visible {
+		opacity: 1;
+	}
+	.rx:hover {
+		color: var(--ink);
+	}
 	.open {
 		border: 1px solid var(--line);
 		background: rgb(255 255 255 / 0.05);
@@ -676,6 +948,7 @@
 		z-index: 30;
 	}
 	.drop p {
+		position: relative;
 		padding: 12px 22px;
 		border-radius: 999px;
 		background: var(--glass);
@@ -691,8 +964,8 @@
 		padding: 8px 16px;
 		border-radius: 999px;
 		background: var(--glass);
-		backdrop-filter: blur(24px);
-		-webkit-backdrop-filter: blur(24px);
+		backdrop-filter: blur(18px);
+		-webkit-backdrop-filter: blur(18px);
 		color: var(--ink-2);
 		font-size: 12.5px;
 	}
@@ -738,23 +1011,23 @@
 
 	.dock {
 		position: fixed;
-		left: 16px;
-		right: 16px;
-		bottom: 16px;
-		max-width: 1080px;
+		left: 20px;
+		right: 20px;
+		bottom: 20px;
+		max-width: 1140px;
 		margin: 0 auto;
-		border-radius: 16px;
+		border-radius: 18px;
 		background: var(--glass);
-		backdrop-filter: blur(32px) saturate(1.35);
-		-webkit-backdrop-filter: blur(32px) saturate(1.35);
+		backdrop-filter: blur(20px) saturate(1.35);
+		-webkit-backdrop-filter: blur(20px) saturate(1.35);
 		border: 1px solid var(--line);
 		box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
 	}
 	.dock-head {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 8px 8px 8px 10px;
+		gap: 12px;
+		padding: 10px 12px;
 	}
 	.dock:not(.collapsed) .dock-head {
 		border-bottom: 1px solid var(--line);
@@ -762,92 +1035,133 @@
 	.sep {
 		flex: none;
 		width: 1px;
-		height: 18px;
+		height: 20px;
+		margin: 0 2px;
 		background: var(--rule);
 	}
 	.tabs {
 		display: flex;
-		gap: 1px;
+		gap: 4px;
 	}
 	.tabs button {
 		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: 34px;
+		min-width: 34px;
+		justify-content: center;
 		border: 0;
 		background: none;
 		color: var(--ink-2);
-		padding: 6px 10px;
-		border-radius: 8px;
+		padding: 0 9px;
+		border-radius: 10px;
 		white-space: nowrap;
 	}
 	.tabs button:hover {
 		color: var(--ink);
+		background: rgb(255 255 255 / 0.04);
 	}
 	.tabs button[aria-selected='true'] {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.08);
+		background: rgb(255 255 255 / 0.09);
+		padding: 0 14px 0 11px;
 	}
 	.collapsed .tabs button[aria-selected='true'] {
 		background: none;
+		padding: 0 9px;
 	}
 	.tabs button.changed::after {
 		content: '';
 		position: absolute;
-		top: 5px;
-		right: 3px;
-		width: 4px;
-		height: 4px;
+		top: 6px;
+		right: 6px;
+		width: 5px;
+		height: 5px;
 		border-radius: 50%;
 		background: var(--ink-2);
+	}
+	.tabs button[aria-selected='true'].changed::after {
+		background: var(--ink);
 	}
 	.out {
 		margin-left: auto;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
 	}
 	.seg {
 		display: inline-flex;
 		align-items: center;
-		gap: 1px;
+		gap: 2px;
+		padding: 2px;
+		border-radius: 10px;
+		background: rgb(255 255 255 / 0.04);
 	}
 	.seg button {
 		border: 0;
 		background: none;
-		padding: 5px 9px;
-		border-radius: 7px;
+		height: 30px;
+		padding: 0 10px;
+		border-radius: 8px;
 		color: var(--ink-2);
-		font-variant-numeric: tabular-nums;
+		font-size: 12.5px;
+		font-weight: 500;
+		letter-spacing: 0.02em;
 	}
 	.seg button:hover {
 		color: var(--ink);
 	}
 	.seg button[aria-pressed='true'] {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.08);
+		background: rgb(255 255 255 / 0.1);
 	}
 	.dim {
 		color: var(--ink-2);
-		padding: 0 6px;
+		padding: 0 8px;
 		font-variant-numeric: tabular-nums;
+		font-size: 12.5px;
 	}
-	.tool {
+	.icon {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 34px;
+		height: 34px;
+		padding: 0;
 		border: 0;
+		border-radius: 10px;
 		background: none;
-		border-radius: 7px;
-		padding: 5px 10px;
 		color: var(--ink-2);
 	}
-	.tool:hover {
-		color: var(--ink);
+	:global(.titlebar) .icon {
+		width: 32px;
+		height: 30px;
+		border-radius: 8px;
 	}
-	.tool[aria-pressed='true'] {
+	.icon:hover {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.08);
+		background: rgb(255 255 255 / 0.06);
+	}
+	.icon[aria-pressed='true'] {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.1);
+	}
+	.icon:focus-visible,
+	.tabs button:focus-visible,
+	.primary:focus-visible,
+	.seg button:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: 1px;
 	}
 	.ghost {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
 		border: 1px solid var(--line);
 		background: none;
-		border-radius: 8px;
-		padding: 5px 12px;
+		border-radius: 10px;
+		padding: 7px 14px 7px 11px;
 		color: var(--ink-2);
 	}
 	.ghost:hover:not(:disabled) {
@@ -858,13 +1172,18 @@
 		opacity: 0.4;
 	}
 	.primary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: 34px;
 		border: 0;
-		border-radius: 9px;
-		padding: 7px 18px;
+		border-radius: 10px;
+		padding: 0 18px 0 14px;
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
-		min-width: 88px;
+		min-width: 112px;
 	}
 	.primary:hover:not(:disabled) {
 		background: #fff;
@@ -872,29 +1191,15 @@
 	.primary:disabled {
 		opacity: 0.3;
 	}
-	.chev {
-		display: grid;
-		place-items: center;
-		width: 30px;
-		height: 30px;
-		border: 0;
-		border-radius: 8px;
-		background: none;
-		color: var(--ink-2);
-	}
-	.chev:hover {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.06);
-	}
 
 	.dock-body {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-		gap: 10px 28px;
+		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+		gap: 18px 40px;
 		align-items: start;
-		padding: 14px 20px 16px;
-		min-height: 120px;
-		max-height: 38vh;
+		padding: 22px 28px 24px;
+		min-height: 148px;
+		max-height: 40vh;
 		overflow-y: auto;
 		scrollbar-width: thin;
 		scrollbar-color: rgb(255 255 255 / 0.15) transparent;
@@ -924,10 +1229,17 @@
 		background: var(--glass);
 	}
 
-	@media (max-width: 1000px) {
-		.seg[aria-label='Zoom'],
-		.seg[aria-label='Zoom'] + .sep {
+	@media (max-height: 760px) {
+		.recent li:nth-child(n + 5) {
 			display: none;
+		}
+	}
+	@media (max-width: 1000px) {
+		.tabs button[aria-selected='true'] span {
+			display: none;
+		}
+		.tabs button[aria-selected='true'] {
+			padding: 0 9px;
 		}
 	}
 	@media (max-width: 900px) {

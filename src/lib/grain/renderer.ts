@@ -1,18 +1,26 @@
-import { VERT, PROCESS_FRAG, DISPLAY_FRAG } from './shaders';
+import { VERT, PROCESS_FRAG, DISPLAY_FRAG, BLUR_FRAG, GLASS_FRAG } from './shaders';
 import { hexToRgb, type GrainParams } from './params';
 
 export interface View {
-
 	x: number;
 	y: number;
 	w: number;
 	h: number;
-
 	zoom: number;
-
 	cx: number;
 	cy: number;
 }
+
+export interface Glass {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	r: number;
+}
+
+const BLUR_SCALE = 4;
+const BG = [20 / 255, 20 / 255, 20 / 255, 1];
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
 
@@ -50,6 +58,12 @@ export class GrainRenderer {
 
 	private proc;
 	private disp;
+	private blur;
+	private glass;
+	private blurTex: WebGLTexture[] = [];
+	private blurFbo: WebGLFramebuffer[] = [];
+	private blurW = 0;
+	private blurH = 0;
 	private vao: WebGLVertexArrayObject;
 	private src: WebGLTexture | null = null;
 	private out: WebGLTexture | null = null;
@@ -76,8 +90,10 @@ export class GrainRenderer {
 			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
-			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize'
+			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg'
 		]);
+		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
+		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius']);
 		this.vao = gl.createVertexArray()!;
 	}
 
@@ -167,7 +183,58 @@ export class GrainRenderer {
 		gl.generateMipmap(gl.TEXTURE_2D);
 	}
 
-	draw(views: View[], original = false) {
+	private ensureBlur(w: number, h: number) {
+		const gl = this.gl;
+		if (w === this.blurW && h === this.blurH && this.blurTex.length) return;
+		for (const t of this.blurTex) gl.deleteTexture(t);
+		for (const f of this.blurFbo) gl.deleteFramebuffer(f);
+		this.blurTex = [];
+		this.blurFbo = [];
+		for (let i = 0; i < 2; i++) {
+			const t = gl.createTexture()!;
+			gl.bindTexture(gl.TEXTURE_2D, t);
+			gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			const f = gl.createFramebuffer()!;
+			gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+			this.blurTex.push(t);
+			this.blurFbo.push(f);
+		}
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		this.blurW = w;
+		this.blurH = h;
+	}
+
+	private drawView(v: View, canvasH: number, scale: number, bg: number[]) {
+		const gl = this.gl;
+		const { u } = this.disp;
+		const x = Math.round(v.x * scale);
+		const w = Math.round(v.w * scale);
+		const h = Math.round(v.h * scale);
+		const y = canvasH - Math.round(v.y * scale) - h;
+		if (w <= 0 || h <= 0) return;
+		const zoom = v.zoom * scale;
+		gl.viewport(x, y, w, h);
+		gl.scissor(x, y, w, h);
+		gl.uniform2f(u.uOrigin, x, y);
+		gl.uniform2f(u.uViewSize, w, h);
+		gl.uniform4fv(u.uBg, bg);
+		let ox = v.cx * zoom - w / 2;
+		let oy = v.cy * zoom - h / 2;
+		if (zoom >= 1) {
+			ox = Math.round(ox);
+			oy = Math.round(oy);
+		}
+		gl.uniform2f(u.uOffset, ox, oy);
+		gl.uniform1f(u.uZoom, zoom);
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+	}
+
+	draw(views: View[], original = false, glass: Glass[] = []) {
 		const gl = this.gl;
 		const { width, height } = this.canvas;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -175,38 +242,65 @@ export class GrainRenderer {
 		gl.disable(gl.SCISSOR_TEST);
 		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);
-		if (!this.out) return;
+		if (!this.out || !views.length) return;
 
-		const { p: prog, u } = this.disp;
-		gl.useProgram(prog);
-		gl.bindVertexArray(this.vao);
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, original ? this.src : this.out);
-		gl.uniform1i(u.uTex, 0);
-		gl.uniform2f(u.uImgSize, this.width, this.height);
+		const tex = original ? this.src : this.out;
+		const bindDisplay = () => {
+			gl.useProgram(this.disp.p);
+			gl.bindVertexArray(this.vao);
+			gl.activeTexture(gl.TEXTURE0);
+			gl.bindTexture(gl.TEXTURE_2D, tex);
+			gl.uniform1i(this.disp.u.uTex, 0);
+			gl.uniform2f(this.disp.u.uImgSize, this.width, this.height);
+		};
+		const none = [0, 0, 0, 0];
+
+		bindDisplay();
 		gl.enable(gl.SCISSOR_TEST);
+		this.drawView(views[0], height, 1, none);
 
-		for (const v of views) {
-			const x = Math.round(v.x);
-			const w = Math.round(v.w);
-			const h = Math.round(v.h);
-			const y = height - Math.round(v.y) - h;
-			if (w <= 0 || h <= 0) continue;
-			gl.viewport(x, y, w, h);
-			gl.scissor(x, y, w, h);
-			gl.uniform2f(u.uOrigin, x, y);
-			gl.uniform2f(u.uViewSize, w, h);
-
-			let ox = v.cx * v.zoom - w / 2;
-			let oy = v.cy * v.zoom - h / 2;
-			if (v.zoom >= 1) {
-				ox = Math.round(ox);
-				oy = Math.round(oy);
+		if (glass.length) {
+			const bw = Math.max(1, Math.ceil(width / BLUR_SCALE));
+			const bh = Math.max(1, Math.ceil(height / BLUR_SCALE));
+			this.ensureBlur(bw, bh);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurFbo[0]);
+			this.drawView(views[0], bh, bw / width, BG);
+			gl.disable(gl.SCISSOR_TEST);
+			gl.useProgram(this.blur.p);
+			gl.uniform1i(this.blur.u.uTex, 0);
+			gl.viewport(0, 0, bw, bh);
+			for (let pass = 0; pass < 2; pass++) {
+				gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurFbo[1]);
+				gl.bindTexture(gl.TEXTURE_2D, this.blurTex[0]);
+				gl.uniform2f(this.blur.u.uStep, 1, 0);
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
+				gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurFbo[0]);
+				gl.bindTexture(gl.TEXTURE_2D, this.blurTex[1]);
+				gl.uniform2f(this.blur.u.uStep, 0, 1);
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
 			}
-			gl.uniform2f(u.uOffset, ox, oy);
-			gl.uniform1f(u.uZoom, v.zoom);
-			gl.drawArrays(gl.TRIANGLES, 0, 3);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.viewport(0, 0, width, height);
+			gl.useProgram(this.glass.p);
+			gl.bindTexture(gl.TEXTURE_2D, this.blurTex[0]);
+			gl.uniform1i(this.glass.u.uTex, 0);
+			gl.uniform2f(this.glass.u.uCanvas, width, height);
+			gl.enable(gl.SCISSOR_TEST);
+			for (const g of glass) {
+				const x = Math.floor(g.x);
+				const w = Math.ceil(g.w);
+				const h = Math.ceil(g.h);
+				const y = height - Math.floor(g.y) - h;
+				if (w <= 0 || h <= 0) continue;
+				gl.scissor(x, y, w, h);
+				gl.uniform4f(this.glass.u.uRect, x, y, w, h);
+				gl.uniform1f(this.glass.u.uRadius, Math.min(g.r, w / 2, h / 2));
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
+			}
+			bindDisplay();
 		}
+
+		for (const v of views.slice(1)) this.drawView(v, height, 1, none);
 		gl.disable(gl.SCISSOR_TEST);
 	}
 
@@ -230,6 +324,8 @@ export class GrainRenderer {
 
 	destroy() {
 		this.release();
+		for (const t of this.blurTex) this.gl.deleteTexture(t);
+		for (const f of this.blurFbo) this.gl.deleteFramebuffer(f);
 		this.gl.getExtension('WEBGL_lose_context')?.loseContext();
 	}
 }

@@ -1,10 +1,11 @@
 use std::fs::File;
 use std::io::BufWriter;
+use std::path::Path;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::{ExtendedColorType, ImageEncoder};
-use tauri::ipc::{InvokeBody, Request};
+use tauri::ipc::{InvokeBody, Request, Response};
 
 mod updater;
 
@@ -42,7 +43,6 @@ async fn save_image(request: Request<'_>) -> Result<(), String> {
                 .write_image(&pixels, width, height, ExtendedColorType::Rgba8)
                 .map_err(|e| e.to_string()),
             _ => {
-
                 let rgb: Vec<u8> = pixels
                     .chunks_exact(4)
                     .flat_map(|p| [p[0], p[1], p[2]])
@@ -57,12 +57,39 @@ async fn save_image(request: Request<'_>) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+const IMAGE_EXTENSIONS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp"];
+
+#[tauri::command]
+async fn read_image(path: String) -> Result<Response, String> {
+    let p = Path::new(&path);
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.clone());
+    let ext = p
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+        return Err(format!("{name} is not an image this app can open."));
+    }
+    if !p.is_file() {
+        return Err(format!("{name} is no longer there. It may have been moved or deleted."));
+    }
+    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(&path))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Could not read {name}: {e}"))?;
+    Ok(Response::new(bytes))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             save_image,
+            read_image,
             updater::check_update,
             updater::install_update
         ])

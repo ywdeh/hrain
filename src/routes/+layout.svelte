@@ -1,9 +1,27 @@
 <script lang="ts">
 	import '@fontsource-variable/instrument-sans/wdth.css';
+	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	onMount(() => {
+		const size = 160;
+		const c = document.createElement('canvas');
+		c.width = c.height = size;
+		const ctx = c.getContext('2d');
+		if (!ctx) return;
+		const img = ctx.createImageData(size, size);
+		for (let i = 0; i < img.data.length; i += 4) {
+			const n = (Math.random() + Math.random() + Math.random()) / 3;
+			const v = Math.round(n * 255);
+			img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+			img.data[i + 3] = 255;
+		}
+		ctx.putImageData(img, 0, 0);
+		document.documentElement.style.setProperty('--noise', `url(${c.toDataURL('image/png')})`);
+	});
 </script>
 
 <svelte:head>
@@ -17,6 +35,7 @@
 	:global(:root) {
 		--bg: #141414;
 		--glass: rgb(26 26 26 / 0.62);
+		--glass-strong: rgb(30 30 30 / 0.86);
 		--bg-solid: #1e1e1e;
 		--line: rgb(255 255 255 / 0.07);
 		--ink: #ececec;
@@ -57,6 +76,21 @@
 		user-select: text;
 		-webkit-user-select: text;
 		cursor: text;
+	}
+	:global([data-glass]) {
+		isolation: isolate;
+	}
+	:global([data-glass]::after) {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background-image: var(--noise);
+		background-size: 160px 160px;
+		mix-blend-mode: overlay;
+		opacity: 0.16;
+		pointer-events: none;
+		z-index: 1;
 	}
 	:global(img, svg) {
 		-webkit-user-drag: none;

@@ -1,6 +1,6 @@
 {
-  "version": "0.4.1",
-  "notes": "Photos open with nothing applied, reset buttons on every setting, presets save everything, tighter layout",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1FJYWRMRnJXbjJZVzRPM3BaRVAraEZJVkU1UUhCWmwweDBVTmdDSzBnWFplSUdzRUJlUmZsdldTUGFOdTBXcDRFM0NtV3E1MVNtRjRnVitLdHEyTlFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTc1NzY5CWZpbGU6SHJhaW4uZXhlCnVGZmtTaXViMEhvQTN0QlloY3VieFZQbThkQVpFODlHdUVyZkV5REJ6U3Jkc3NWa1k1eTc3NTJ2OHRwd0Q5MGZqbDBKRVFDb0dQYVpFcWI3YjdXc0FnPT0K",
+  "version": "0.4.2",
+  "notes": "Recent photos, frosted grainy panels on Windows, warning before closing unexported edits, icon toolbar, check for updates",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1lNdzJ5cWhvK21FSVdGSVUrVTByOVJHUGlyWXZzaklxdGRWNk01LzgrVHZYSUhOTDQzdVpxVUN2cjVTUFJxUmJnc3FZek8wQk9wRGlJcGRLbGJ3dXdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTc2ODMzCWZpbGU6SHJhaW4uZXhlClhzRTJHV0I4a04vZCs4OHFxR1JnTnF6UFNPMWljcmlhSUUrZnJ4clRmSFgyeXlTZisrRkhaa1dyQTZObk5Dd01ManhoQXlDTCs1ZkZVQk5UTWZhR0JBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { RotateCcw } from '@lucide/svelte';
+
 	interface Props {
 		label: string;
 		value: number;
@@ -51,7 +53,7 @@
 	<span class="num">
 		{#if dirty}
 			<button class="reset" aria-label="Reset {label}" title="Reset {label}" onclick={restore}>
-				<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6a3.5 3.5 0 1 0 1.1-2.55M2.5 1.5v2.2h2.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<RotateCcw size={12} strokeWidth={1.8} />
 			</button>
 		{/if}
 		<input

@@ -103,7 +103,7 @@
 		background: linear-gradient(to bottom, transparent 42px, var(--bg) 42px);
 	}
 	:global(html.mica .titlebar) {
-		background: rgb(20 20 20 / 0.35);
+		background: transparent;
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
 	}
@@ -118,7 +118,7 @@
 		background-image: var(--noise);
 		background-size: 160px 160px;
 		mix-blend-mode: overlay;
-		opacity: 0.16;
+		opacity: 0.1;
 		pointer-events: none;
 		z-index: 1;
 	}

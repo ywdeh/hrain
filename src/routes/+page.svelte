@@ -1299,7 +1299,7 @@
 										{#if r.thumb}<img src={r.thumb} alt="" draggable="false" />{:else}<span class="ph"></span>{/if}
 										<span class="rname" data-keep-case>{r.name}</span>
 									</button>
-									<button class="rx" aria-label="Remove {r.name} from recent" title="Remove from recent" onclick={() => forget(r.path)}>
+									<button class="rx" aria-label="Remove {r.name} from recent" onclick={() => forget(r.path)}>
 										<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
 									</button>
 								</li>
@@ -1372,7 +1372,7 @@
 				<button aria-pressed={cropChoice === o.label} onclick={() => chooseRatio(o.label)}>{o.label}</button>
 			{/each}
 		</div>
-		<div class="ratio" class:on={cropChoice === 'Custom'} title="Custom ratio">
+		<div class="ratio" class:on={cropChoice === 'Custom'}>
 			<input aria-label="Ratio width" inputmode="decimal" placeholder="W" bind:value={ratioW} oninput={typeRatio} onfocus={() => (ratioBase = null)} onkeydown={ratioKey} />
 			<span aria-hidden="true">:</span>
 			<input aria-label="Ratio height" inputmode="decimal" placeholder="H" bind:value={ratioH} oninput={typeRatio} onfocus={() => (ratioBase = null)} onkeydown={ratioKey} />
@@ -1580,7 +1580,7 @@
 					{/if}
 					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}
-						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, new random grain">
+						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>
 							New pattern
 						</button>
 					</div>

@@ -83,7 +83,7 @@
 		const move = (ev: PointerEvent) => {
 			const dx = ev.clientX - lastX;
 			lastX = ev.clientX;
-			frac = Math.min(1, Math.max(0, frac + (dx / usable) * (ev.shiftKey ? 0.1 : 1)));
+			frac += (dx / usable) * (ev.shiftKey ? 0.1 : 1);
 			apply();
 		};
 		const up = () => {

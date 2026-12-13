@@ -188,7 +188,7 @@
 		</div>
 		<div class="swatches">
 			{#each SUGGESTED as c}
-				<button class="pick" class:on={c === color.toLowerCase()} style="--c: {c}" aria-label="Use {c}" title={c} onclick={() => { color = c; sync(); }}></button>
+				<button class="pick" class:on={c === color.toLowerCase()} style="--c: {c}" aria-label="Use {c}" onclick={() => { color = c; sync(); }}></button>
 			{/each}
 		</div>
 		<label class="hex">

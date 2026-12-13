@@ -38,7 +38,7 @@
 />
 
 <div class="presets" bind:this={root}>
-	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets">
+	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>
 		<span>{current ?? 'Custom'}</span>
 		<ChevronsUpDown size={14} strokeWidth={1.9} class="caret" />
 	</button>
@@ -61,7 +61,7 @@
 					<div class="item" class:on={current === p.name}>
 						<button role="menuitem" onclick={() => { onapply(p.params, true); open = false; }}>{p.name}</button>
 						{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
-						<button class="del" aria-label="Delete {p.name}" title="Delete" onclick={() => ondelete(p.name)}>
+						<button class="del" aria-label="Delete {p.name}" onclick={() => ondelete(p.name)}>
 							<X size={13} strokeWidth={1.8} />
 						</button>
 					</div>

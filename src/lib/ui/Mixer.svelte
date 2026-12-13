@@ -26,13 +26,11 @@
 				role="radio"
 				aria-checked={band === i}
 				aria-label={b.name}
-				title={b.name}
 				class:touched={touched(i)}
 				style="--c: {b.swatch}"
 				onclick={() => (band = i)}
 			></button>
 		{/each}
-		<span class="name">{BANDS[band].name}</span>
 	</div>
 	<Slider label="Hue" bind:value={hue.v} min={-100} max={100} reset={0} />
 	<Slider label="Saturation" bind:value={sat.v} min={-100} max={100} reset={0} />
@@ -47,7 +45,7 @@
 		grid-column: span 2;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 4px;
 		min-height: 55px;
 	}
 	:global(.dock.vertical) .bands {
@@ -82,14 +80,5 @@
 		margin-left: -2px;
 		border-radius: 50%;
 		background: var(--ink-2);
-	}
-	.name {
-		flex: 1;
-		min-width: 0;
-		margin-left: 6px;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		color: var(--ink-2);
 	}
 </style>

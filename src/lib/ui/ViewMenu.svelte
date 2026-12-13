@@ -41,7 +41,7 @@
 />
 
 <div class="view" bind:this={root}>
-	<button class="labelled" aria-haspopup="true" aria-expanded={open} aria-pressed={active} title="View options" onclick={() => (open = !open)}>
+	<button class="labelled" aria-haspopup="true" aria-expanded={open} aria-pressed={active} onclick={() => (open = !open)}>
 		<span>View</span>
 	</button>
 	{#if open}

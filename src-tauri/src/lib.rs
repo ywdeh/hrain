@@ -176,7 +176,7 @@ pub fn run() {
                 if native::is_win11() {
                     let _ = w.set_effects(
                         tauri::window::EffectsBuilder::new()
-                            .effect(tauri::window::Effect::MicaDark)
+                            .effect(tauri::window::Effect::TabbedDark)
                             .build(),
                     );
                 }

@@ -1,6 +1,6 @@
 {
-  "version": "0.5.4",
-  "notes": "Export moved out of the title bar: save as png or jpg from the hrain menu, or Ctrl+S. Fewer icons next to labels. Cleaner start screen.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1Q3QlVNSWt4SVJwQVhMVndXMGMrck5maFpwRHVabmRKZmdHZW8vMG9ORkhEUWVDcTNIdWpkdFkxd05MMjZ0TlBBcjJuVmZ1WjV5UXpoY0o3YjB6K0FjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkzMDc4CWZpbGU6SHJhaW4uZXhlCmdLb1k0V1VCNVBmd3paUmVXUnJDeElaY1UrM1hpYWZhRm1CSGh3Q1gwWFlYSmlsODR2YzFRdUJtSGpXU0xjaUxEblVQNG1zRFlwM0QyNzFjQmlEcENRPT0K",
+  "version": "0.5.5",
+  "notes": "Colour mixer swatches are tighter and no longer shift the panel. Dragging a slider past its end now waits for the pointer to come back. Lighter interface grain, fewer tooltips, and more colour through the title bar on Windows 11.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JLOWpqbS93R2U1aHlRZE1JZ1hkRXZjaFRGbG5jRUN1UzQwZUU2OU5HOUtObFJUdmhuK1pjNkJCaTdtSzR2NHlNNVorZmFpR0dRSWFOb2xMLzBnd0FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkzNDcxCWZpbGU6SHJhaW4uZXhlCjZLZzZOZjlwck9NcFY3UlVHL29uVTFZZC9GOGFEcUhFNmdkanlaS1EzdkdRd0tVdW9OUzdIKzUrSjgrMGUwN2F1OHdZNHZlZTExWXRSc0dDT09YTUFBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

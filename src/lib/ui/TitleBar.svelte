@@ -124,7 +124,7 @@
 	data-glass={native.mica ? undefined : ''}
 >
 	<div class="appmenu" bind:this={menuRoot}>
-		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} title="About hrain" onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain</button>
+		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain</button>
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>

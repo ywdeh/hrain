@@ -10,11 +10,13 @@
 		unit?: string;
 		digits?: number;
 		hint?: string;
+		track?: string;
 		changed?: boolean;
 		onreset?: () => void;
 	}
 	let {
 		label,
+		track,
 		value = $bindable(),
 		min,
 		max,
@@ -147,7 +149,8 @@
 		{max}
 		step="any"
 		bind:value
-		style="--fill: {fill}"
+		class:tinted={!!track}
+		style="--fill: {track ? `linear-gradient(rgb(30 30 30 / 0.62), rgb(30 30 30 / 0.62)), ${track}` : fill}"
 		onkeydown={nudge}
 		onpointerdown={press}
 		onmousedown={(e) => e.preventDefault()}
@@ -165,6 +168,7 @@
 	label {
 		color: var(--ink);
 		font-weight: 520;
+		font-variation-settings: 'wght' 520;
 		user-select: none;
 		cursor: default;
 	}
@@ -192,6 +196,7 @@
 		font: inherit;
 		font-size: 13px;
 		font-weight: 500;
+		font-variation-settings: 'wght' 500;
 		white-space: nowrap;
 		transform: translateY(-50%);
 		opacity: 0;
@@ -257,11 +262,11 @@
 		background:
 			var(--fill),
 			rgb(255 255 255 / 0.055);
-		box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.035);
-		transition: box-shadow 0.12s ease-out;
 	}
 	.range:hover::-webkit-slider-runnable-track {
-		box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.07);
+		background:
+			var(--fill),
+			rgb(255 255 255 / 0.08);
 	}
 	.range::-webkit-slider-thumb {
 		appearance: none;

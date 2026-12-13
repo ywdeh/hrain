@@ -38,8 +38,8 @@ export interface GrainParams {
 	leak: number;
 	leakPosition: number;
 	fisheye: number;
-	glowBlend: number;
-	leakBlend: number;
+	glowMode: number;
+	leakMode: number;
 
 	amount: number;
 	size: number;
@@ -49,7 +49,7 @@ export interface GrainParams {
 	grainShadows: number;
 	grainMidtones: number;
 	grainHighlights: number;
-	grainBlend: number;
+	grainMode: number;
 
 	grainTint: string;
 	grainTintAmount: number;
@@ -88,8 +88,8 @@ export const DEFAULTS: GrainParams = {
 	leak: 0,
 	leakPosition: 12,
 	fisheye: 0,
-	glowBlend: 0,
-	leakBlend: 0,
+	glowMode: 6,
+	leakMode: 6,
 
 	amount: 0,
 	size: 1.6,
@@ -99,7 +99,7 @@ export const DEFAULTS: GrainParams = {
 	grainShadows: 100,
 	grainMidtones: 100,
 	grainHighlights: 80,
-	grainBlend: 0,
+	grainMode: 0,
 
 	grainTint: '#7fa38a',
 	grainTintAmount: 0,
@@ -118,7 +118,7 @@ export type Look = Partial<GrainParams>;
 
 const grainBase: Look = {
 	amount: 45, size: DEFAULTS.size, roughness: DEFAULTS.roughness, softness: DEFAULTS.softness,
-	color: DEFAULTS.color, grainShadows: 100, grainMidtones: 100, grainHighlights: 80, grainBlend: 0,
+	color: DEFAULTS.color, grainShadows: 100, grainMidtones: 100, grainHighlights: 80, grainMode: 0,
 	grainTint: DEFAULTS.grainTint, grainTintAmount: 0,
 	shadowTint: DEFAULTS.shadowTint, shadowTintAmount: 0,
 	highlightTint: DEFAULTS.highlightTint, highlightTintAmount: 0

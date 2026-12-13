@@ -95,6 +95,7 @@
 		margin: 0 0 4px;
 		font-size: 15px;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 	}
 	.row {
 		display: flex;
@@ -166,6 +167,7 @@
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 	}
 	.actions .primary:hover {
 		background: #fff;

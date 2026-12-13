@@ -78,6 +78,7 @@
 		margin: 0 0 8px;
 		font-size: 15px;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 	}
 	p {
 		margin: 0 0 22px;
@@ -109,6 +110,7 @@
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 	}
 	.primary:hover {
 		background: #fff;

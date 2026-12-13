@@ -1,20 +1,109 @@
+<script module lang="ts">
+	export const BLEND_GROUPS = [
+		['Normal'],
+		['Darken', 'Multiply', 'Plus darker', 'Colour burn'],
+		['Lighten', 'Screen', 'Plus lighter', 'Colour dodge'],
+		['Overlay', 'Soft light', 'Hard light'],
+		['Difference', 'Exclusion'],
+		['Hue', 'Saturation', 'Colour', 'Luminosity']
+	];
+	export const BLEND_MODES = BLEND_GROUPS.flat();
+</script>
+
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { ChevronDown, Check } from '@lucide/svelte';
+
 	interface Props {
 		value: number;
-		options: string[];
 		label?: string;
 	}
-	let { value = $bindable(), options, label = 'Blend' }: Props = $props();
+	let { value = $bindable(), label = 'Blend' }: Props = $props();
+
+	let open = $state(false);
+	let trigger: HTMLButtonElement;
+	let pop = $state<HTMLDivElement>();
+	let place = $state({ left: 0, top: 0, up: false, max: 600 });
+
+	async function toggle() {
+		if (open) return close();
+		const r = trigger.getBoundingClientRect();
+		const W = 200;
+		const H = 18 * 28 + 5 * 10 + 12;
+		const below = window.innerHeight - r.bottom - 18;
+		const above = r.top - 54;
+		const up = below < H && above > below;
+		place = {
+			left: Math.round(Math.min(window.innerWidth - W - 12, Math.max(12, r.right - W))),
+			top: Math.round(up ? window.innerHeight - r.top + 6 : r.bottom + 6),
+			up,
+			max: Math.max(160, up ? above : below)
+		};
+		open = true;
+		await tick();
+		pop?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+	}
+	function close(refocus = false) {
+		open = false;
+		if (refocus) trigger.focus();
+	}
+	function pick(i: number) {
+		value = i;
+		close(true);
+	}
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return { destroy: () => node.remove() };
+	}
+	function onkey(e: KeyboardEvent) {
+		if (!open) return;
+		if (e.key === 'Escape') {
+			e.preventDefault();
+			close(true);
+		} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			const items = [...(pop?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+			const i = items.indexOf(document.activeElement as HTMLButtonElement);
+			items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+		}
+	}
 </script>
+
+<svelte:window
+	onkeydown={onkey}
+	onpointerdown={(e) => open && !pop?.contains(e.target as Node) && !trigger.contains(e.target as Node) && close()}
+	onresize={() => open && close()}
+/>
 
 <div class="blend">
 	<span class="label">{label}</span>
-	<div class="opts" role="radiogroup" aria-label={label}>
-		{#each options as o, i}
-			<button role="radio" aria-checked={value === i} onclick={() => (value = i)}>{o}</button>
+	<button class="pick" bind:this={trigger} aria-haspopup="true" aria-expanded={open} onclick={toggle}>
+		<span>{BLEND_MODES[value] ?? BLEND_MODES[0]}</span>
+		<ChevronDown size={14} strokeWidth={2} />
+	</button>
+</div>
+
+{#if open}
+	<div
+		use:portal
+		bind:this={pop}
+		class="pop"
+		role="menu"
+		data-glass
+		style="left: {place.left}px; {place.up ? 'bottom' : 'top'}: {place.top}px; max-height: {place.max}px"
+	>
+		{#each BLEND_GROUPS as group, g}
+			{#if g}<div class="rule" role="separator"></div>{/if}
+			{#each group as name}
+				{@const i = BLEND_MODES.indexOf(name)}
+				<button role="menuitemradio" aria-checked={value === i} onclick={() => pick(i)}>
+					<span class="tick">{#if value === i}<Check size={14} strokeWidth={2} />{/if}</span>
+					<span>{name}</span>
+				</button>
+			{/each}
 		{/each}
 	</div>
-</div>
+{/if}
 
 <style>
 	.blend {
@@ -23,7 +112,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		min-height: 55px;
+		min-height: 40px;
 	}
 	:global(.dock.vertical) .blend {
 		grid-column: 1 / -1;
@@ -31,33 +120,71 @@
 	.label {
 		color: var(--ink);
 		font-weight: 500;
+		font-variation-settings: 'wght' 500;
 	}
-	.opts {
-		display: flex;
-		gap: 2px;
-		padding: 2px;
-		border-radius: 10px;
-		background: rgb(255 255 255 / 0.05);
-	}
-	button {
-		height: 28px;
-		padding: 0 10px;
+	.pick {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 30px;
+		padding: 0 8px 0 12px;
 		border: 0;
-		border-radius: 8px;
-		background: none;
-		color: var(--ink-2);
-		font-size: 13px;
+		border-radius: 9px;
+		background: rgb(255 255 255 / 0.06);
+		color: var(--ink);
 		white-space: nowrap;
 	}
-	button:hover {
-		color: var(--ink);
+	.pick:hover,
+	.pick[aria-expanded='true'] {
+		background: rgb(255 255 255 / 0.1);
 	}
-	button[aria-checked='true'] {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.12);
-	}
-	button:focus-visible {
+	.pick:focus-visible {
 		outline: 2px solid var(--focus);
 		outline-offset: 1px;
+	}
+	.pop {
+		position: fixed;
+		z-index: 60;
+		display: grid;
+		width: 200px;
+		padding: 6px;
+		border-radius: 12px;
+		background: var(--glass-strong);
+		backdrop-filter: blur(20px) saturate(1.3);
+		-webkit-backdrop-filter: blur(20px) saturate(1.3);
+		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+		overflow-y: auto;
+		scrollbar-width: none;
+	}
+	.pop button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		height: 28px;
+		padding: 0 10px 0 6px;
+		border: 0;
+		border-radius: 7px;
+		background: none;
+		color: var(--ink-2);
+		text-align: left;
+	}
+	.pop button:hover,
+	.pop button:focus-visible {
+		outline: none;
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.07);
+	}
+	.pop button[aria-checked='true'] {
+		color: var(--ink);
+	}
+	.tick {
+		display: grid;
+		place-items: center;
+		width: 16px;
+	}
+	.rule {
+		height: 2px;
+		margin: 4px 6px;
+		background: var(--rule);
 	}
 </style>

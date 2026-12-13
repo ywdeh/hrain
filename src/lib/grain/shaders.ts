@@ -70,10 +70,62 @@ vec3 toSrgb(vec3 c) {
 	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
-vec3 lightBlend(vec3 lg, vec3 add, float mode) {
-	if (mode > 1.5) return lg + 2.0 * (1.0 - exp(-add)) * lg * (1.0 - lg);
-	if (mode > 0.5) return lg + add * 0.6;
-	return lg + (1.0 - exp(-add)) * (1.0 - lg);
+float lumOf(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+vec3 clipColor(vec3 c) {
+	float l = lumOf(c);
+	float n = min(c.r, min(c.g, c.b));
+	float x = max(c.r, max(c.g, c.b));
+	if (n < 0.0) c = l + (c - l) * l / max(l - n, 1e-5);
+	if (x > 1.0) c = l + (c - l) * (1.0 - l) / max(x - l, 1e-5);
+	return c;
+}
+vec3 withLum(vec3 c, float l) { return clipColor(c + (l - lumOf(c))); }
+float satOf(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+vec3 withSat(vec3 c, float s) {
+	float mx = max(c.r, max(c.g, c.b));
+	float mn = min(c.r, min(c.g, c.b));
+	float d = mx - mn;
+	return d > 1e-5 ? (c - mn) * s / d : vec3(0.0);
+}
+vec3 softLight(vec3 b, vec3 s) {
+	vec3 d = mix(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, step(b, vec3(0.25)));
+	return mix(b + (2.0 * s - 1.0) * (d - b), b - (1.0 - 2.0 * s) * b * (1.0 - b), step(s, vec3(0.5)));
+}
+vec3 hardLight(vec3 b, vec3 s) {
+	return mix(1.0 - (1.0 - b) * (1.0 - (2.0 * s - 1.0)), b * 2.0 * s, step(s, vec3(0.5)));
+}
+vec3 blendMode(vec3 b, vec3 s, int m) {
+	b = clamp(b, 0.0, 1.0);
+	s = clamp(s, 0.0, 1.0);
+	if (m == 1) return min(b, s);
+	if (m == 2) return b * s;
+	if (m == 3) return max(b + s - 1.0, 0.0);
+	if (m == 4) return mix(1.0 - min(vec3(1.0), (1.0 - b) / max(s, 1e-5)), vec3(1.0), step(1.0 - 1e-5, b));
+	if (m == 5) return max(b, s);
+	if (m == 6) return 1.0 - (1.0 - b) * (1.0 - s);
+	if (m == 7) return min(b + s, 1.0);
+	if (m == 8) return mix(min(vec3(1.0), b / max(1.0 - s, 1e-5)), vec3(0.0), step(b, vec3(1e-5)));
+	if (m == 9) return hardLight(s, b);
+	if (m == 10) return softLight(b, s);
+	if (m == 11) return hardLight(b, s);
+	if (m == 12) return abs(b - s);
+	if (m == 13) return b + s - 2.0 * b * s;
+	if (m == 14) return withLum(withSat(s, satOf(b)), lumOf(b));
+	if (m == 15) return withLum(withSat(b, satOf(s)), lumOf(b));
+	if (m == 16) return withLum(s, lumOf(b));
+	if (m == 17) return withLum(b, lumOf(s));
+	return s;
+}
+vec3 lightLayer(vec3 c, vec3 add, int m) {
+	if (m == 6 || m == 7) {
+		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
+		lg = m == 7 ? lg + add * 0.6 : lg + (1.0 - exp(-add)) * (1.0 - lg);
+		return clamp(toSrgb(lg), 0.0, 1.0);
+	}
+	vec3 l = toSrgb(clamp(1.0 - exp(-add), 0.0, 1.0));
+	float a = clamp(max(l.r, max(l.g, l.b)), 0.0, 1.0);
+	if (a < 1e-4) return c;
+	return mix(c, blendMode(c, l / a, m), a);
 }
 
 vec3 rgb2hsv(vec3 c) {
@@ -213,11 +265,9 @@ void main() {
 	if (uBloom + uHal > 0.0) {
 		vec3 near = textureLod(uGlow, suv, 0.0).rgb;
 		vec3 far = textureLod(uGlow, suv, 2.0).rgb;
-		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
 		float h = dot(near * 0.6 + far * 0.4, LUMA);
 		vec3 add = (near * 0.5 + far * 1.1) * uBloom + vec3(1.0, 0.24, 0.06) * h * uHal * 2.0;
-		lg = lightBlend(lg, add, uGlowBlend);
-		c = clamp(toSrgb(lg), 0.0, 1.0);
+		c = lightLayer(c, add, int(uGlowBlend + 0.5));
 	}
 
 	if (uLeak > 0.0) {
@@ -227,10 +277,8 @@ void main() {
 		float d = length(pq - at) / max(aspect, 1.0);
 		float m = exp(-d * d * 3.2);
 		vec3 tone = mix(vec3(1.0, 0.82, 0.45), vec3(1.0, 0.3, 0.12), smoothstep(0.1, 0.9, d));
-		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
 		vec3 add = tone * m * uLeak * 1.8;
-		lg = lightBlend(lg, add, uLeakBlend);
-		c = clamp(toSrgb(lg), 0.0, 1.0);
+		c = lightLayer(c, add, int(uLeakBlend + 0.5));
 	}
 
 	vec2 p = gl_FragCoord.xy + 1024.0;
@@ -258,9 +306,13 @@ void main() {
 		return;
 	}
 	vec3 d = g * (uAmount * 0.128 * w);
-	if (uGrainBlend > 1.5) c += d * 4.0 * c * (1.0 - c);
-	else if (uGrainBlend > 0.5) c += d * 2.0 * min(c, 1.0 - c);
-	else c += d;
+	int gm = int(uGrainBlend + 0.5);
+	if (gm == 0) c += d;
+	else if (gm <= 4) c = blendMode(c, 1.0 - 2.0 * abs(d), gm);
+	else if (gm <= 8) c = blendMode(c, 2.0 * abs(d), gm);
+	else if (gm <= 11) c = blendMode(c, 0.5 + d, gm);
+	else if (gm <= 13) c = blendMode(c, 2.0 * abs(d), gm);
+	else c = blendMode(c, clamp(c + d, 0.0, 1.0), gm);
 
 	outColor = vec4(clamp(c, 0.0, 1.0), src.a);
 }`;

@@ -36,12 +36,12 @@
 		--glass: rgb(24 24 24 / 0.9);
 		--glass-strong: rgb(28 28 28 / 0.94);
 		--bg-solid: #1e1e1e;
-		--line: rgb(255 255 255 / 0.08);
+		--line: transparent;
 		--stroke: 2px;
 		--ink: #ececec;
 		--ink-2: #a8a8a8;
 		--ink-3: #767676;
-		--rule: rgb(255 255 255 / 0.12);
+		--rule: rgb(255 255 255 / 0.08);
 		--panel: #ececec;
 		--focus: rgb(255 255 255 / 0.55);
 		--font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
@@ -53,7 +53,8 @@
 		overflow: hidden;
 		background: var(--bg);
 		color: var(--ink);
-		font: 460 14.5px/1.45 var(--font);
+		font: 480 14.5px/1.45 var(--font);
+		font-variation-settings: 'wght' 480;
 		font-optical-sizing: auto;
 		text-rendering: optimizeLegibility;
 	}

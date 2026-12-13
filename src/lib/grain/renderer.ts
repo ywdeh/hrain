@@ -272,9 +272,9 @@ export class GrainRenderer {
 		gl.uniform1f(u.uEdge, v(p.edgeSoftness));
 		gl.uniform1f(u.uLeak, v(p.leak));
 		gl.uniform1f(u.uLeakPos, v(p.leakPosition));
-		gl.uniform1f(u.uGrainBlend, p.grainBlend ?? 0);
-		gl.uniform1f(u.uLeakBlend, p.leakBlend ?? 0);
-		gl.uniform1f(u.uGlowBlend, p.glowBlend ?? 0);
+		gl.uniform1f(u.uGrainBlend, p.grainMode ?? 0);
+		gl.uniform1f(u.uLeakBlend, p.leakMode ?? 6);
+		gl.uniform1f(u.uGlowBlend, p.glowMode ?? 6);
 		gl.uniform1f(u.uFish, v(p.fisheye));
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, glow ? this.glowTex[0] : this.src);

@@ -1100,8 +1100,8 @@
 		colour: ['temperature', 'tint', 'vibrance', 'saturation'],
 		mixer: ['mixer'],
 		detail: ['clarity', 'sharpen', 'vignette', 'fade'],
-		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'leak', 'leakPosition', 'fisheye', 'glowBlend', 'leakBlend'],
-		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights', 'grainBlend'],
+		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'leak', 'leakPosition', 'fisheye', 'glowMode', 'leakMode'],
+		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights', 'grainMode'],
 		toning: ['grainTint', 'grainTintAmount', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount']
 	};
 	function resetTab(id: Tab = tab) {
@@ -1113,13 +1113,13 @@
 	const LOOK_KEYS = [...TAB_KEYS.grain, ...TAB_KEYS.toning];
 	const SUBS: Partial<Record<Tab, { id: string; label: string; keys: (keyof GrainParams)[] }[]>> = {
 		glow: [
-			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'glowBlend'] },
-			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition', 'leakBlend'] },
+			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'glowMode'] },
+			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition', 'leakMode'] },
 			{ id: 'lens', label: 'Lens', keys: ['aberration', 'edgeSoftness', 'fisheye'] }
 		],
 		grain: [
 			{ id: 'texture', label: 'Texture', keys: ['amount', 'size', 'roughness', 'softness', 'color'] },
-			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights', 'grainBlend'] }
+			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights', 'grainMode'] }
 		]
 	};
 	let sub = $state<Record<string, string>>({ glow: 'glow', grain: 'texture' });
@@ -1617,10 +1617,10 @@
 					<div class="cell-action" data-drag>{@render resetButton('light')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'colour'} bind:offsetHeight={panelH.colour} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
-					<Slider label="Temperature" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
-					<Slider label="Tint" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
-					<Slider label="Vibrance" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Boosts muted colours more than strong ones" />
-					<Slider label="Saturation" bind:value={params.saturation} min={-100} max={100} reset={0} />
+					<Slider label="Temperature" track="linear-gradient(to right, #3f6fc4, #8f9aa6 50%, #d6a93a)" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
+					<Slider label="Tint" track="linear-gradient(to right, #4f9a4a, #9a949c 50%, #b54fae)" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
+					<Slider label="Vibrance" track="linear-gradient(to right, #6f6f6f, #8a8a8a 50%, #c9823c)" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Boosts muted colours more than strong ones" />
+					<Slider label="Saturation" track="linear-gradient(to right, #6f6f6f, #8a8a8a 50%, #c44a3a 70%, #3f6fc4)" bind:value={params.saturation} min={-100} max={100} reset={0} />
 					<div class="cell-action" data-drag>{@render resetButton('colour')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'mixer'} bind:offsetHeight={panelH.mixer} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
@@ -1650,11 +1650,11 @@
 						<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
 						<Slider label="Size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far bloom and halation spread" />
 						<Slider label="Threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
-						<Blend bind:value={params.glowBlend} options={['Screen', 'Add', 'Soft light']} />
+						<Blend bind:value={params.glowMode} />
 					{:else if sub.glow === 'leak'}
 						<Slider label="Amount" bind:value={params.leak} min={0} max={100} reset={0} hint="Warm light bleeding in from the edge" />
 						<Slider label="Position" bind:value={params.leakPosition} min={0} max={100} reset={12} hint="Where around the frame the leak comes from" />
-						<Blend bind:value={params.leakBlend} options={['Screen', 'Add', 'Soft light']} />
+						<Blend bind:value={params.leakMode} />
 					{:else}
 						<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
 						<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
@@ -1678,7 +1678,7 @@
 					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} hint="How strong the grain is in dark areas" />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
-					<Blend bind:value={params.grainBlend} options={['Linear', 'Overlay', 'Soft light']} />
+					<Blend bind:value={params.grainMode} />
 					{/if}
 					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}
@@ -1789,6 +1789,7 @@
 		justify-content: space-between;
 		padding: 12px 6px 4px;
 		font-weight: 520;
+		font-variation-settings: 'wght' 520;
 	}
 	.recents {
 		display: grid;
@@ -1853,6 +1854,7 @@
 		font: inherit;
 		font-size: 12px;
 		font-weight: 500;
+		font-variation-settings: 'wght' 500;
 	}
 	.error {
 		color: #f2a99a;
@@ -2126,8 +2128,8 @@
 	}
 	.vertical .panel {
 		grid-template-columns: 1fr;
-		padding: 18px 20px 20px;
-		gap: 16px;
+		padding: 22px 22px 22px;
+		gap: 22px;
 	}
 	.dock:not(.collapsed):not(.vertical) .dock-head {
 		border-bottom: var(--stroke) solid var(--line);
@@ -2161,6 +2163,7 @@
 		border-radius: 10px;
 		white-space: nowrap;
 		font-weight: 520;
+		font-variation-settings: 'wght' 520;
 	}
 	.tabs button:hover {
 		color: var(--ink);
@@ -2205,6 +2208,7 @@
 		color: var(--ink-2);
 		font-size: 13px;
 		font-weight: 500;
+		font-variation-settings: 'wght' 500;
 		letter-spacing: 0.02em;
 	}
 	.seg button:hover {
@@ -2225,6 +2229,7 @@
 		background: none;
 		color: var(--ink-2);
 		font-weight: 520;
+		font-variation-settings: 'wght' 520;
 		white-space: nowrap;
 	}
 	:global(.titlebar) .labelled {
@@ -2370,6 +2375,7 @@
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 	}
 	.done:hover {
 		background: #fff;
@@ -2386,6 +2392,7 @@
 		padding: 0 14px 0 11px;
 		color: var(--ink-2);
 		font-weight: 500;
+		font-variation-settings: 'wght' 500;
 	}
 	.ghost:hover:not(:disabled) {
 		color: var(--ink);
@@ -2410,7 +2417,7 @@
 		right: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-		gap: 22px 36px;
+		gap: 28px 40px;
 		align-content: start;
 		padding: 22px 26px 24px;
 		visibility: hidden;

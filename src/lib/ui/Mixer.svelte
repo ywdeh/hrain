@@ -22,6 +22,10 @@
 	const hue = $derived(cell(band, 0));
 	const sat = $derived(cell(band, 1));
 	const lum = $derived(cell(band, 2));
+	const h = $derived(BANDS[band].hue);
+	const hueTrack = $derived(`linear-gradient(to right, hsl(${h - 30} 60% 50%), hsl(${h} 60% 50%), hsl(${h + 30} 60% 50%))`);
+	const satTrack = $derived(`linear-gradient(to right, hsl(${h} 0% 50%), hsl(${h} 70% 50%))`);
+	const lumTrack = $derived(`linear-gradient(to right, hsl(${h} 55% 18%), hsl(${h} 55% 70%))`);
 	const touched = (b: number) => mixer[b * 3] !== 0 || mixer[b * 3 + 1] !== 0 || mixer[b * 3 + 2] !== 0;
 </script>
 
@@ -49,9 +53,9 @@
 			onclick={() => (picking = !picking)}
 		><Pipette size={16} strokeWidth={1.9} /></button>
 	</div>
-	<Slider label="Hue" bind:value={hue.v} min={-100} max={100} reset={0} />
-	<Slider label="Saturation" bind:value={sat.v} min={-100} max={100} reset={0} />
-	<Slider label="Luminance" bind:value={lum.v} min={-100} max={100} reset={0} />
+	<Slider label="Hue" track={hueTrack} bind:value={hue.v} min={-100} max={100} reset={0} />
+	<Slider label="Saturation" track={satTrack} bind:value={sat.v} min={-100} max={100} reset={0} />
+	<Slider label="Luminance" track={lumTrack} bind:value={lum.v} min={-100} max={100} reset={0} />
 </div>
 
 <style>

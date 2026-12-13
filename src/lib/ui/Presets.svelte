@@ -139,7 +139,7 @@
 		display: flex;
 		gap: 6px;
 		padding: 4px 4px 8px;
-		border-bottom: var(--stroke) solid var(--line);
+		border-bottom: var(--stroke) solid var(--rule);
 		margin-bottom: 4px;
 	}
 	.save input {
@@ -165,11 +165,12 @@
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 	}
 	hr {
 		margin: 6px 4px;
 		border: 0;
-		border-top: var(--stroke) solid var(--line);
+		border-top: var(--stroke) solid var(--rule);
 	}
 	.item {
 		display: flex;

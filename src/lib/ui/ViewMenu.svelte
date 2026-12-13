@@ -82,6 +82,7 @@
 		background: none;
 		color: var(--ink-2);
 		font-weight: 520;
+		font-variation-settings: 'wght' 520;
 		white-space: nowrap;
 	}
 	.labelled:hover,
@@ -160,7 +161,7 @@
 	hr {
 		margin: 6px 4px;
 		border: 0;
-		border-top: var(--stroke) solid var(--line);
+		border-top: var(--stroke) solid var(--rule);
 	}
 	@media (max-width: 980px) {
 		.labelled span {

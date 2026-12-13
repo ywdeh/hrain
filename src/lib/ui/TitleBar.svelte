@@ -259,6 +259,7 @@
 		border-radius: 8px;
 		background: none;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 		font-stretch: 100%;
 		letter-spacing: -0.01em;
 	}
@@ -310,6 +311,7 @@
 	}
 	.item.strong {
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 	}
 	.avatar {
 		width: 18px;
@@ -322,7 +324,7 @@
 	.rule {
 		height: 2px;
 		margin: 6px 4px;
-		background: var(--line);
+		background: var(--rule);
 	}
 	kbd {
 		font: inherit;
@@ -445,6 +447,7 @@
 		color: #161616;
 		font-size: 13px;
 		font-weight: 600;
+		font-variation-settings: 'wght' 600;
 		white-space: nowrap;
 	}
 	.update:disabled {

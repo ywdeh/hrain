@@ -115,6 +115,7 @@
 		color: var(--ink);
 		font-size: 13px;
 		font-weight: 500;
+		font-variation-settings: 'wght' 500;
 		line-height: 1.35;
 		pointer-events: none;
 		transform: translate(calc(-50% + var(--shift)), -100%);
@@ -144,6 +145,7 @@
 		font: inherit;
 		font-size: 12px;
 		font-weight: 500;
+		font-variation-settings: 'wght' 500;
 	}
 	@keyframes tip-in {
 		from {

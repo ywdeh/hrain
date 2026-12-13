@@ -28,6 +28,7 @@ uniform float uClarity;
 uniform float uSharpen;
 uniform float uClarityLod;
 uniform float uVignette;
+uniform vec4 uFrame;
 uniform float uFade;
 
 uniform float uSize;
@@ -164,8 +165,8 @@ void main() {
 
 	c = mix(c, 0.06 + c * 0.9, uFade);
 
-	vec2 q = (uv - 0.5) * 2.0;
-	float vr = length(q * vec2(1.0, uImg.y / uImg.x) * vec2(0.85, 1.15));
+	vec2 q = ((uv - uFrame.xy) / uFrame.zw - 0.5) * 2.0;
+	float vr = length(q * vec2(1.0, (uImg.y * uFrame.w) / (uImg.x * uFrame.z)) * vec2(0.85, 1.15));
 	float vmask = smoothstep(0.35, 1.35, vr);
 	c *= 1.0 + uVignette * 0.75 * vmask;
 	c = clamp(c, 0.0, 1.0);
@@ -205,6 +206,7 @@ uniform vec2  uImgSize;
 uniform vec4  uBg;
 uniform float uClip;
 uniform float uMono;
+uniform vec4  uCrop;
 
 out vec4 outColor;
 
@@ -212,7 +214,7 @@ void main() {
 	vec2 local = gl_FragCoord.xy - uOrigin;
 	local.y = uViewSize.y - local.y;
 	vec2 img = (local + uOffset) / uZoom;
-	if (img.x < 0.0 || img.y < 0.0 || img.x >= uImgSize.x || img.y >= uImgSize.y) {
+	if (img.x < uCrop.x || img.y < uCrop.y || img.x >= uCrop.z || img.y >= uCrop.w) {
 		outColor = uBg;
 		return;
 	}

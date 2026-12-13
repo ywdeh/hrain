@@ -20,6 +20,7 @@ Unzip and run `Hrain.exe`. It updates itself.
 | Ctrl 0 | Fit to window |
 | Ctrl + / Ctrl - | Zoom in / out |
 | `Z` | Switch between fit and 100% |
+| `C` | Crop (press again or Enter to apply, Esc to cancel) |
 | Hold `\` | Show the original |
 | Scroll | Zoom |
 | `L` | Loupe |

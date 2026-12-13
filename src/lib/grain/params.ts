@@ -46,6 +46,7 @@ export interface GrainParams {
 	highlightTintAmount: number;
 
 	seed: number;
+	crop: number[];
 }
 
 export const DEFAULTS: GrainParams = {
@@ -81,10 +82,11 @@ export const DEFAULTS: GrainParams = {
 	highlightTint: '#e8a350',
 	highlightTintAmount: 0,
 
-	seed: 1
+	seed: 1,
+	crop: [0, 0, 1, 1]
 };
 
-export const fresh = (): GrainParams => ({ ...DEFAULTS, mixer: [...DEFAULTS.mixer] });
+export const fresh = (): GrainParams => ({ ...DEFAULTS, mixer: [...DEFAULTS.mixer], crop: [...DEFAULTS.crop] });
 
 export type Look = Partial<GrainParams>;
 
@@ -153,13 +155,15 @@ export function storeUserPresets(list: UserPreset[]) {
 }
 
 export function toLook(p: GrainParams): Look {
-	return { ...p, mixer: [...p.mixer] };
+	const { crop, ...look } = p;
+	void crop;
+	return { ...look, mixer: [...p.mixer] };
 }
 
 export function applyLook(target: GrainParams, look: Look, full: boolean) {
-	if (full) Object.assign(target, fresh());
+	if (full) Object.assign(target, { ...fresh(), crop: target.crop });
 	for (const [k, v] of Object.entries(look)) {
-		if (k in DEFAULTS) (target as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? [...v] : v;
+		if (k in DEFAULTS && k !== 'crop') (target as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? [...v] : v;
 	}
 }
 

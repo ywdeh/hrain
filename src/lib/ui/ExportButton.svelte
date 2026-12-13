@@ -56,8 +56,7 @@
 		display: flex;
 		align-items: center;
 		height: 30px;
-		border-radius: 9px;
-		background: var(--ink);
+		gap: 2px;
 	}
 	.go,
 	.fmt {
@@ -65,27 +64,27 @@
 		align-items: center;
 		height: 100%;
 		border: 0;
-		background: none;
+		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
 	}
 	.go {
 		gap: 7px;
 		padding: 0 12px 0 11px;
-		border-radius: 9px 0 0 9px;
+		border-radius: 9px 4px 4px 9px;
 		min-width: 100px;
 	}
 	.fmt {
 		gap: 4px;
 		padding: 0 8px 0 9px;
-		border-radius: 0 9px 9px 0;
-		box-shadow: inset 1px 0 0 rgb(0 0 0 / 0.14);
-		font-size: 12.5px;
+		border-radius: 4px 9px 9px 4px;
+		font-size: 13px;
 		letter-spacing: 0.02em;
 	}
 	.go:hover:not(:disabled),
-	.fmt:hover {
-		background: rgb(255 255 255 / 0.55);
+	.fmt:hover,
+	.fmt[aria-expanded='true'] {
+		background: #fff;
 	}
 	.go:disabled {
 		opacity: 0.4;

@@ -3,13 +3,13 @@
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
 		Sun, Palette, Blend, Contrast, Aperture, Film, RotateCcw, Dices,
-		SquareSplitHorizontal, ChevronDown, ChevronUp, Undo2, Redo2
+		SquareSplitHorizontal, Crop as CropIcon, RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
 	import Toasts from '#lib/ui/Toasts.svelte';
 	import { toast, motion } from '#lib/toast.svelte.ts';
-	import { slide, fade } from 'svelte/transition';
+	import { slide, fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import {
 		DEFAULTS, BUILT_IN, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
@@ -21,6 +21,7 @@
 	import Tint from '#lib/ui/Tint.svelte';
 	import ExportButton from '#lib/ui/ExportButton.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
+	import CropOverlay from '#lib/ui/CropOverlay.svelte';
 	import Mixer from '#lib/ui/Mixer.svelte';
 	import Presets from '#lib/ui/Presets.svelte';
 	import TitleBar from '#lib/ui/TitleBar.svelte';
@@ -105,8 +106,8 @@
 	type Corner = 'tl' | 'tr' | 'bl' | 'br';
 	const LAYOUT_KEY = 'hrain.layout.v1';
 	const EDGE = 20;
-	let dockSide = $state<Side>('bottom');
-	let loupeCorner = $state<Corner>('tr');
+	let dockSide = $state<Side>('left');
+	let loupeCorner = $state<Corner>('br');
 	let dockSize = $state({ w: 0, h: 0 });
 	const vertical = $derived(dockSide === 'left' || dockSide === 'right');
 	let headH = $state(0);
@@ -132,6 +133,7 @@
 		if (dockSide === 'top') r.t = TITLE_H + EDGE + h + gap;
 		if (dockSide === 'left') r.l = EDGE + w + gap;
 		if (dockSide === 'right') r.r = W - EDGE - w - gap;
+		if (cropping) r.t = Math.max(r.t, 112);
 		r.b = Math.max(r.t + 60, r.b);
 		r.r = Math.max(r.l + 60, r.r);
 		return r;
@@ -274,10 +276,81 @@
 		if ((e.target as HTMLElement).hasAttribute('data-drag')) dragPanel(e, dockEl, 'dock');
 	}
 
+	let cropping = $state(false);
+	let cropDraft = $state<number[]>([0, 0, 1, 1]);
+	let cropRatio = $state<number | null>(null);
+	let cropRect = $state({ left: 0, top: 0, width: 0, height: 0 });
+	const RATIOS: { label: string; r: number | 'image' | null }[] = [
+		{ label: 'Free', r: null },
+		{ label: 'Original', r: 'image' },
+		{ label: '1:1', r: 1 },
+		{ label: '4:5', r: 5 / 4 },
+		{ label: '3:2', r: 3 / 2 },
+		{ label: '16:9', r: 16 / 9 }
+	];
+	let cropChoice = $state('Free');
+	let cropTall = $state(false);
+	function ratioOf(label: string, tall: boolean) {
+		const o = RATIOS.find((x) => x.label === label);
+		if (!o || o.r === null || !doc) return null;
+		const base = o.r === 'image' ? Math.max(doc.width, doc.height) / Math.min(doc.width, doc.height) : o.r;
+		return tall ? 1 / base : base;
+	}
+	function chooseRatio(label: string, tall = cropTall) {
+		cropChoice = label;
+		cropTall = tall;
+		cropRatio = ratioOf(label, tall);
+		if (!doc || cropRatio === null) return;
+		const W = doc.width;
+		const H = doc.height;
+		const c = cropDraft;
+		let w = c[2] * W;
+		let h = c[3] * H;
+		const r = cropRatio;
+		if (w / h > r) w = h * r;
+		else h = w / r;
+		w = Math.min(w, W, H * r);
+		h = w / r;
+		const cx = Math.min(W - w / 2, Math.max(w / 2, (c[0] + c[2] / 2) * W));
+		const cy = Math.min(H - h / 2, Math.max(h / 2, (c[1] + c[3] / 2) * H));
+		cropDraft = [(cx - w / 2) / W, (cy - h / 2) / H, w / W, h / H];
+	}
+	function startCrop() {
+		if (!doc) return;
+		cropDraft = [...params.crop];
+		cropChoice = 'Free';
+		cropRatio = null;
+		cropTall = doc.height > doc.width;
+		zoom = 'fit';
+		cropping = true;
+		schedule();
+	}
+	function applyCrop() {
+		const c = cropDraft.map((v) => Math.round(v * 1e5) / 1e5);
+		if (JSON.stringify(c) !== JSON.stringify(params.crop)) params.crop = c;
+		cropping = false;
+		zoom = 'fit';
+		schedule();
+	}
+	function cancelCrop() {
+		cropping = false;
+		schedule();
+	}
+	function resetCrop() {
+		cropDraft = [0, 0, 1, 1];
+		cropChoice = 'Free';
+		cropRatio = null;
+	}
+	function region() {
+		if (!doc) return { x: 0, y: 0, w: 1, h: 1 };
+		const c = cropping ? [0, 0, 1, 1] : params.crop;
+		return { x: c[0] * doc.width, y: c[1] * doc.height, w: c[2] * doc.width, h: c[3] * doc.height };
+	}
 	function fitZoom() {
 		if (!doc) return 1;
 		const s = safeRect();
-		return Math.min((s.r - s.l) / doc.width, (s.b - s.t) / doc.height) * dpr();
+		const r = region();
+		return Math.min((s.r - s.l) / r.w, (s.b - s.t) / r.h) * dpr();
 	}
 	const currentZoom = () => (zoom === 'fit' ? fitZoom() : zoom);
 
@@ -287,7 +360,8 @@
 		const z = fitZoom();
 		const dx = ((s.l + s.r) / 2 - window.innerWidth / 2) * dpr();
 		const dy = ((s.t + s.b) / 2 - window.innerHeight / 2) * dpr();
-		center = { x: doc.width / 2 - dx / z, y: doc.height / 2 - dy / z };
+		const r = region();
+		center = { x: r.x + r.w / 2 - dx / z, y: r.y + r.h / 2 - dy / z };
 	}
 
 	function schedule(process = false) {
@@ -309,6 +383,7 @@
 			renderer.draw([]);
 			return;
 		}
+		renderer.crop = cropping ? null : [...params.crop];
 		if (needProcess) {
 			renderer.process($state.snapshot(params));
 			needProcess = false;
@@ -321,6 +396,16 @@
 		}
 		syncFit();
 		placeGuides();
+		if (cropping) {
+			const z = currentZoom() / d;
+			const next = {
+				left: window.innerWidth / 2 - center.x * z,
+				top: window.innerHeight / 2 - center.y * z,
+				width: doc.width * z,
+				height: doc.height * z
+			};
+			if (Object.entries(next).some(([k, v]) => Math.abs(v - cropRect[k as keyof typeof next]) > 0.25)) cropRect = next;
+		}
 		const views: View[] = [{ x: 0, y: 0, w: cw, h: ch, zoom: currentZoom(), cx: center.x, cy: center.y }];
 		const glass: Glass[] = [];
 		let animating = false;
@@ -348,11 +433,12 @@
 	function placeGuides() {
 		if (!guidesEl || !doc) return;
 		const z = currentZoom() / dpr();
-		const left = window.innerWidth / 2 - center.x * z;
-		const top = window.innerHeight / 2 - center.y * z;
+		const r = region();
+		const left = window.innerWidth / 2 - (center.x - r.x) * z;
+		const top = window.innerHeight / 2 - (center.y - r.y) * z;
 		guidesEl.style.transform = `translate(${left}px, ${top}px)`;
-		guidesEl.style.width = `${doc.width * z}px`;
-		guidesEl.style.height = `${doc.height * z}px`;
+		guidesEl.style.width = `${r.w * z}px`;
+		guidesEl.style.height = `${r.h * z}px`;
 	}
 
 	function drawHistogram(c: HTMLCanvasElement, bins: Uint32Array) {
@@ -502,7 +588,7 @@
 		animateFrames(motion(180) + 40);
 	});
 	$effect(() => {
-		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, loupeCorner, reserve.w, reserve.h, bodyH;
+		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, loupeCorner, reserve.w, reserve.h, bodyH, cropping;
 		schedule();
 	});
 
@@ -517,6 +603,7 @@
 
 	function activate(id: number) {
 		if (id === activeId) return;
+		cropping = false;
 		commitHistory();
 		stash();
 		const d = docs.find((x) => x.id === id);
@@ -683,8 +770,9 @@
 
 	function clampCenter() {
 		if (!doc) return;
-		center.x = Math.min(doc.width, Math.max(0, center.x));
-		center.y = Math.min(doc.height, Math.max(0, center.y));
+		const r = region();
+		center.x = Math.min(r.x + r.w, Math.max(r.x, center.x));
+		center.y = Math.min(r.y + r.h, Math.max(r.y, center.y));
 	}
 
 	function toImage(clientX: number, clientY: number) {
@@ -720,7 +808,7 @@
 
 	let last = { x: 0, y: 0 };
 	function onPointerDown(e: PointerEvent) {
-		if (!doc || e.button !== 0 || zoom === 'fit') return;
+		if (!doc || cropping || e.button !== 0 || zoom === 'fit') return;
 		dragging = true;
 		last = { x: e.clientX, y: e.clientY };
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -735,18 +823,19 @@
 			clampCenter();
 		} else {
 			const p = toImage(e.clientX, e.clientY);
-			if (p.x >= 0 && p.y >= 0 && p.x <= doc.width && p.y <= doc.height) loupe = p;
+			const r = region();
+			if (p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h) loupe = p;
 		}
 		schedule();
 	}
 	function onWheel(e: WheelEvent) {
-		if (!doc) return;
+		if (!doc || cropping) return;
 		e.preventDefault();
 		const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
 		setZoomAt(currentZoom() * Math.pow(1.0018, -delta), e.clientX, e.clientY);
 	}
 	function onDoubleClick(e: MouseEvent) {
-		if (!doc) return;
+		if (!doc || cropping) return;
 		if (zoom === 'fit') setZoomAt(1, e.clientX, e.clientY);
 		else zoomTo('fit');
 	}
@@ -759,8 +848,18 @@
 		try {
 			const snap = $state.snapshot(params) as GrainParams;
 			renderer.process(snap);
-			const px = renderer.readPixels();
-			const ok = await save(px, d.width, d.height, d.name, format, quality, d.path);
+			const full = renderer.readPixels();
+			const c = snap.crop;
+			const x0 = Math.round(c[0] * d.width);
+			const y0 = Math.round(c[1] * d.height);
+			const w = Math.max(1, Math.min(d.width - x0, Math.round(c[2] * d.width)));
+			const h = Math.max(1, Math.min(d.height - y0, Math.round(c[3] * d.height)));
+			let px = full;
+			if (w !== d.width || h !== d.height) {
+				px = new Uint8Array(w * h * 4);
+				for (let y = 0; y < h; y++) px.set(full.subarray(((y0 + y) * d.width + x0) * 4, ((y0 + y) * d.width + x0 + w) * 4), y * w * 4);
+			}
+			const ok = await save(px, w, h, d.name, format, quality, d.path);
 			if (ok) {
 				d.baseline = JSON.stringify(snap);
 				docs = [...docs];
@@ -872,7 +971,16 @@
 			e.preventDefault();
 		} else if (['f5', 'f7', 'f3'].includes(key) || (e.key === 'F12' && !import.meta.env.DEV)) {
 			e.preventDefault();
+		} else if (cropping && !typing && (e.key === 'Enter' || e.key === 'Escape')) {
+			e.preventDefault();
+			if (e.key === 'Enter') applyCrop();
+			else cancelCrop();
 		} else if (!typing && !mod && !e.altKey && doc) {
+			if (key === 'c') {
+				if (cropping) applyCrop();
+				else startCrop();
+			}
+			if (cropping) return;
 			if (key === 'z') {
 				if (zoom === 'fit') zoomTo(1);
 				else zoomTo('fit');
@@ -1080,6 +1188,10 @@
 			<button aria-pressed={zoom === 'fit'} title="Fit to window (Ctrl+0)" onclick={() => zoomTo('fit')}>Fit</button>
 			<button aria-pressed={zoom !== 'fit'} title="Actual size (Z)" onclick={() => zoomTo(1)}>{zoom === 'fit' ? '100%' : zoomLabel}</button>
 		</div>
+		<button class="labelled" aria-pressed={cropping} title="Crop (C)" onclick={() => (cropping ? applyCrop() : startCrop())}>
+			<CropIcon size={17} strokeWidth={1.9} />
+			<span>Crop</span>
+		</button>
 		<button
 			class="labelled"
 			aria-pressed={comparing}
@@ -1109,6 +1221,30 @@
 				<path d="M50 0V100M0 50H100" />
 			{/if}
 		</svg>
+	</div>
+{/if}
+
+{#if doc && cropping}
+	<CropOverlay rect={cropRect} imgW={doc.width} imgH={doc.height} bind:crop={cropDraft} ratio={cropRatio} />
+	<div class="cropbar" data-glass role="toolbar" aria-label="Crop" transition:fly={{ y: -6, duration: motion(140), easing: cubicOut }}>
+		<div class="seg" role="group" aria-label="Aspect ratio">
+			{#each RATIOS as o}
+				<button aria-pressed={cropChoice === o.label} onclick={() => chooseRatio(o.label)}>{o.label}</button>
+			{/each}
+		</div>
+		<button
+			class="icon"
+			disabled={cropChoice === 'Free' || cropChoice === '1:1'}
+			aria-label={cropTall ? 'Make landscape' : 'Make portrait'}
+			title={cropTall ? 'Landscape' : 'Portrait'}
+			onclick={() => chooseRatio(cropChoice, !cropTall)}
+		>
+			{#if cropTall}<RectangleVertical size={17} strokeWidth={1.9} />{:else}<RectangleHorizontal size={17} strokeWidth={1.9} />{/if}
+		</button>
+		<span class="sep" aria-hidden="true"></span>
+		<button class="labelled" onclick={resetCrop} disabled={cropDraft.join() === '0,0,1,1'}>Reset</button>
+		<button class="labelled" title="Cancel (Esc)" onclick={cancelCrop}>Cancel</button>
+		<button class="done" title="Apply (Enter)" onclick={applyCrop}>Done</button>
 	</div>
 {/if}
 
@@ -1208,45 +1344,45 @@
 	</div>
 
 	{#if !collapsed}
-		<div class="dock-body" style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
-			<div class="panels">
-				<div class="panel" class:on={tab === 'light'} bind:offsetHeight={panelH.light} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
+		<div class="dock-body" data-drag style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
+			<div class="panels" data-drag>
+				<div class="panel" data-drag class:on={tab === 'light'} bind:offsetHeight={panelH.light} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
 					<Slider label="Exposure" bind:value={params.exposure} min={-3} max={3} step={0.05} digits={2} reset={0} />
 					<Slider label="Contrast" bind:value={params.contrast} min={-100} max={100} reset={0} />
 					<Slider label="Highlights" bind:value={params.highlights} min={-100} max={100} reset={0} />
 					<Slider label="Shadows" bind:value={params.shadows} min={-100} max={100} reset={0} />
 					<Slider label="Whites" bind:value={params.whites} min={-100} max={100} reset={0} />
 					<Slider label="Blacks" bind:value={params.blacks} min={-100} max={100} reset={0} />
-					<div class="cell-action">{@render resetButton('light')}</div>
+					<div class="cell-action" data-drag>{@render resetButton('light')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'colour'} bind:offsetHeight={panelH.colour} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
+				<div class="panel" data-drag class:on={tab === 'colour'} bind:offsetHeight={panelH.colour} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
 					<Slider label="Temperature" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
 					<Slider label="Tint" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
 					<Slider label="Vibrance" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Saturation that spares already-strong colours" />
 					<Slider label="Saturation" bind:value={params.saturation} min={-100} max={100} reset={0} />
-					<div class="cell-action">{@render resetButton('colour')}</div>
+					<div class="cell-action" data-drag>{@render resetButton('colour')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'mixer'} bind:offsetHeight={panelH.mixer} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
+				<div class="panel" data-drag class:on={tab === 'mixer'} bind:offsetHeight={panelH.mixer} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
 					<Mixer bind:mixer={params.mixer} />
-					<div class="cell-action">{@render resetButton('mixer')}</div>
+					<div class="cell-action" data-drag>{@render resetButton('mixer')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'toning'} bind:offsetHeight={panelH.toning} role="tabpanel" aria-label={tabs.find((t) => t.id === 'toning')?.label} inert={tab !== 'toning'}>
+				<div class="panel" data-drag class:on={tab === 'toning'} bind:offsetHeight={panelH.toning} role="tabpanel" aria-label={tabs.find((t) => t.id === 'toning')?.label} inert={tab !== 'toning'}>
 					<Tint label="Grain colour" bind:color={params.grainTint} bind:amount={params.grainTintAmount}
 						resetColor={DEFAULTS.grainTint} hint="Gives the grain itself a colour" />
 					<Tint label="Shadows" bind:color={params.shadowTint} bind:amount={params.shadowTintAmount}
 						resetColor={DEFAULTS.shadowTint} hint="Tints the dark parts of the photo" />
 					<Tint label="Highlights" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
 						resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
-					<div class="cell-action">{@render resetButton('toning')}</div>
+					<div class="cell-action" data-drag>{@render resetButton('toning')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'detail'} bind:offsetHeight={panelH.detail} role="tabpanel" aria-label={tabs.find((t) => t.id === 'detail')?.label} inert={tab !== 'detail'}>
+				<div class="panel" data-drag class:on={tab === 'detail'} bind:offsetHeight={panelH.detail} role="tabpanel" aria-label={tabs.find((t) => t.id === 'detail')?.label} inert={tab !== 'detail'}>
 					<Slider label="Clarity" bind:value={params.clarity} min={-100} max={100} reset={0} hint="Local contrast in midtones" />
 					<Slider label="Sharpen" bind:value={params.sharpen} min={0} max={100} reset={0} />
 					<Slider label="Vignette" bind:value={params.vignette} min={-100} max={100} reset={0} hint="Darkens or lightens the corners" />
 					<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
-					<div class="cell-action">{@render resetButton('detail')}</div>
+					<div class="cell-action" data-drag>{@render resetButton('detail')}</div>
 				</div>
-				<div class="panel" class:on={tab === 'grain'} bind:offsetHeight={panelH.grain} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
+				<div class="panel" data-drag class:on={tab === 'grain'} bind:offsetHeight={panelH.grain} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
 					<Slider label="Amount" bind:value={params.amount} min={0} max={100} reset={DEFAULTS.amount} />
 					<Slider label="Size" bind:value={params.size} min={0.5} max={12} step={0.1} digits={1} unit=" px" reset={DEFAULTS.size}
 						hint="Approximate size of one grain clump, in image pixels" />
@@ -1259,7 +1395,7 @@
 					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
-					<div class="cell-action">
+					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}
 						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, new random grain">
 							<Dices size={17} strokeWidth={1.9} />
@@ -1380,7 +1516,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 13.5px;
+		font-size: 13px;
 	}
 	.rx {
 		position: absolute;
@@ -1512,7 +1648,7 @@
 		border: 0;
 		background: none;
 		color: var(--ink-2);
-		font-size: 12px;
+		font-size: 13px;
 		padding: 2px 7px;
 		border-radius: 5px;
 		font-variant-numeric: tabular-nums;
@@ -1722,20 +1858,20 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 2px;
-		padding: 2px;
+		padding: 3px;
 		border-radius: 9px;
-		background: rgb(255 255 255 / 0.05);
+		background: rgb(255 255 255 / 0.06);
 	}
 	.seg button {
 		border: 0;
 		background: none;
-		height: 26px;
+		height: 24px;
 		min-width: 46px;
 		padding: 0 9px;
-		border-radius: 7px;
+		border-radius: 6px;
 		font-variant-numeric: tabular-nums;
 		color: var(--ink-2);
-		font-size: 13.5px;
+		font-size: 13px;
 		font-weight: 500;
 		letter-spacing: 0.02em;
 	}
@@ -1806,20 +1942,66 @@
 		outline: 2px solid var(--focus);
 		outline-offset: 1px;
 	}
+	.cropbar {
+		position: fixed;
+		top: 54px;
+		left: 50%;
+		translate: -50% 0;
+		z-index: 6;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px;
+		border-radius: 15px;
+		background: var(--glass);
+		backdrop-filter: blur(20px) saturate(1.35);
+		-webkit-backdrop-filter: blur(20px) saturate(1.35);
+		border: 1px solid var(--line);
+		box-shadow: 0 20px 50px rgb(0 0 0 / 0.4);
+		white-space: nowrap;
+	}
+	.cropbar .labelled {
+		height: 30px;
+		border-radius: 9px;
+		padding: 0 11px;
+	}
+	.cropbar .labelled:disabled,
+	.cropbar .icon:disabled {
+		opacity: 0.35;
+	}
+	.cropbar .icon {
+		width: 32px;
+		height: 30px;
+		border-radius: 9px;
+	}
+	.done {
+		height: 30px;
+		padding: 0 14px;
+		border: 0;
+		border-radius: 9px;
+		background: var(--ink);
+		color: #161616;
+		font-weight: 600;
+	}
+	.done:hover {
+		background: #fff;
+	}
 	.ghost {
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
 		white-space: nowrap;
-		border: 1px solid var(--line);
-		background: none;
+		height: 34px;
+		border: 0;
+		background: rgb(255 255 255 / 0.06);
 		border-radius: 10px;
-		padding: 7px 14px 7px 11px;
+		padding: 0 14px 0 11px;
 		color: var(--ink-2);
+		font-weight: 500;
 	}
 	.ghost:hover:not(:disabled) {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.05);
+		background: rgb(255 255 255 / 0.1);
 	}
 	.ghost:disabled {
 		opacity: 0.4;

@@ -1,6 +1,6 @@
 {
-  "version": "0.4.8",
-  "notes": "Start screen stays centred whichever side the panel is on.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1JQNmJaSGZFOFZJYzN1VkhDOHdyelRTRnpFUTRRbENYMGlWeEtUVUU1RGI0RDJ5R3dydHVHWTVJNEExT09Ta2tGN3pDVmg1UGtWbUJPV0VLNVNlalFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg1ODI2CWZpbGU6SHJhaW4uZXhlClVhWERXTTZrNzhEQ3hobHZxTWw3dWg3RlcxRWVKc3U0azBUVE9laTN4MVJQbjlKZW8xMnBVQW1Za3NpT3hiNnBPRERjRjVPR2dDWHZkTzdoclRmSUJ3PT0K",
+  "version": "0.4.9",
+  "notes": "Crop tool (C), app-style focus rings and selection, crisper lines, consistent text sizes, panel starts top-left and drags from any empty spot, centred icons.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2NPaDhvMmt6U2ZPd25PZnhZYzExWCtpb1E1UkFGUGc0SThHYjNYYUpEcGgrY2o2K3ltenBJYmRHTTJsVSsyNTdIR1lyWDR5Y2hUM09BK2NMZWUzTndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg3MTYwCWZpbGU6SHJhaW4uZXhlCk5PazNlcC9jR3haczdUdUNkMExHSHpyNDNYUmFXd2tsakVoTzdiaDBKSC84VS8wSDdjUGMyWCtScmxrMjN4YjNGSVhETXlhdU1laitFd21VOGJBUUNBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

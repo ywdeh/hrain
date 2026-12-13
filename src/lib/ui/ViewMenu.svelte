@@ -132,7 +132,7 @@
 	}
 	kbd {
 		font: inherit;
-		font-size: 12.5px;
+		font-size: 13px;
 		color: var(--ink-3);
 	}
 	hr {

@@ -405,7 +405,7 @@
 		padding: 5px 14px;
 		background: var(--ink);
 		color: #161616;
-		font-size: 13.5px;
+		font-size: 13px;
 		font-weight: 600;
 		white-space: nowrap;
 	}

@@ -99,7 +99,7 @@
 	<label for={id} ondblclick={restore}>{label}</label>
 	<span class="num" class:dirty>
 		{#if dirty}
-			<button class="reset" title="Back to {(reset ?? 0).toFixed(digits)}{unit.trim()}" aria-label="Reset {label}" onclick={restore}>Reset</button>
+			<button class="reset" aria-label="Reset {label}" onclick={restore}>Reset</button>
 		{/if}
 		<input
 			type="text"
@@ -160,7 +160,7 @@
 		background: rgb(255 255 255 / 0.06);
 		color: var(--ink-2);
 		font: inherit;
-		font-size: 12.5px;
+		font-size: 13px;
 		font-weight: 500;
 		white-space: nowrap;
 		transform: translateY(-50%);
@@ -179,7 +179,8 @@
 		background: rgb(255 255 255 / 0.12);
 	}
 	.reset:focus-visible {
-		outline: 1px solid var(--focus);
+		outline: 2px solid var(--focus);
+		outline-offset: 1px;
 	}
 	.num input {
 		width: 4ch;
@@ -189,12 +190,21 @@
 		font: inherit;
 		color: inherit;
 		padding: 0;
-		border-radius: 2px;
+		border-radius: 5px;
+		caret-color: var(--ink);
+		transition:
+			background-color 0.12s ease-out,
+			box-shadow 0.12s ease-out;
+	}
+	.num input:hover {
+		background: rgb(255 255 255 / 0.05);
+		box-shadow: 0 0 0 3px rgb(255 255 255 / 0.05);
 	}
 	.num input:focus {
-		outline: 1px solid var(--ink);
-		outline-offset: 1px;
+		outline: none;
 		color: var(--ink);
+		background: rgb(255 255 255 / 0.1);
+		box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
 	}
 	.range {
 		--h: 22px;
@@ -212,14 +222,15 @@
 	.range::-webkit-slider-runnable-track {
 		height: var(--h);
 		border-radius: 8px;
-		border: 1px solid rgb(255 255 255 / 0.07);
+		border: 0;
 		background:
-			linear-gradient(to right, transparent var(--fa), rgb(255 255 255 / 0.1) var(--fa), rgb(255 255 255 / 0.1) var(--fb), transparent var(--fb)),
-			rgb(255 255 255 / 0.035);
-		transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
+			linear-gradient(to right, transparent var(--fa), rgb(255 255 255 / 0.11) var(--fa), rgb(255 255 255 / 0.11) var(--fb), transparent var(--fb)),
+			rgb(255 255 255 / 0.055);
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
+		transition: box-shadow 0.12s ease-out;
 	}
 	.range:hover::-webkit-slider-runnable-track {
-		border-color: rgb(255 255 255 / 0.11);
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
 	}
 	.range::-webkit-slider-thumb {
 		appearance: none;
@@ -238,10 +249,10 @@
 		background-color: #f4f4f4;
 	}
 	.range::-moz-range-track {
-		height: calc(var(--h) - 2px);
+		height: var(--h);
 		border-radius: 8px;
-		border: 1px solid rgb(255 255 255 / 0.07);
-		background: rgb(255 255 255 / 0.035);
+		border: 0;
+		background: rgb(255 255 255 / 0.055);
 	}
 	.range::-moz-range-thumb {
 		width: 16px;
@@ -254,9 +265,9 @@
 		outline: none;
 	}
 	.range:focus-visible::-webkit-slider-runnable-track {
-		border-color: var(--focus);
+		box-shadow: 0 0 0 2px var(--focus);
 	}
 	.range:focus-visible::-moz-range-track {
-		border-color: var(--focus);
+		box-shadow: 0 0 0 2px var(--focus);
 	}
 </style>

@@ -87,11 +87,11 @@ export class GrainRenderer {
 		this.proc = program(gl, PROCESS_FRAG, [
 			'uSrc', 'uImg', 'uExposure', 'uContrast', 'uHigh', 'uShad', 'uWhites', 'uBlacks',
 			'uTemp', 'uTintWB', 'uVibrance', 'uSat', 'uMix', 'uClarity', 'uSharpen', 'uClarityLod',
-			'uVignette', 'uFade', 'uSize', 'uAmount', 'uRough', 'uSoft', 'uColor', 'uResp', 'uSeed',
+			'uVignette', 'uFrame', 'uFade', 'uSize', 'uAmount', 'uRough', 'uSoft', 'uColor', 'uResp', 'uSeed',
 			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
-			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono'
+			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop'
 		]);
 		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
 		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius', 'uAlpha']);
@@ -164,6 +164,8 @@ export class GrainRenderer {
 
 		gl.uniform1f(u.uClarityLod, Math.max(1, Math.log2(Math.max(this.width, this.height) / 60)));
 		gl.uniform1f(u.uVignette, v(p.vignette));
+		const f = p.crop ?? [0, 0, 1, 1];
+		gl.uniform4f(u.uFrame, f[0], f[1], f[2], f[3]);
 		gl.uniform1f(u.uFade, v(p.fade));
 		gl.uniform1f(u.uSize, Math.max(0.3, p.size));
 		gl.uniform1f(u.uAmount, v(p.amount));
@@ -253,6 +255,7 @@ export class GrainRenderer {
 			gl.bindTexture(gl.TEXTURE_2D, tex);
 			gl.uniform1i(this.disp.u.uTex, 0);
 			gl.uniform2f(this.disp.u.uImgSize, this.width, this.height);
+			gl.uniform4fv(this.disp.u.uCrop, this.cropPx());
 			gl.uniform1f(this.disp.u.uClip, look.clip ? 1 : 0);
 			gl.uniform1f(this.disp.u.uMono, look.mono ? 1 : 0);
 		};
@@ -327,9 +330,10 @@ export class GrainRenderer {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, this.histFbo);
 			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.histTex, 0);
 		}
-		const z = Math.min(S / this.width, S / this.height);
-		const w = Math.max(1, Math.round(this.width * z));
-		const h = Math.max(1, Math.round(this.height * z));
+		const [cx0, cy0, cx1, cy1] = this.cropPx();
+		const z = Math.min(S / (cx1 - cx0), S / (cy1 - cy0));
+		const w = Math.max(1, Math.round((cx1 - cx0) * z));
+		const h = Math.max(1, Math.round((cy1 - cy0) * z));
 		gl.bindFramebuffer(gl.FRAMEBUFFER, this.histFbo);
 		gl.useProgram(this.disp.p);
 		gl.bindVertexArray(this.vao);
@@ -337,10 +341,11 @@ export class GrainRenderer {
 		gl.bindTexture(gl.TEXTURE_2D, this.out);
 		gl.uniform1i(this.disp.u.uTex, 0);
 		gl.uniform2f(this.disp.u.uImgSize, this.width, this.height);
+		gl.uniform4f(this.disp.u.uCrop, cx0, cy0, cx1, cy1);
 		gl.uniform1f(this.disp.u.uClip, 0);
 		gl.uniform1f(this.disp.u.uMono, 0);
 		gl.enable(gl.SCISSOR_TEST);
-		this.drawView({ x: 0, y: 0, w, h, zoom: z, cx: this.width / 2, cy: this.height / 2 }, S, 1, [0, 0, 0, 0]);
+		this.drawView({ x: 0, y: 0, w, h, zoom: z, cx: (cx0 + cx1) / 2, cy: (cy0 + cy1) / 2 }, S, 1, [0, 0, 0, 0]);
 		gl.disable(gl.SCISSOR_TEST);
 		const px = new Uint8Array(w * h * 4);
 		gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
@@ -357,6 +362,12 @@ export class GrainRenderer {
 			bins[768 + ((r * 54 + g * 183 + b * 19) >> 8)]++;
 		}
 		return bins;
+	}
+
+	crop: number[] | null = null;
+	private cropPx() {
+		const c = this.crop ?? [0, 0, 1, 1];
+		return [c[0] * this.width, c[1] * this.height, (c[0] + c[2]) * this.width, (c[1] + c[3]) * this.height];
 	}
 
 	readPixels(): Uint8Array {

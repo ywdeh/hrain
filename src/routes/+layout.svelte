@@ -37,13 +37,13 @@
 		--glass: rgb(26 26 26 / 0.62);
 		--glass-strong: rgb(30 30 30 / 0.86);
 		--bg-solid: #1e1e1e;
-		--line: rgb(255 255 255 / 0.07);
+		--line: rgb(255 255 255 / 0.09);
 		--ink: #ececec;
 		--ink-2: #a8a8a8;
 		--ink-3: #767676;
 		--rule: rgb(255 255 255 / 0.12);
 		--panel: #ececec;
-		--focus: #7ea6e0;
+		--focus: rgb(255 255 255 / 0.55);
 		--font: 'Instrument Sans Variable', system-ui, sans-serif;
 		color-scheme: dark;
 	}
@@ -62,6 +62,7 @@
 		corner-shape: squircle;
 	}
 	:global(button) {
+		padding: 0;
 		font: inherit;
 		color: inherit;
 		cursor: default;
@@ -110,5 +111,21 @@
 	:global(:focus-visible) {
 		outline: 2px solid var(--focus);
 		outline-offset: 2px;
+	}
+	:global(:focus:not(:focus-visible)) {
+		outline: none;
+	}
+	:global(::selection) {
+		background: rgb(255 255 255 / 0.22);
+		color: inherit;
+	}
+	:global(input, textarea, select) {
+		font: inherit;
+		color: inherit;
+		caret-color: var(--ink);
+	}
+	:global(input::placeholder) {
+		color: var(--ink-3);
+		opacity: 1;
 	}
 </style>

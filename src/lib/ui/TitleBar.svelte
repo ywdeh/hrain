@@ -4,6 +4,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { Plus, X, RefreshCw } from '@lucide/svelte';
 	import avatar from '#lib/assets/hedwy.png';
+	import appIcon from '#lib/assets/favicon.png';
 	import { isTauri } from '#lib/io.ts';
 	import { toast, wait, motion } from '#lib/toast.svelte.ts';
 
@@ -111,7 +112,7 @@
 
 <header class="titlebar" data-tauri-drag-region data-glass>
 	<div class="appmenu" bind:this={menuRoot}>
-		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} title="About hrain" onclick={() => (menuOpen = !menuOpen)}>hrain</button>
+		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} title="About hrain" onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain</button>
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
@@ -211,14 +212,21 @@
 		padding: 0 10px 0 8px;
 	}
 	.app {
+		display: flex;
+		align-items: center;
+		gap: 7px;
 		height: 30px;
-		padding: 0 10px;
+		padding: 0 10px 0 7px;
 		border: 0;
 		border-radius: 8px;
 		background: none;
 		font-weight: 600;
 		font-stretch: 100%;
 		letter-spacing: -0.01em;
+	}
+	.app img {
+		width: 18px;
+		height: 18px;
 	}
 	.app:hover,
 	.app[aria-expanded='true'] {
@@ -386,8 +394,8 @@
 	.tools {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		padding-right: 10px;
+		gap: 6px;
+		padding-right: 8px;
 	}
 	.update {
 		align-self: center;

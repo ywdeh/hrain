@@ -16,16 +16,18 @@
 	import { motion } from '#lib/toast.svelte.ts';
 
 	interface Props {
+		loupe: boolean;
 		histogram: boolean;
 		clip: boolean;
 		mono: boolean;
 		guides: Guides;
 	}
-	let { histogram = $bindable(), clip = $bindable(), mono = $bindable(), guides = $bindable() }: Props = $props();
+	let { loupe = $bindable(), histogram = $bindable(), clip = $bindable(), mono = $bindable(), guides = $bindable() }: Props = $props();
 
 	let open = $state(false);
 	let root: HTMLDivElement;
 	const toggles = $derived([
+		{ label: 'Loupe', key: 'L', on: loupe, flip: () => (loupe = !loupe) },
 		{ label: 'Histogram', key: 'I', on: histogram, flip: () => (histogram = !histogram) },
 		{ label: 'Clipping warning', key: 'J', on: clip, flip: () => (clip = !clip) },
 		{ label: 'Black and white preview', key: 'M', on: mono, flip: () => (mono = !mono) }
@@ -39,7 +41,7 @@
 />
 
 <div class="view" bind:this={root}>
-	<button class="labelled" aria-haspopup="true" aria-expanded={open} aria-pressed={active} title="Retouching helpers" onclick={() => (open = !open)}>
+	<button class="labelled" aria-haspopup="true" aria-expanded={open} aria-pressed={active} title="View options" onclick={() => (open = !open)}>
 		<Eye size={17} strokeWidth={1.9} />
 		<span>View</span>
 	</button>

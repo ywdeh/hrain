@@ -2,8 +2,8 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Palette, Blend, Contrast, Aperture, Film, RotateCcw, Dices, Fullscreen, ZoomIn,
-		PictureInPicture2, SquareSplitHorizontal, Download, ChevronDown, ChevronUp, Undo2, Redo2
+		Sun, Palette, Blend, Contrast, Aperture, Film, RotateCcw, Dices,
+		SquareSplitHorizontal, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
@@ -19,6 +19,8 @@
 	import { loadRecent, storeRecent, addRecent, removeRecent, thumbnail, type Recent } from '#lib/recent.ts';
 	import Slider from '#lib/ui/Slider.svelte';
 	import Tint from '#lib/ui/Tint.svelte';
+	import ExportButton from '#lib/ui/ExportButton.svelte';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import Mixer from '#lib/ui/Mixer.svelte';
 	import Presets from '#lib/ui/Presets.svelte';
 	import TitleBar from '#lib/ui/TitleBar.svelte';
@@ -111,12 +113,11 @@
 	let viewH = $state(900);
 	let viewW = $state(1440);
 	let panelH = $state<Record<string, number>>({});
-	const BODY_MAX = 0.42;
 	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
-	const bodyH = $derived(vertical ? (panelH[tab] ?? 0) : Math.min(panelH[tab] ?? 0, Math.round(viewH * BODY_MAX)));
+	const bodyH = $derived(panelH[tab] ?? 0);
 	const reserve = $derived.by(() => {
 		if (vertical || collapsed) return dockSize;
-		return { w: dockSize.w, h: headH + Math.min(maxPanel, Math.round(viewH * BODY_MAX)) + 2 };
+		return { w: dockSize.w, h: headH + maxPanel + 2 };
 	});
 	let snap = $state<{ kind: 'dock' | 'loupe'; target: string; w: number; h: number } | null>(null);
 	let loupeFig = $state<HTMLElement>();
@@ -136,13 +137,37 @@
 		return r;
 	}
 
-	function loupeAt(corner: Corner) {
+	let loupeSize = $state({ w: 220, h: 220 });
+	function dockRect() {
 		const { w, h } = reserve;
-		const top = dockSide === 'top' ? TITLE_H + EDGE + h + 12 : TITLE_H + 16;
-		const bottom = dockSide === 'bottom' ? EDGE + h + 12 : 16;
-		const left = dockSide === 'left' ? EDGE + w + 12 : 16;
-		const right = dockSide === 'right' ? EDGE + w + 12 : 16;
-		return { top: corner[0] === 't' ? top : null, bottom: corner[0] === 'b' ? bottom : null, left: corner[1] === 'l' ? left : null, right: corner[1] === 'r' ? right : null };
+		if (dockSide === 'bottom') return { l: (viewW - w) / 2, t: viewH - EDGE - h, r: (viewW + w) / 2, b: viewH - EDGE };
+		if (dockSide === 'top') return { l: (viewW - w) / 2, t: TITLE_H + EDGE, r: (viewW + w) / 2, b: TITLE_H + EDGE + h };
+		if (dockSide === 'left') return { l: EDGE, t: TITLE_H + EDGE, r: EDGE + w, b: TITLE_H + EDGE + h };
+		return { l: viewW - EDGE - w, t: TITLE_H + EDGE, r: viewW - EDGE, b: TITLE_H + EDGE + h };
+	}
+	function loupeAt(corner: Corner) {
+		const M = 16;
+		const G = 12;
+		const { w, h } = loupeSize;
+		const minT = TITLE_H + M;
+		const maxT = viewH - M - h;
+		const minL = M;
+		const maxL = viewW - M - w;
+		let left = corner[1] === 'l' ? minL : maxL;
+		let top = corner[0] === 't' ? minT : maxT;
+		const d = dockRect();
+		const hit = left < d.r + G && left + w > d.l - G && top < d.b + G && top + h > d.t - G;
+		if (hit) {
+			const moves = [
+				{ top: d.t - G - h, left },
+				{ top: d.b + G, left },
+				{ top, left: d.l - G - w },
+				{ top, left: d.r + G }
+			].filter((m) => m.top >= minT && m.top <= maxT && m.left >= minL && m.left <= maxL);
+			moves.sort((a, b) => Math.hypot(a.top - top, a.left - left) - Math.hypot(b.top - top, b.left - left));
+			if (moves[0]) ({ top, left } = moves[0]);
+		}
+		return { top: Math.round(top), left: Math.round(left) };
 	}
 	const css = (r: Record<string, number | null>) =>
 		Object.entries(r)
@@ -806,19 +831,36 @@
 		if (!down) return;
 		const mod = e.metaKey || e.ctrlKey;
 		const key = e.key.toLowerCase();
+		const zoomBy = (f: number) => doc && setZoomAt(currentZoom() * f, window.innerWidth / 2, window.innerHeight / 2);
 		if (mod && key === 'o') {
 			e.preventDefault();
 			openDialog();
-		} else if (mod && key === 'e') {
+		} else if (mod && (key === 'e' || key === 's')) {
 			e.preventDefault();
 			exportImage();
 		} else if (mod && key === 'w') {
 			e.preventDefault();
 			if (activeId !== null) requestClose(activeId);
-		} else if (mod && e.key === 'Tab' && docs.length > 1) {
+		} else if (mod && (e.key === 'Tab' || e.key === 'PageDown' || e.key === 'PageUp')) {
 			e.preventDefault();
+			if (docs.length < 2) return;
+			const back = e.key === 'PageUp' || (e.key === 'Tab' && e.shiftKey);
 			const i = docs.findIndex((d) => d.id === activeId);
-			activate(docs[(i + (e.shiftKey ? docs.length - 1 : 1)) % docs.length].id);
+			activate(docs[(i + (back ? docs.length - 1 : 1)) % docs.length].id);
+		} else if (mod && /^Digit[1-9]$/.test(e.code)) {
+			e.preventDefault();
+			const n = Number(e.code.slice(5));
+			const d = n === 9 ? docs[docs.length - 1] : docs[n - 1];
+			if (d) activate(d.id);
+		} else if (mod && e.code === 'Digit0') {
+			e.preventDefault();
+			if (doc) zoomTo('fit');
+		} else if (mod && (e.code === 'Equal' || e.code === 'NumpadAdd')) {
+			e.preventDefault();
+			zoomBy(1.25);
+		} else if (mod && (e.code === 'Minus' || e.code === 'NumpadSubtract')) {
+			e.preventDefault();
+			zoomBy(0.8);
 		} else if (mod && !typing && key === 'z') {
 			e.preventDefault();
 			if (e.shiftKey) redo();
@@ -826,11 +868,16 @@
 		} else if (mod && !typing && key === 'y') {
 			e.preventDefault();
 			redo();
-		} else if (mod && ['r', 'p', 'f', 'g', 'u', 'j', 's', '+', '=', '-', '0'].includes(key)) {
+		} else if (mod && ['r', 'p', 'f', 'g', 'u', 'j'].includes(key)) {
 			e.preventDefault();
 		} else if (['f5', 'f7', 'f3'].includes(key) || (e.key === 'F12' && !import.meta.env.DEV)) {
 			e.preventDefault();
-		} else if (!typing && !mod && doc) {
+		} else if (!typing && !mod && !e.altKey && doc) {
+			if (key === 'z') {
+				if (zoom === 'fit') zoomTo(1);
+				else zoomTo('fit');
+			}
+			if (key === 'l') showLoupe = !showLoupe;
 			if (key === 'i') showHisto = !showHisto;
 			if (key === 'j') clipWarn = !clipWarn;
 			if (key === 'm') monoView = !monoView;
@@ -838,10 +885,6 @@
 				const i = GUIDES.findIndex((g) => g.id === guides);
 				guides = GUIDES[(i + 1) % GUIDES.length].id;
 			}
-			if (e.key === '0') zoomTo('fit');
-			if (e.key === '1') zoomTo(1);
-			if (e.key === '2') zoomTo(2);
-			if (key === 'd') showLoupe = !showLoupe;
 			if (key === 'h') collapsed = !collapsed;
 		}
 	}
@@ -893,6 +936,9 @@
 		});
 		ro.observe(document.body);
 		ro.observe(dockEl);
+		const fade = () => animateFrames(motion(400));
+		document.addEventListener('introstart', fade, true);
+		document.addEventListener('outrostart', fade, true);
 		const mo = new MutationObserver(() => schedule());
 		mo.observe(document.body, { childList: true, subtree: true });
 		let unclose: (() => void) | undefined;
@@ -1029,26 +1075,15 @@
 	onopen={openDialog}
 >
 	{#if doc}
-		<ViewMenu bind:histogram={showHisto} bind:clip={clipWarn} bind:mono={monoView} bind:guides />
-		<span class="sep" aria-hidden="true"></span>
-		{#if zoom !== 'fit' && zoom !== 1}<span class="dim">{zoomLabel}</span>{/if}
-		<button class="labelled" aria-pressed={zoom === 'fit'} title="Fit to window (0)" onclick={() => zoomTo('fit')}>
-			<Fullscreen size={17} strokeWidth={1.9} />
-			<span>Fit</span>
-		</button>
-		<button class="labelled" aria-pressed={zoom === 1} title="Actual pixels (1)" onclick={() => zoomTo(1)}>
-			<ZoomIn size={17} strokeWidth={1.9} />
-			<span>100%</span>
-		</button>
-		<span class="sep" aria-hidden="true"></span>
-		<button class="labelled" aria-pressed={showLoupe} title="Grain detail under the cursor (D)" onclick={() => (showLoupe = !showLoupe)}>
-			<PictureInPicture2 size={17} strokeWidth={1.9} />
-			<span>Loupe</span>
-		</button>
+		<ViewMenu bind:loupe={showLoupe} bind:histogram={showHisto} bind:clip={clipWarn} bind:mono={monoView} bind:guides />
+		<div class="seg" role="group" aria-label="Zoom">
+			<button aria-pressed={zoom === 'fit'} title="Fit to window (Ctrl+0)" onclick={() => zoomTo('fit')}>Fit</button>
+			<button aria-pressed={zoom !== 'fit'} title="Actual size (Z)" onclick={() => zoomTo(1)}>{zoom === 'fit' ? '100%' : zoomLabel}</button>
+		</div>
 		<button
 			class="labelled"
 			aria-pressed={comparing}
-			title="Hold to see the original (or hold \)"
+			title="Hold to see the original (\)"
 			onpointerdown={() => (comparing = true)}
 			onpointerup={() => (comparing = false)}
 			onpointerleave={() => (comparing = false)}
@@ -1056,6 +1091,8 @@
 			<SquareSplitHorizontal size={17} strokeWidth={1.9} />
 			<span>Compare</span>
 		</button>
+		<span class="sep" aria-hidden="true"></span>
+		<ExportButton bind:format {quality} busy={exporting} done={exportNote === 'Exported'} disabled={!doc || exporting} onexport={exportImage} />
 	{/if}
 </TitleBar>
 
@@ -1079,9 +1116,10 @@
 	<div
 		class="inspector corner-{loupeCorner}"
 		bind:this={loupeFig}
+		bind:offsetWidth={loupeSize.w}
+		bind:offsetHeight={loupeSize.h}
 		style={loupeStyle}
 		role="presentation"
-		title="Drag to move to another corner"
 		onpointerdown={(e) => !(e.target as HTMLElement).closest('button') && dragPanel(e, loupeFig, 'loupe')}
 	>
 		{#if showHisto}
@@ -1103,25 +1141,13 @@
 {/if}
 
 <Toasts />
+<Tooltip />
 
 {#snippet resetButton(id: Tab)}
-	<button class="ghost" disabled={!changedTabs.has(id)} onclick={() => resetTab(id)} title="Set every {tabs.find((t) => t.id === id)?.label.toLowerCase()} setting back to its default">
+	<button class="ghost" disabled={!changedTabs.has(id)} onclick={() => resetTab(id)}>
 		<RotateCcw size={16} strokeWidth={1.9} />
 		Reset {tabs.find((t) => t.id === id)?.label.toLowerCase()}
 	</button>
-{/snippet}
-
-{#snippet output()}
-	<div class="out" data-drag>
-		<div class="seg" role="group" aria-label="Format">
-			<button aria-pressed={format === 'jpeg'} onclick={() => (format = 'jpeg')} title="Export as JPEG, quality {quality}">JPG</button>
-			<button aria-pressed={format === 'png'} onclick={() => (format = 'png')} title="Export as PNG, lossless">PNG</button>
-		</div>
-		<button class="primary" disabled={!doc || exporting} onclick={exportImage} title="Export (Ctrl+E)">
-			<Download size={17} strokeWidth={2} />
-			{exporting ? 'Exporting…' : exportNote === 'Exported' ? 'Exported' : 'Export'}
-		</button>
-	</div>
 {/snippet}
 
 {#if snap}
@@ -1156,7 +1182,7 @@
 					role="tab"
 					aria-selected={tab === t.id}
 					aria-label={t.label}
-					title="{t.label}: {t.hint}"
+					title={t.label}
 					class:changed={changedTabs.has(t.id)}
 					onclick={() => {
 						tab = t.id;
@@ -1176,10 +1202,6 @@
 				<Redo2 size={17} strokeWidth={1.9} />
 			</button>
 		</div>
-		{#if !vertical}
-			<span class="sep" aria-hidden="true"></span>
-			{@render output()}
-		{/if}
 		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
 			{#if collapsed === (dockSide !== 'bottom')}<ChevronDown size={17} strokeWidth={1.9} />{:else}<ChevronUp size={17} strokeWidth={1.9} />{/if}
 		</button>
@@ -1239,7 +1261,7 @@
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
 					<div class="cell-action">
 						{@render resetButton('grain')}
-						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, a different random grain">
+						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, new random grain">
 							<Dices size={17} strokeWidth={1.9} />
 							New pattern
 						</button>
@@ -1247,9 +1269,6 @@
 				</div>
 			</div>
 		</div>
-	{/if}
-	{#if vertical}
-		<div class="dock-foot" data-drag>{@render output()}</div>
 	{/if}
 </section>
 
@@ -1541,14 +1560,12 @@
 		top: 62px;
 		bottom: auto;
 	}
-	[data-drag] {
-		cursor: grab;
-	}
-	.dock :global(button),
-	.dock :global(input),
-	.dock :global(label),
-	.dock :global([role='menu']) {
+	.dock :global(:not([data-drag])) {
 		cursor: default;
+	}
+	.dock[data-drag],
+	.dock :global([data-drag]) {
+		cursor: grab;
 	}
 	:global(.moving) {
 		cursor: grabbing;
@@ -1645,25 +1662,14 @@
 	.vertical .dock-body {
 		flex: 0 1 auto;
 		min-height: 0;
-		max-height: none;
+		overflow-y: auto;
+		scrollbar-width: none;
 		border-top: 1px solid var(--line);
 	}
 	.vertical .panel {
 		grid-template-columns: 1fr;
 		padding: 18px 20px 20px;
 		gap: 16px;
-	}
-	.dock-foot {
-		display: flex;
-		padding: 9px;
-		border-top: 1px solid var(--line);
-	}
-	.dock-foot .out {
-		flex: 1;
-		justify-content: space-between;
-	}
-	.vertical.collapsed .dock-foot {
-		border-top-color: transparent;
 	}
 	.dock:not(.collapsed):not(.vertical) .dock-head {
 		border-bottom: 1px solid var(--line);
@@ -1722,25 +1728,22 @@
 	.tabs button[aria-selected='true'].changed::after {
 		background: var(--ink);
 	}
-	.out {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
 	.seg {
 		display: inline-flex;
 		align-items: center;
 		gap: 2px;
 		padding: 2px;
-		border-radius: 10px;
-		background: rgb(255 255 255 / 0.04);
+		border-radius: 9px;
+		background: rgb(255 255 255 / 0.05);
 	}
 	.seg button {
 		border: 0;
 		background: none;
-		height: 30px;
-		padding: 0 10px;
-		border-radius: 8px;
+		height: 26px;
+		min-width: 46px;
+		padding: 0 9px;
+		border-radius: 7px;
+		font-variant-numeric: tabular-nums;
 		color: var(--ink-2);
 		font-size: 13.5px;
 		font-weight: 500;
@@ -1752,12 +1755,6 @@
 	.seg button[aria-pressed='true'] {
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.1);
-	}
-	.dim {
-		color: var(--ink-2);
-		padding: 0 8px;
-		font-variant-numeric: tabular-nums;
-		font-size: 13.5px;
 	}
 	.labelled {
 		display: inline-flex;
@@ -1815,7 +1812,6 @@
 	}
 	.icon:focus-visible,
 	.tabs button:focus-visible,
-	.primary:focus-visible,
 	.seg button:focus-visible {
 		outline: 2px solid var(--focus);
 		outline-offset: 1px;
@@ -1838,33 +1834,9 @@
 	.ghost:disabled {
 		opacity: 0.4;
 	}
-	.primary {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		height: 34px;
-		border: 0;
-		border-radius: 10px;
-		padding: 0 18px 0 14px;
-		background: var(--ink);
-		color: #161616;
-		font-weight: 600;
-		min-width: 112px;
-	}
-	.primary:hover:not(:disabled) {
-		background: #fff;
-	}
-	.primary:disabled {
-		opacity: 0.3;
-	}
 
 	.dock-body {
-		max-height: 42vh;
-		overflow-x: hidden;
-		overflow-y: auto;
-		scrollbar-width: thin;
-		scrollbar-color: rgb(255 255 255 / 0.15) transparent;
+		overflow: hidden;
 		transition: height 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 	.panels {
@@ -1901,11 +1873,9 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 40px;
-		grid-column: span 2;
-	}
-	.vertical .cell-action {
-		grid-column: auto;
+		min-height: 36px;
+		grid-column: 1 / -1;
+		margin-top: -2px;
 	}
 	.text {
 		border: 0;

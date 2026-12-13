@@ -1,6 +1,6 @@
 [package]
 name = "hrain"
-version = "0.4.6"
+version = "0.4.7"
 description = "Add film grain to photos"
 edition = "2024"
 rust-version = "1.92"

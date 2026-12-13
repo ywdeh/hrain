@@ -38,7 +38,7 @@
 />
 
 <div class="presets" bind:this={root}>
-	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets: save and apply looks">
+	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets">
 		<SwatchBook size={17} strokeWidth={1.6} />
 		<span>{current ?? 'Custom'}</span>
 		<ChevronsUpDown size={14} strokeWidth={1.9} class="caret" />
@@ -52,7 +52,7 @@
 			</form>
 
 			<div class="item" class:on={current === 'Original'}>
-				<button role="menuitem" title="Every setting back to zero" onclick={() => { onreset(); open = false; }}>Original</button>
+				<button role="menuitem" onclick={() => { onreset(); open = false; }}>Original</button>
 				{#if current === 'Original'}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 			</div>
 

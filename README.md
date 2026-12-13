@@ -11,20 +11,24 @@ Unzip and run `Hrain.exe`. It updates itself.
 | Key | Action |
 | --- | --- |
 | Ctrl O | Open photos |
-| Ctrl E | Export |
-| Ctrl W | Close tab |
-| Ctrl Tab | Next tab |
+| Ctrl S or Ctrl E | Export |
+| Ctrl W | Close photo |
+| Ctrl 1 to Ctrl 8 | Go to photo 1 to 8 |
+| Ctrl 9 | Go to the last photo |
+| Ctrl Tab / Ctrl Shift Tab | Next / previous photo |
 | Ctrl Z / Ctrl Shift Z | Undo / redo |
+| Ctrl 0 | Fit to window |
+| Ctrl + / Ctrl - | Zoom in / out |
+| `Z` | Switch between fit and 100% |
 | Hold `\` | Show the original |
-| `0` / `1` / `2` | Fit / 100% / 200% |
-| Double-click | Toggle fit and 100% |
 | Scroll | Zoom |
-| `D` | Loupe |
-| `H` | Hide or show adjustments |
+| `L` | Loupe |
 | `I` | Histogram |
 | `J` | Clipping warning |
 | `M` | Black and white preview |
 | `G` | Cycle composition guides |
+| `H` | Hide or show adjustments |
+| Shift while dragging a slider | Fine adjustment |
 | Double-click a slider | Reset it |
 
 ## Limits

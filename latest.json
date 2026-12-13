@@ -1,6 +1,6 @@
 {
-  "version": "0.4.6",
-  "notes": "Custom colour picker, quieter slider reset, panel blur fades out with menus.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1NnVDREME03S3loWEhOWWpsdkp6RiszdDZ1a3RRdVo0RllqQWpsMnFMejhQaEhvUllXRkhHcWJEUTE0cUZXK013TkN0SDMzODA1ZlpVTmVaZUhsMFFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTgyMDU1CWZpbGU6SHJhaW4uZXhlCkRqUXJCRXZRUHgwYWVXaDF2UitxTmRaN3U1d3dRUVNjdmhSZHUzU3ZwajJsMjBTMDQwWnphRTB2L1hobHhxR1RVWXFmbE5EYkhncFhQc0xNSG9JNEF3PT0K",
+  "version": "0.4.7",
+  "notes": "Export moved to the title bar, custom tooltips, sliders snap to default with Shift for fine control, loupe snaps to real corners, no scrollbars, Ctrl+1 to 9 switch photos.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1R3b25DUk82NEltQmNJMG9sRDJRbk0xdnZFdzdTaDE1QWdmR3Jxei8zby9KZ2ExRk1aQkl1REY2cDJUcGRFWER5YU5hbXljWGV3TWZjNk1NeFFkaXdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg0ODAyCWZpbGU6SHJhaW4uZXhlCjkyV2lyazZ4QlRNYm1YdUZYR0svYitISWJYZHNXOW9Sei91bndFbEtEbDFKeXlKZ0tFUit6MzFOYlh1S0pHSXRmMVMxRUpXZEV0dDkzYjZNMU5EakFnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

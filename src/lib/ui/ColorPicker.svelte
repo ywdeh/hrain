@@ -145,7 +145,6 @@
 	aria-label="{label} colour, {color}"
 	aria-haspopup="dialog"
 	aria-expanded={open}
-	title="Pick a colour"
 	onclick={toggle}
 ></button>
 

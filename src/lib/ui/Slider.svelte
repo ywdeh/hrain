@@ -40,6 +40,54 @@
 	const from = $derived(Math.min(zero, pct / 100));
 	const to = $derived(Math.max(zero, pct / 100));
 
+	const THUMB = 22;
+	const SNAP = 6;
+	const fa = $derived(from <= 0 ? '0px' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${from})`);
+	const fb = $derived(to >= 1 ? '100%' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${to})`);
+
+	const quantize = (n: number) => {
+		const q = Math.round((n - min) / step) * step + min;
+		return Math.min(max, Math.max(min, parseFloat(q.toFixed(6))));
+	};
+
+	function press(e: PointerEvent) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		const el = e.currentTarget as HTMLInputElement;
+		el.focus();
+		el.setPointerCapture(e.pointerId);
+		const r = el.getBoundingClientRect();
+		const usable = r.width - THUMB;
+		const toFrac = (x: number) => (x - r.left - THUMB / 2) / usable;
+		const thumbX = r.left + THUMB / 2 + ((value - min) / (max - min)) * usable;
+		let frac = Math.abs(e.clientX - thumbX) <= THUMB / 2 ? (value - min) / (max - min) : toFrac(e.clientX);
+		let lastX = e.clientX;
+		const apply = () => {
+			const f = Math.min(1, Math.max(0, frac));
+			let v = min + f * (max - min);
+			if (reset !== undefined) {
+				const rf = (reset - min) / (max - min);
+				if (Math.abs(f - rf) * usable < SNAP) v = reset;
+			}
+			value = quantize(v);
+		};
+		apply();
+		const move = (ev: PointerEvent) => {
+			const dx = ev.clientX - lastX;
+			lastX = ev.clientX;
+			frac = Math.min(1, Math.max(0, frac + (dx / usable) * (ev.shiftKey ? 0.1 : 1)));
+			apply();
+		};
+		const up = () => {
+			el.removeEventListener('pointermove', move);
+			el.removeEventListener('pointerup', up);
+			el.removeEventListener('pointercancel', up);
+		};
+		el.addEventListener('pointermove', move);
+		el.addEventListener('pointerup', up);
+		el.addEventListener('pointercancel', up);
+	}
+
 	function commit(e: Event) {
 		const n = parseFloat((e.currentTarget as HTMLInputElement).value);
 		if (Number.isFinite(n)) value = Math.min(max, Math.max(min, n));
@@ -70,7 +118,9 @@
 		{max}
 		{step}
 		bind:value
-		style="--a: {from}; --b: {to}"
+		style="--fa: {fa}; --fb: {fb}"
+		onpointerdown={press}
+		onmousedown={(e) => e.preventDefault()}
 		ondblclick={restore}
 	/>
 </div>
@@ -149,8 +199,6 @@
 	.range {
 		--h: 22px;
 		--t: 22px;
-		--fa: calc(var(--t) / 2 + (100% - var(--t)) * var(--a));
-		--fb: calc(var(--t) / 2 + (100% - var(--t)) * var(--b));
 		grid-column: 1 / -1;
 		appearance: none;
 		width: 100%;
@@ -159,6 +207,7 @@
 		padding: 0;
 		background: transparent;
 		cursor: default;
+		touch-action: none;
 	}
 	.range::-webkit-slider-runnable-track {
 		height: var(--h);

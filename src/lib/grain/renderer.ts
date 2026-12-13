@@ -1,5 +1,5 @@
 import { VERT, PROCESS_FRAG, DISPLAY_FRAG, BLUR_FRAG, GLASS_FRAG, GLOW_FRAG } from './shaders';
-import { hexToRgb, type GrainParams } from './params';
+import { hexToRgb, BANDS, type GrainParams } from './params';
 
 export interface View {
 	x: number;
@@ -98,7 +98,7 @@ export class GrainRenderer {
 			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal', 'uCA', 'uEdge', 'uLeak', 'uLeakPos', 'uFish'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
-			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop'
+			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop', 'uOrig', 'uBand', 'uBandHue', 'uBandWidth'
 		]);
 		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
 		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius', 'uAlpha']);
@@ -330,7 +330,7 @@ export class GrainRenderer {
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 
-	draw(views: View[], original = false, glass: Glass[] = [], look: { clip?: boolean; mono?: boolean } = {}) {
+	draw(views: View[], original = false, glass: Glass[] = [], look: { clip?: boolean; mono?: boolean; band?: number | null } = {}) {
 		const gl = this.gl;
 		const { width, height } = this.canvas;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -351,6 +351,14 @@ export class GrainRenderer {
 			gl.uniform4fv(this.disp.u.uCrop, this.cropPx());
 			gl.uniform1f(this.disp.u.uClip, look.clip ? 1 : 0);
 			gl.uniform1f(this.disp.u.uMono, look.mono ? 1 : 0);
+			gl.activeTexture(gl.TEXTURE1);
+			gl.bindTexture(gl.TEXTURE_2D, this.src);
+			gl.uniform1i(this.disp.u.uOrig, 1);
+			gl.activeTexture(gl.TEXTURE0);
+			const b = look.band ?? null;
+			gl.uniform1f(this.disp.u.uBand, b === null ? 0 : 1);
+			gl.uniform1f(this.disp.u.uBandHue, b === null ? 0 : BANDS[b].hue);
+			gl.uniform1f(this.disp.u.uBandWidth, b !== null && b < 3 ? 30 : 45);
 		};
 		const none = [0, 0, 0, 0];
 
@@ -364,6 +372,7 @@ export class GrainRenderer {
 			this.ensureBlur(bw, bh);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurFbo[0]);
 			gl.uniform1f(this.disp.u.uClip, 0);
+			gl.uniform1f(this.disp.u.uBand, 0);
 			this.drawView(views[0], bh, bw / width, BG);
 			gl.disable(gl.SCISSOR_TEST);
 			gl.useProgram(this.blur.p);

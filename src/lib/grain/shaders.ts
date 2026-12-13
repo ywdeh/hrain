@@ -259,8 +259,28 @@ uniform vec4  uBg;
 uniform float uClip;
 uniform float uMono;
 uniform vec4  uCrop;
+uniform sampler2D uOrig;
+uniform float uBand;
+uniform float uBandHue;
+uniform float uBandWidth;
 
 out vec4 outColor;
+
+float bandWeight(vec3 s) {
+	float mx = max(s.r, max(s.g, s.b));
+	float mn = min(s.r, min(s.g, s.b));
+	float d = mx - mn;
+	if (d < 1e-4) return 0.0;
+	float h;
+	if (mx == s.r) h = mod((s.g - s.b) / d, 6.0);
+	else if (mx == s.g) h = (s.b - s.r) / d + 2.0;
+	else h = (s.r - s.g) / d + 4.0;
+	float dist = abs(h * 60.0 - uBandHue);
+	dist = min(dist, 360.0 - dist);
+	float w = max(0.0, 1.0 - dist / uBandWidth);
+	w = w * w * (3.0 - 2.0 * w);
+	return w * smoothstep(0.0, 0.25, d / max(mx, 1e-4));
+}
 
 void main() {
 	vec2 local = gl_FragCoord.xy - uOrigin;
@@ -270,13 +290,21 @@ void main() {
 		outColor = uBg;
 		return;
 	}
-	vec3 c = texture(uTex, img / uImgSize).rgb;
+	vec4 t = texture(uTex, img / uImgSize);
+	vec3 c = t.rgb;
 	if (uMono > 0.5) c = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));
 	if (uClip > 0.5) {
 		if (max(c.r, max(c.g, c.b)) >= 0.996) c = vec3(1.0, 0.16, 0.12);
 		else if (min(c.r, min(c.g, c.b)) <= 0.004) c = vec3(0.1, 0.35, 1.0);
 	}
-	outColor = vec4(c, 1.0);
+	if (uBand > 0.5) {
+		float w = bandWeight(texture(uOrig, img / uImgSize).rgb);
+		vec3 dim = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)) * 0.45);
+		c = mix(dim, c, w);
+	}
+	vec2 cell = floor(local / 8.0);
+	vec3 board = mod(cell.x + cell.y, 2.0) < 1.0 ? vec3(0.17) : vec3(0.23);
+	outColor = vec4(mix(board, c, t.a), 1.0);
 }`;
 
 

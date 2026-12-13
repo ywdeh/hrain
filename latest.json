@@ -1,6 +1,6 @@
 {
-  "version": "0.5.7",
-  "notes": "Adjustment tabs have clearer, more distinct icons.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1ZXcnZjbnp2QmNERmNXVDlSa1d5TUs5WUp6MHFwZW1GdUFwWU0vbGF1Vk42YnkxSHBGMzY0T2Z4WTFNZzZ1UGJtT1JRZUlBWmdpa2FNVis0dXlrQlEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk0MDU5CWZpbGU6SHJhaW4uZXhlCjNXeHRYSVBGU3dhaWNSUkVvQ0E5R0VwUmRPZ0l0UVNtWUpmdUY3eHhvcnlRN3J6NmhCRXpYSmUxUlJMdVRuVWlMb21mRE56M1h3TzhudnMyNlU5MkRRPT0K",
+  "version": "0.5.8",
+  "notes": "PNG transparency is kept, with a checkerboard behind it. New canvas (Ctrl+N) to make grain from scratch. Smoother sliders. Pin the loupe by choosing a spot with the pointer and clicking. Colour mixer: hover a swatch to see which colours it changes, or pick a colour from the photo.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1krcVVlMWJJYmF0MzNWL1BWaTA0aGdGdkRQSGh5MFViemJ4aUU0TlpzT0xZRzFYb1ByWU5XaWZHc2xuN0ZnUzkvWDE3UFhoMW1DM2QyQ2pXcVkzY1FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk0NzU5CWZpbGU6SHJhaW4uZXhlCnMwT1lyR3hISjVERlhWTDRvQWNlQ1VZQXFnMHZyZVI5VnRMNVlCMjNuUytPeHVTS2dxNTRPY0NQeCtDWXNIeHZUR0JqYzdJeXU2d0ZJR1BLS01Wd0FRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -58,6 +58,26 @@
 		return Math.min(max, Math.max(min, parseFloat(q.toFixed(6))));
 	};
 
+	const fine = (n: number) => Math.min(max, Math.max(min, parseFloat((Math.round(n / (step / 20)) * (step / 20)).toFixed(digits + 3))));
+
+	function nudge(e: KeyboardEvent) {
+		const big = e.shiftKey || e.key === 'PageUp' || e.key === 'PageDown' ? 10 : 1;
+		const moves: Record<string, () => number> = {
+			ArrowRight: () => value + step * big,
+			ArrowUp: () => value + step * big,
+			PageUp: () => value + step * big,
+			ArrowLeft: () => value - step * big,
+			ArrowDown: () => value - step * big,
+			PageDown: () => value - step * big,
+			Home: () => min,
+			End: () => max
+		};
+		const m = moves[e.key];
+		if (!m) return;
+		e.preventDefault();
+		value = quantize(m());
+	}
+
 	function press(e: PointerEvent) {
 		if (e.button !== 0) return;
 		e.preventDefault();
@@ -77,7 +97,7 @@
 				const rf = (reset - min) / (max - min);
 				if (Math.abs(f - rf) * usable < SNAP) v = reset;
 			}
-			value = quantize(v);
+			value = v === reset ? v : fine(v);
 		};
 		apply();
 		const move = (ev: PointerEvent) => {
@@ -125,9 +145,10 @@
 		type="range"
 		{min}
 		{max}
-		{step}
+		step="any"
 		bind:value
 		style="--fill: {fill}"
+		onkeydown={nudge}
 		onpointerdown={press}
 		onmousedown={(e) => e.preventDefault()}
 		ondblclick={restore}

@@ -12,7 +12,7 @@
 	import { slide, fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import {
-		DEFAULTS, BUILT_IN, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
+		DEFAULTS, BUILT_IN, BANDS, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
 		type GrainParams, type Look, type UserPreset
 	} from '#lib/grain/params.ts';
 	import { decode, save, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
@@ -25,6 +25,7 @@
 	import Mixer from '#lib/ui/Mixer.svelte';
 	import Presets from '#lib/ui/Presets.svelte';
 	import TitleBar from '#lib/ui/TitleBar.svelte';
+	import NewCanvas from '#lib/ui/NewCanvas.svelte';
 
 	interface Doc {
 		id: number;
@@ -67,13 +68,48 @@
 
 	type Tab = 'light' | 'colour' | 'mixer' | 'detail' | 'glow' | 'grain' | 'toning';
 	let tab = $state<Tab>('light');
+	let making = $state(false);
+	let mixBand = $state(0);
+	let mixHover = $state<number | null>(null);
+	let mixPicking = $state(false);
+	let mixUnder = $state<number | null>(null);
+	let sampler: OffscreenCanvasRenderingContext2D | null = null;
+	let sampled: ImageBitmap | null = null;
+	function bandAt(x: number, y: number): number | null {
+		if (!doc) return null;
+		if (sampled !== doc.bitmap) {
+			const c = new OffscreenCanvas(doc.width, doc.height);
+			sampler = c.getContext('2d', { willReadFrequently: true });
+			sampler?.drawImage(doc.bitmap, 0, 0);
+			sampled = doc.bitmap;
+		}
+		if (!sampler) return null;
+		const [r, g, b] = sampler.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
+		const mx = Math.max(r, g, b);
+		const d = mx - Math.min(r, g, b);
+		if (d < 8 || d / mx < 0.08) return null;
+		let h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+		h *= 60;
+		let best = 0;
+		let dist = 360;
+		BANDS.forEach((band, i) => {
+			const dd = Math.min(Math.abs(h - band.hue), 360 - Math.abs(h - band.hue));
+			if (dd < dist) {
+				dist = dd;
+				best = i;
+			}
+		});
+		return best;
+	}
+	let canvasCount = 0;
 	let collapsed = $state(false);
 
 	let zoom = $state<'fit' | number>('fit');
 	let center = { x: 0, y: 0 };
 	let loupe = { x: 0, y: 0 };
 	let loupeZoom = $state(2);
-	let loupeLocked = $state(false);
+	let lockMode = $state<'follow' | 'placing' | 'locked'>('follow');
+	const toggleLock = () => (lockMode = lockMode === 'follow' ? 'placing' : 'follow');
 	let lockMark = $state<HTMLElement>();
 	function placeLockMark() {
 		if (!lockMark || !loupeEl || !doc) return;
@@ -538,7 +574,7 @@
 			const l = loupeEl.getBoundingClientRect();
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });
 		}
-		renderer.draw(views, comparing, glass, { clip: clipWarn && !comparing, mono: monoView });
+		renderer.draw(views, comparing, glass, { clip: clipWarn && !comparing, mono: monoView, band: comparing ? null : mixPicking ? mixUnder : (mixHover ?? null) });
 	}
 
 	function placeGuides() {
@@ -657,6 +693,11 @@
 		JSON.stringify(params);
 		clearTimeout(historyTimer);
 		historyTimer = window.setTimeout(commitHistory, 400);
+	});
+
+	$effect(() => {
+		void mixHover, mixPicking, mixUnder;
+		schedule();
 	});
 
 	$effect(() => {
@@ -865,6 +906,38 @@
 		if (lastId !== null) activate(lastId);
 	}
 
+	async function createCanvas(w: number, h: number, color: string) {
+		making = false;
+		if (!renderer) return;
+		const c = new OffscreenCanvas(w, h);
+		const ctx = c.getContext('2d');
+		if (!ctx) return;
+		ctx.fillStyle = color;
+		ctx.fillRect(0, 0, w, h);
+		const bitmap = await createImageBitmap(c);
+		const start = { ...fresh(), amount: 16 };
+		const d: Doc = {
+			id: nextId++,
+			name: `canvas ${++canvasCount}.png`,
+			bitmap,
+			width: w,
+			height: h,
+			params: start,
+			baseline: JSON.stringify(fresh()),
+			past: [],
+			future: [],
+			committed: JSON.stringify(start),
+			size: 0,
+			modified: Date.now(),
+			zoom: 'fit',
+			center: { x: w / 2, y: h / 2 },
+			loupe: { x: w / 2, y: h / 2 }
+		};
+		docs = [...docs, d];
+		activate(d.id);
+		tab = 'grain';
+	}
+
 	const openFiles = (files: Iterable<File>) => openSources([...files].map((file) => ({ file })));
 	const openPaths = (paths: string[]) => openSources(paths.map((path) => ({ path })));
 
@@ -918,7 +991,27 @@
 
 	let last = { x: 0, y: 0 };
 	function onPointerDown(e: PointerEvent) {
-		if (!doc || cropping || e.button !== 0 || zoom === 'fit') return;
+		if (!doc || cropping || e.button !== 0) return;
+		if (mixPicking) {
+			const p = toImage(e.clientX, e.clientY);
+			const b = bandAt(p.x, p.y);
+			if (b !== null) mixBand = b;
+			mixPicking = false;
+			mixUnder = null;
+			schedule();
+			return;
+		}
+		if (lockMode === 'placing') {
+			const p = toImage(e.clientX, e.clientY);
+			const r = region();
+			if (p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h) {
+				loupe = p;
+				lockMode = 'locked';
+				schedule();
+			}
+			return;
+		}
+		if (zoom === 'fit') return;
 		dragging = true;
 		last = { x: e.clientX, y: e.clientY };
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -934,7 +1027,8 @@
 		} else {
 			const p = toImage(e.clientX, e.clientY);
 			const r = region();
-			if (!loupeLocked && p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h) loupe = p;
+			if (mixPicking) mixUnder = p.x >= 0 && p.y >= 0 && p.x < doc.width && p.y < doc.height ? bandAt(p.x, p.y) : null;
+			if (lockMode !== 'locked' && p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h) loupe = p;
 		}
 		schedule();
 	}
@@ -1047,6 +1141,12 @@
 			systemMenu(10, 40);
 			return;
 		}
+		if (making || confirm) return;
+		if (down && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n' && !e.shiftKey) {
+			e.preventDefault();
+			making = true;
+			return;
+		}
 		if (down && isBrowserKey(e)) {
 			e.preventDefault();
 			return;
@@ -1115,7 +1215,9 @@
 				else zoomTo('fit');
 			}
 			if (key === 'l') showLoupe = !showLoupe;
-			if (key === 'k' && showLoupe) loupeLocked = !loupeLocked;
+			if (key === 'k' && showLoupe) toggleLock();
+			if (key === 'escape' && lockMode === 'placing') lockMode = 'follow';
+			if (key === 'escape' && mixPicking) mixPicking = false;
 			if (key === 'i') showHisto = !showHisto;
 			if (key === 'j') clipWarn = !clipWarn;
 			if (key === 'm') monoView = !monoView;
@@ -1265,6 +1367,7 @@
 	role="application"
 	aria-label="Photo"
 	class:pannable={doc && zoom !== 'fit'}
+	class:placing={(lockMode === 'placing' && showLoupe) || mixPicking}
 	class:dragging
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
@@ -1285,6 +1388,7 @@
 						<kbd>Ctrl O</kbd>
 					</button>
 					<p class="formats">JPG, PNG, WebP, AVIF, GIF and BMP</p>
+					<button class="blank" onclick={(e) => { e.stopPropagation(); making = true; }}>Or start from an empty canvas</button>
 				</div>
 				{#if recent.length}
 					<section class="recent" aria-label="Recent photos">
@@ -1319,6 +1423,7 @@
 	onselect={activate}
 	onclose={requestClose}
 	onopen={openDialog}
+	onnew={() => (making = true)}
 	exportFormat={format}
 	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >
@@ -1344,8 +1449,8 @@
 	{/if}
 </TitleBar>
 
-{#if doc && showLoupe && loupeLocked && !cropping}
-	<div class="lock-mark" bind:this={lockMark} aria-hidden="true"></div>
+{#if doc && showLoupe && lockMode !== 'follow' && !cropping}
+	<div class="lock-mark" class:placing={lockMode === 'placing'} bind:this={lockMark} aria-hidden="true"></div>
 {/if}
 
 {#if doc && guides !== 'off'}
@@ -1415,8 +1520,8 @@
 					{#each [1, 2, 4] as z}
 						<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
 					{/each}
-					<button class="lock" aria-pressed={loupeLocked} aria-label={loupeLocked ? 'Unlock loupe' : 'Lock loupe here'} title="{loupeLocked ? 'Follow the pointer' : 'Lock on this spot'} (K)" onclick={() => (loupeLocked = !loupeLocked)}>
-						{#if loupeLocked}<Lock size={14} strokeWidth={2} />{:else}<LockOpen size={14} strokeWidth={2} />{/if}
+					<button class="lock" aria-pressed={lockMode !== 'follow'} aria-label={lockMode === 'follow' ? 'Pin the loupe' : 'Unpin the loupe'} title="{lockMode === 'follow' ? 'Pin to a spot, then click the photo' : 'Follow the pointer again'} (K)" onclick={toggleLock}>
+						{#if lockMode !== 'follow'}<Lock size={14} strokeWidth={2} />{:else}<LockOpen size={14} strokeWidth={2} />{/if}
 					</button>
 				</figcaption>
 			</figure>
@@ -1525,7 +1630,7 @@
 					<div class="cell-action" data-drag>{@render resetButton('colour')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'mixer'} bind:offsetHeight={panelH.mixer} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
-					<Mixer bind:mixer={params.mixer} />
+					<Mixer bind:mixer={params.mixer} bind:band={mixBand} bind:hover={mixHover} bind:picking={mixPicking} />
 					<div class="cell-action" data-drag>{@render resetButton('mixer')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'toning'} bind:offsetHeight={panelH.toning} role="tabpanel" aria-label={tabs.find((t) => t.id === 'toning')?.label} inert={tab !== 'toning'}>
@@ -1589,6 +1694,10 @@
 		</div>
 	{/if}
 </section>
+
+{#if making}
+	<NewCanvas max={renderer?.maxSize ?? 4096} oncreate={createCanvas} oncancel={() => (making = false)} />
+{/if}
 
 {#if confirm}
 	<Confirm title={confirm.title} body={confirm.body} actions={confirm.actions} oncancel={() => (confirm = null)} />
@@ -1656,6 +1765,22 @@
 	.formats {
 		font-size: 13px;
 		color: var(--ink-3) !important;
+	}
+	.blank {
+		margin-top: 2px;
+		padding: 4px 8px;
+		border: 0;
+		border-radius: 8px;
+		background: none;
+		color: var(--ink-2);
+		font-size: 13px;
+		text-decoration: underline;
+		text-decoration-color: rgb(255 255 255 / 0.25);
+		text-underline-offset: 3px;
+	}
+	.blank:hover {
+		color: var(--ink);
+		text-decoration-color: currentColor;
 	}
 	.recent {
 		width: min(640px, 86vw);
@@ -1890,6 +2015,12 @@
 		border-radius: 4px;
 		box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
 		pointer-events: none;
+	}
+	.lock-mark.placing {
+		border-style: dashed;
+	}
+	.stage.placing {
+		cursor: crosshair;
 	}
 	.loupe figcaption button[aria-pressed='true'] {
 		color: var(--ink);

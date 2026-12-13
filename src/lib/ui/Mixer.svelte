@@ -1,9 +1,15 @@
 <script lang="ts">
 	import { BANDS } from '#lib/grain/params.ts';
+	import { Pipette } from '@lucide/svelte';
 	import Slider from './Slider.svelte';
 
-	let { mixer = $bindable() }: { mixer: number[] } = $props();
-	let band = $state(0);
+	interface Props {
+		mixer: number[];
+		band: number;
+		hover: number | null;
+		picking: boolean;
+	}
+	let { mixer = $bindable(), band = $bindable(), hover = $bindable(), picking = $bindable() }: Props = $props();
 
 	const cell = (b: number, k: number) => ({
 		get v() {
@@ -29,8 +35,19 @@
 				class:touched={touched(i)}
 				style="--c: {b.swatch}"
 				onclick={() => (band = i)}
+				onpointerenter={() => (hover = i)}
+				onpointerleave={() => (hover = null)}
+				onfocus={() => (hover = i)}
+				onblur={() => (hover = null)}
 			></button>
 		{/each}
+		<button
+			class="pick"
+			aria-pressed={picking}
+			aria-label="Pick a colour from the photo"
+			title="Pick from the photo"
+			onclick={() => (picking = !picking)}
+		><Pipette size={16} strokeWidth={1.9} /></button>
 	</div>
 	<Slider label="Hue" bind:value={hue.v} min={-100} max={100} reset={0} />
 	<Slider label="Saturation" bind:value={sat.v} min={-100} max={100} reset={0} />
@@ -51,7 +68,7 @@
 	:global(.dock.vertical) .bands {
 		grid-column: 1 / -1;
 	}
-	.bands button {
+	.bands button:not(.pick) {
 		position: relative;
 		flex: none;
 		width: 26px;
@@ -63,8 +80,29 @@
 		background-clip: content-box;
 		opacity: 0.75;
 	}
-	.bands button:hover {
+	.bands button:not(.pick):hover {
 		opacity: 1;
+	}
+	.pick {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 30px;
+		height: 30px;
+		margin-left: auto;
+		padding: 0;
+		border: 0;
+		border-radius: 9px;
+		background: none;
+		color: var(--ink-2);
+	}
+	.pick:hover {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.06);
+	}
+	.pick[aria-pressed='true'] {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.12);
 	}
 	.bands button[aria-checked='true'] {
 		opacity: 1;

@@ -101,6 +101,18 @@ async function encodeInBrowser(px: Uint8Array, w: number, h: number, format: For
 	return canvas.convertToBlob({ type: `image/${format}`, quality: quality / 100 });
 }
 
+function flatten(px: Uint8Array) {
+	const out = new Uint8Array(px.length);
+	for (let i = 0; i < px.length; i += 4) {
+		const a = px[i + 3] / 255;
+		out[i] = px[i] * a + 255 * (1 - a);
+		out[i + 1] = px[i + 1] * a + 255 * (1 - a);
+		out[i + 2] = px[i + 2] * a + 255 * (1 - a);
+		out[i + 3] = 255;
+	}
+	return out;
+}
+
 export async function save(
 	px: Uint8Array,
 	w: number,
@@ -111,6 +123,7 @@ export async function save(
 	sourcePath?: string
 ): Promise<boolean> {
 	const filename = exportName(name, format);
+	if (format === 'jpeg') px = flatten(px);
 
 	if (isTauri()) {
 		const { save: saveDialog } = await import('@tauri-apps/plugin-dialog');

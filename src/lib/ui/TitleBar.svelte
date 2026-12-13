@@ -21,10 +21,11 @@
 		onclose: (id: number) => void;
 		onopen: () => void;
 		onexport?: (format: 'png' | 'jpeg') => void;
+		onnew: () => void;
 		exportFormat?: 'png' | 'jpeg';
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onexport, exportFormat, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -131,6 +132,10 @@
 				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onopen(); }}>
 					<span>Open photos</span>
 					<kbd class="host">Ctrl O</kbd>
+				</button>
+				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onnew(); }}>
+					<span>New canvas</span>
+					<kbd class="host">Ctrl N</kbd>
 				</button>
 				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('png'); }}>
 					<span>Save as PNG</span>

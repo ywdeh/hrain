@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, Lock, LockOpen,
+		Sun, Droplet, Rainbow, PaintBucket, Focus, Sparkles, Film, Lock, LockOpen,
 		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
@@ -1214,10 +1214,10 @@
 	const zoomLabel = $derived(zoom === 'fit' ? 'Fit' : `${Math.round(zoom * 100)}%`);
 	const tabs: { id: Tab; label: string; hint: string; icon: typeof Sun }[] = [
 		{ id: 'light', label: 'Light', hint: 'Exposure, contrast, highlights and shadows', icon: Sun },
-		{ id: 'colour', label: 'Colour', hint: 'White balance, vibrance and saturation', icon: Palette },
-		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: Blend },
-		{ id: 'toning', label: 'Toning', hint: 'Tint the shadows, highlights and grain', icon: Contrast },
-		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Aperture },
+		{ id: 'colour', label: 'Colour', hint: 'White balance, vibrance and saturation', icon: Droplet },
+		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: Rainbow },
+		{ id: 'toning', label: 'Toning', hint: 'Tint the shadows, highlights and grain', icon: PaintBucket },
+		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Focus },
 		{ id: 'glow', label: 'Effects', hint: 'Bloom, halation, light leaks and lens effects', icon: Sparkles },
 		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: Film }
 	];

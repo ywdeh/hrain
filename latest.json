@@ -1,6 +1,6 @@
 {
-  "version": "0.5.6",
-  "notes": "Updates download more reliably right after a new version is published.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2Q5L25SQ094QU8wWTBjQVd0RGNYb2k0UnJXbGQ0UUxhcHNUYmZTNFhsUnZTNU1YVWt4T0pQVHliZHRKaUtnNUtucXdxbWhDVUFLcmtZN1RleG94S0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkzODU1CWZpbGU6SHJhaW4uZXhlCnpwdFhRcERKYXNoU3Z4elNJSW9KU0t5alJ2U0lDeVVOMW1ZL242OHE5dytPbk9sR1NWbnFVbCs5dmk2RXMzRm9OekhaK0NWd1UxNzl6Y21NNytCWENnPT0K",
+  "version": "0.5.7",
+  "notes": "Adjustment tabs have clearer, more distinct icons.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1ZXcnZjbnp2QmNERmNXVDlSa1d5TUs5WUp6MHFwZW1GdUFwWU0vbGF1Vk42YnkxSHBGMzY0T2Z4WTFNZzZ1UGJtT1JRZUlBWmdpa2FNVis0dXlrQlEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk0MDU5CWZpbGU6SHJhaW4uZXhlCjNXeHRYSVBGU3dhaWNSUkVvQ0E5R0VwUmRPZ0l0UVNtWUpmdUY3eHhvcnlRN3J6NmhCRXpYSmUxUlJMdVRuVWlMb21mRE56M1h3TzhudnMyNlU5MkRRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -95,7 +95,7 @@ export class GrainRenderer {
 			'uSrc', 'uImg', 'uExposure', 'uContrast', 'uHigh', 'uShad', 'uWhites', 'uBlacks',
 			'uTemp', 'uTintWB', 'uVibrance', 'uSat', 'uMix', 'uClarity', 'uSharpen', 'uClarityLod',
 			'uVignette', 'uFrame', 'uFade', 'uSize', 'uAmount', 'uRough', 'uSoft', 'uColor', 'uResp', 'uSeed',
-			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal'
+			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal', 'uCA', 'uEdge', 'uLeak', 'uLeakPos', 'uFish'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
 			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop'
@@ -264,6 +264,11 @@ export class GrainRenderer {
 		gl.uniform1f(u.uHiAmt, v(p.highlightTintAmount));
 		gl.uniform1f(u.uBloom, glow ? v(p.bloom) : 0);
 		gl.uniform1f(u.uHal, glow ? v(p.halation) : 0);
+		gl.uniform1f(u.uCA, v(p.aberration));
+		gl.uniform1f(u.uEdge, v(p.edgeSoftness));
+		gl.uniform1f(u.uLeak, v(p.leak));
+		gl.uniform1f(u.uLeakPos, v(p.leakPosition));
+		gl.uniform1f(u.uFish, v(p.fisheye));
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, glow ? this.glowTex[0] : this.src);
 		gl.uniform1i(u.uGlow, 1);

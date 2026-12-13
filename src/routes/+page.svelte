@@ -178,7 +178,7 @@
 			.join('; ');
 	const loupeStyle = $derived(css(loupeAt(loupeCorner)));
 
-	const VERTICAL_W = 320;
+	const VERTICAL_W = 348;
 	let horizontalH = 0;
 	function ghostAt(kind: 'dock' | 'loupe', target: string, w: number, h: number) {
 		if (kind === 'loupe') return css({ ...loupeAt(target as Corner), width: w, height: h });
@@ -982,7 +982,7 @@
 		colour: ['temperature', 'tint', 'vibrance', 'saturation'],
 		mixer: ['mixer'],
 		detail: ['clarity', 'sharpen', 'vignette', 'fade'],
-		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold'],
+		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'leak', 'leakPosition', 'fisheye'],
 		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights'],
 		toning: ['grainTint', 'grainTintAmount', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount']
 	};
@@ -1171,7 +1171,7 @@
 		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: Blend },
 		{ id: 'toning', label: 'Toning', hint: 'Tint the shadows, highlights and grain', icon: Contrast },
 		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Aperture },
-		{ id: 'glow', label: 'Glow', hint: 'Bloom and halation around bright light', icon: Sparkles },
+		{ id: 'glow', label: 'Effects', hint: 'Bloom, halation, light leaks and lens effects', icon: Sparkles },
 		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: Film }
 	];
 </script>
@@ -1478,8 +1478,13 @@
 				<div class="panel" data-drag class:on={tab === 'glow'} bind:offsetHeight={panelH.glow} role="tabpanel" aria-label={tabs.find((t) => t.id === 'glow')?.label} inert={tab !== 'glow'}>
 					<Slider label="Bloom" bind:value={params.bloom} min={0} max={100} reset={0} hint="Soft light spilling from bright areas" />
 					<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
-					<Slider label="Size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far the glow spreads" />
-					<Slider label="Threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
+					<Slider label="Glow size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far bloom and halation spread" />
+					<Slider label="Glow threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
+					<Slider label="Light leak" bind:value={params.leak} min={0} max={100} reset={0} hint="Warm light bleeding in from the edge" />
+					<Slider label="Leak position" bind:value={params.leakPosition} min={0} max={100} reset={12} hint="Where around the frame the leak comes from" />
+					<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
+					<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
+					<Slider label="Fisheye" bind:value={params.fisheye} min={0} max={100} reset={0} hint="Bulges the middle like a wide lens" />
 					<div class="cell-action" data-drag>{@render resetButton('glow')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'grain'} bind:offsetHeight={panelH.grain} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
@@ -1827,8 +1832,8 @@
 	.dock-head {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 9px 10px 9px 9px;
+		gap: 12px;
+		padding: 11px 12px 11px 11px;
 	}
 	.tools {
 		display: flex;
@@ -1840,7 +1845,7 @@
 	.dock.vertical {
 		top: 62px;
 		bottom: auto;
-		width: 320px;
+		width: 348px;
 		max-width: none;
 		max-height: calc(100vh - 82px);
 		margin: 0;
@@ -1912,15 +1917,15 @@
 	}
 	.tabs {
 		display: flex;
-		gap: 2px;
+		gap: 4px;
 	}
 	.tabs button {
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		height: 36px;
-		min-width: 36px;
+		height: 38px;
+		min-width: 40px;
 		justify-content: center;
 		border: 0;
 		background: none;
@@ -2121,7 +2126,7 @@
 		align-items: center;
 		gap: 8px;
 		white-space: nowrap;
-		height: 34px;
+		height: 36px;
 		border: 0;
 		background: rgb(255 255 255 / 0.06);
 		border-radius: 10px;
@@ -2151,9 +2156,9 @@
 		right: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-		gap: 18px 32px;
+		gap: 22px 36px;
 		align-content: start;
-		padding: 18px 24px 20px;
+		padding: 22px 26px 24px;
 		visibility: hidden;
 	}
 	.panel.on {
@@ -2164,7 +2169,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 36px;
+		min-height: 38px;
 		grid-column: 1 / -1;
 		margin-top: -2px;
 	}

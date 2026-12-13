@@ -33,6 +33,11 @@ export interface GrainParams {
 	halation: number;
 	glowSize: number;
 	glowThreshold: number;
+	aberration: number;
+	edgeSoftness: number;
+	leak: number;
+	leakPosition: number;
+	fisheye: number;
 
 	amount: number;
 	size: number;
@@ -75,6 +80,11 @@ export const DEFAULTS: GrainParams = {
 	halation: 0,
 	glowSize: 50,
 	glowThreshold: 55,
+	aberration: 0,
+	edgeSoftness: 0,
+	leak: 0,
+	leakPosition: 12,
+	fisheye: 0,
 
 	amount: 0,
 	size: 1.6,

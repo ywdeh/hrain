@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	let tip = $state<{ text: string; keys: string[]; x: number; y: number; below: boolean } | null>(null);
+	let tip = $state<{ text: string; keys: string[]; x: number; y: number; below: boolean; side?: 'left' | 'right' } | null>(null);
 	let box = $state<HTMLDivElement>();
 	let shift = $state(0);
 	let timer = 0;
@@ -34,6 +34,14 @@
 		const raw = adopt(el);
 		if (!raw.trim()) return;
 		const r = el.getBoundingClientRect();
+		const out = el.closest('[data-tip-out]');
+		if (out) {
+			const o = out.getBoundingClientRect();
+			const right = window.innerWidth - o.right > 300;
+			tip = { ...parse(raw), x: right ? o.right + 10 : o.left - 10, y: r.top + r.height / 2, below: false, side: right ? 'right' : 'left' };
+			shift = 0;
+			return;
+		}
 		const below = r.top < window.innerHeight / 2;
 		tip = { ...parse(raw), x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below };
 		shift = 0;
@@ -78,6 +86,8 @@
 		bind:this={box}
 		class="tip"
 		class:below={tip.below}
+		class:right={tip.side === 'right'}
+		class:left={tip.side === 'left'}
 		role="tooltip"
 		style="left: {tip.x}px; top: {tip.y}px; --shift: {shift}px"
 	>
@@ -97,7 +107,7 @@
 		max-width: 280px;
 		padding: 5px 8px 5px 9px;
 		border-radius: 9px;
-		background: rgb(30 30 30 / 0.96);
+		background: rgb(30 30 30);
 		border: var(--stroke) solid var(--line);
 		box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
 		color: var(--ink);
@@ -110,6 +120,12 @@
 	}
 	.tip.below {
 		transform: translate(calc(-50% + var(--shift)), 0);
+	}
+	.tip.right {
+		transform: translate(0, -50%);
+	}
+	.tip.left {
+		transform: translate(-100%, -50%);
 	}
 	.tip span {
 		margin-right: 2px;

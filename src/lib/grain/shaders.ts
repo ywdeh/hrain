@@ -49,6 +49,11 @@ uniform float uHiAmt;
 uniform sampler2D uGlow;
 uniform float uBloom;
 uniform float uHal;
+uniform float uCA;
+uniform float uEdge;
+uniform float uLeak;
+uniform float uLeakPos;
+uniform float uFish;
 
 out vec4 outColor;
 
@@ -110,8 +115,28 @@ void main() {
 	vec4 src = texelFetch(uSrc, px, 0);
 	vec3 c = src.rgb;
 
-	vec3 fine = c - textureLod(uSrc, uv, 1.2).rgb;
-	vec3 coarse = c - textureLod(uSrc, uv, uClarityLod).rgb;
+	vec2 fq = ((uv - uFrame.xy) / uFrame.zw - 0.5) * 2.0;
+	float aspect = (uImg.x * uFrame.z) / (uImg.y * uFrame.w);
+	vec2 fa = fq * vec2(aspect, 1.0) / sqrt(aspect * aspect + 1.0) * 1.4142;
+	float rr = dot(fa, fa) * 0.5;
+	vec2 mid = uFrame.xy + uFrame.zw * 0.5;
+	vec2 suv = uv;
+	if (uFish > 0.0) {
+		float k = uFish * 0.6;
+		suv = mid + (uv - mid) * (1.0 + k * rr) / (1.0 + k);
+	}
+	if (uCA > 0.0 || uEdge > 0.0 || uFish > 0.0) {
+		float lod = max(uEdge * 4.5 * smoothstep(0.15, 1.0, rr), 0.001);
+		vec2 shift = (suv - mid) * rr * uCA * 0.012;
+		c = vec3(
+			textureLod(uSrc, suv - shift, lod).r,
+			textureLod(uSrc, suv, lod).g,
+			textureLod(uSrc, suv + shift, lod).b
+		);
+	}
+
+	vec3 fine = c - textureLod(uSrc, suv, 1.2).rgb;
+	vec3 coarse = c - textureLod(uSrc, suv, uClarityLod).rgb;
 
 	vec3 lin = toLinear(c) * exp2(uExposure);
 	lin *= vec3(1.0 + uTemp * 0.3, 1.0 - uTintWB * 0.25, 1.0 - uTemp * 0.3);
@@ -176,11 +201,24 @@ void main() {
 	c = clamp(c, 0.0, 1.0);
 
 	if (uBloom + uHal > 0.0) {
-		vec3 near = textureLod(uGlow, uv, 0.0).rgb;
-		vec3 far = textureLod(uGlow, uv, 2.0).rgb;
+		vec3 near = textureLod(uGlow, suv, 0.0).rgb;
+		vec3 far = textureLod(uGlow, suv, 2.0).rgb;
 		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
 		float h = dot(near * 0.6 + far * 0.4, LUMA);
 		vec3 add = (near * 0.5 + far * 1.1) * uBloom + vec3(1.0, 0.24, 0.06) * h * uHal * 2.0;
+		lg += (1.0 - exp(-add)) * (1.0 - lg);
+		c = clamp(toSrgb(lg), 0.0, 1.0);
+	}
+
+	if (uLeak > 0.0) {
+		float a = uLeakPos * 6.2832;
+		vec2 at = vec2(cos(a), sin(a)) * vec2(aspect, 1.0) * 1.15;
+		vec2 pq = fq * vec2(aspect, 1.0);
+		float d = length(pq - at) / max(aspect, 1.0);
+		float m = exp(-d * d * 3.2);
+		vec3 tone = mix(vec3(1.0, 0.82, 0.45), vec3(1.0, 0.3, 0.12), smoothstep(0.1, 0.9, d));
+		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
+		vec3 add = tone * m * uLeak * 1.8;
 		lg += (1.0 - exp(-add)) * (1.0 - lg);
 		c = clamp(toSrgb(lg), 0.0, 1.0);
 	}

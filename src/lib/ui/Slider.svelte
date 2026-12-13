@@ -40,13 +40,16 @@
 	const from = $derived(Math.min(zero, pct / 100));
 	const to = $derived(Math.max(zero, pct / 100));
 
-	const THUMB = 22;
+	const THUMB = 24;
 	const SNAP = 6;
 	const fa = $derived(from <= 0 ? '0px' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${from})`);
 	const fb = $derived(to >= 1 ? '100%' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${to})`);
 	const rising = $derived(pct / 100 >= zero);
+	const FADE = 56;
 	const fill = $derived(
-		`linear-gradient(to right, transparent ${fa}, rgb(255 255 255 / ${rising ? 0 : 0.16}) ${fa}, rgb(255 255 255 / ${rising ? 0.16 : 0}) ${fb}, transparent ${fb})`
+		rising
+			? `linear-gradient(to right, transparent ${fa}, rgb(255 255 255 / 0) ${fa}, rgb(255 255 255 / 0.16) min(${fa} + ${FADE}px, ${fb}), rgb(255 255 255 / 0.16) ${fb}, transparent ${fb})`
+			: `linear-gradient(to right, transparent ${fa}, rgb(255 255 255 / 0.16) ${fa}, rgb(255 255 255 / 0.16) max(${fb} - ${FADE}px, ${fa}), rgb(255 255 255 / 0) ${fb}, transparent ${fb})`
 	);
 
 	const quantize = (n: number) => {
@@ -211,13 +214,13 @@
 		box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
 	}
 	.range {
-		--h: 22px;
-		--t: 22px;
+		--h: 24px;
+		--t: 24px;
 		grid-column: 1 / -1;
 		appearance: none;
 		width: 100%;
 		height: var(--h);
-		margin: 6px 0 0;
+		margin: 9px 0 0;
 		padding: 0;
 		background: transparent;
 		cursor: default;

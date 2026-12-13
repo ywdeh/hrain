@@ -1,6 +1,6 @@
 {
-  "version": "0.4.11",
-  "notes": "New Glow tab with bloom and halation. Slider fills fade in from where they start. 2px outlines.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1ZtcFlOZ1NXZ3Q2TkxERXM5NlJqMEp2akExQkhjWXllVXVOenJHYXJSblAzVHpadzZzdTdlYnpReHFYdE1hQ25WeXFtaFBmZlJ6aWRDTlVObXhpUndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg4ODExCWZpbGU6SHJhaW4uZXhlClg2RFVEaEQrL1Y3Yi9MVjJXRldSRXh5Tmx5NUNIUE5ScnBiN1FKOEUyR3d0ZE5OWkpwWWhBdUVnYjdvTlZBangwWnRRUjZVMjNWVFB4b3Z0T0pacEJ3PT0K",
+  "version": "0.4.12",
+  "notes": "Effects tab: light leak, chromatic aberration, edge softness and fisheye join bloom and halation. Fixed-length slider fill fade. Roomier panel. Usage tips in the View menu.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2FEbnczT1pJS3lFamRKMWZtMzRlQUFIRWE3dHVpV0lBL2dOYUx1Uml4cDJrYlFJcDh3MGRiSjJFam5tbUdUQ1VMOE5jTmhZaXd6REpva0F2TnpkVGdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg5NTc1CWZpbGU6SHJhaW4uZXhlCnJCUVFoejVXa3ZSK3JJdmhBNEJOS3VWcUNjZi9HSVhKWm9hY2xKSTdkOWpUR0R6YTRpNDZGVGZWaVZERlFNWkZ0R0F4c0RWL0lvcjl5QXZiUU12bUJnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

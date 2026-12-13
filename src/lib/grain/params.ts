@@ -10,7 +10,6 @@ export const BANDS = [
 ] as const;
 
 export interface GrainParams {
-
 	exposure: number;
 	contrast: number;
 	highlights: number;
@@ -66,7 +65,7 @@ export const DEFAULTS: GrainParams = {
 	vignette: 0,
 	fade: 0,
 
-	amount: 45,
+	amount: 0,
 	size: 1.6,
 	roughness: 45,
 	softness: 30,
@@ -87,10 +86,10 @@ export const DEFAULTS: GrainParams = {
 
 export const fresh = (): GrainParams => ({ ...DEFAULTS, mixer: [...DEFAULTS.mixer] });
 
-export type Look = Partial<Omit<GrainParams, 'seed'>>;
+export type Look = Partial<GrainParams>;
 
 const grainBase: Look = {
-	amount: DEFAULTS.amount, size: DEFAULTS.size, roughness: DEFAULTS.roughness, softness: DEFAULTS.softness,
+	amount: 45, size: DEFAULTS.size, roughness: DEFAULTS.roughness, softness: DEFAULTS.softness,
 	color: DEFAULTS.color, grainShadows: 100, grainMidtones: 100, grainHighlights: 80,
 	grainTint: DEFAULTS.grainTint, grainTintAmount: 0,
 	shadowTint: DEFAULTS.shadowTint, shadowTintAmount: 0,
@@ -124,7 +123,7 @@ export const BUILT_IN: { name: string; params: Look }[] = [
 	},
 	{ name: 'Fine 35mm', params: { ...grainBase, amount: 30, size: 1.2, roughness: 35, softness: 10, color: 10, grainShadows: 80, grainHighlights: 50 } },
 	{ name: 'Pushed black and white', params: { ...grainBase, amount: 70, size: 1.9, roughness: 70, softness: 15, color: 0, grainShadows: 115, grainHighlights: 60 } },
-	{ name: 'No grain', params: { amount: 0 } }
+	{ name: 'No grain', params: { ...grainBase, amount: 0 } }
 ];
 
 const KEY = 'grain.presets.v1';
@@ -148,20 +147,24 @@ export function storeUserPresets(list: UserPreset[]) {
 	try {
 		localStorage.setItem(KEY, JSON.stringify(list));
 	} catch {
-
+		return;
 	}
 }
 
 export function toLook(p: GrainParams): Look {
-	const { seed: _, ...rest } = p;
-	return { ...rest, mixer: [...p.mixer] };
+	return { ...p, mixer: [...p.mixer] };
 }
 
 export function applyLook(target: GrainParams, look: Look, full: boolean) {
-	if (full) Object.assign(target, toLook(fresh()));
+	if (full) Object.assign(target, fresh());
 	for (const [k, v] of Object.entries(look)) {
-		if (k in DEFAULTS && k !== 'seed') (target as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? [...v] : v;
+		if (k in DEFAULTS) (target as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? [...v] : v;
 	}
+}
+
+export function sameLook(p: GrainParams, look: Look, keys: (keyof GrainParams)[] = Object.keys(DEFAULTS) as (keyof GrainParams)[]) {
+	const ref = { ...fresh(), ...look };
+	return keys.every((k) => JSON.stringify(p[k]) === JSON.stringify(ref[k]));
 }
 
 export function hexToRgb(hex: string): [number, number, number] {

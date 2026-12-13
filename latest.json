@@ -1,6 +1,6 @@
 {
-  "version": "0.4.0",
-  "notes": "Self-updating, adjustments, colour mixer, presets, tabs",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1RFcXZ0Z1hGMjkvNmZybUdRK0tDZVdBTzZvdEVIKy9QNWVJUlZUUGt0aVY0RUQrYVJSSW5rR2pJWXB6WGZaeFdIYk9NSUZXeXM5V1IveXl2b241ZmdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTczMzc1CWZpbGU6SHJhaW4uZXhlCmduQnlOWEVxYURRQ2RsYVExZThSQmNyQnlLaWgrS0YrSnJyK1ZKcGJMdXRzZGRsSmdINE9raFdlZ2NzMXA4WXhnSjBzKytKaUE1M0RrcnJ6Y3E2N0JRPT0K",
+  "version": "0.4.1",
+  "notes": "Photos open with nothing applied, reset buttons on every setting, presets save everything, tighter layout",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1FJYWRMRnJXbjJZVzRPM3BaRVAraEZJVkU1UUhCWmwweDBVTmdDSzBnWFplSUdzRUJlUmZsdldTUGFOdTBXcDRFM0NtV3E1MVNtRjRnVitLdHEyTlFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTc1NzY5CWZpbGU6SHJhaW4uZXhlCnVGZmtTaXViMEhvQTN0QlloY3VieFZQbThkQVpFODlHdUVyZkV5REJ6U3Jkc3NWa1k1eTc3NTJ2OHRwd0Q5MGZqbDBKRVFDb0dQYVpFcWI3YjdXc0FnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

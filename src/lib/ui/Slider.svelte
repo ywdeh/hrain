@@ -5,11 +5,12 @@
 		min: number;
 		max: number;
 		step?: number;
-
 		reset?: number;
 		unit?: string;
 		digits?: number;
 		hint?: string;
+		changed?: boolean;
+		onreset?: () => void;
 	}
 	let {
 		label,
@@ -20,8 +21,16 @@
 		reset,
 		unit = '',
 		digits = 0,
-		hint
+		hint,
+		changed,
+		onreset
 	}: Props = $props();
+
+	const dirty = $derived(changed ?? (reset !== undefined && value !== reset));
+	function restore() {
+		if (reset !== undefined) value = reset;
+		onreset?.();
+	}
 
 	const id = $props.id();
 	const pct = $derived(((value - min) / (max - min)) * 100);
@@ -38,11 +47,13 @@
 </script>
 
 <div class="row" title={hint}>
-	<label
-		for={id}
-		ondblclick={() => reset !== undefined && (value = reset)}
-	>{label}</label>
+	<label for={id} ondblclick={restore}>{label}</label>
 	<span class="num">
+		{#if dirty}
+			<button class="reset" aria-label="Reset {label}" title="Reset {label}" onclick={restore}>
+				<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6a3.5 3.5 0 1 0 1.1-2.55M2.5 1.5v2.2h2.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			</button>
+		{/if}
 		<input
 			type="text"
 			inputmode="decimal"
@@ -61,7 +72,7 @@
 		{step}
 		bind:value
 		style="--a: {from}%; --b: {to}%"
-		ondblclick={() => reset !== undefined && (value = reset)}
+		ondblclick={restore}
 	/>
 </div>
 
@@ -70,7 +81,7 @@
 		display: grid;
 		grid-template-columns: 1fr auto;
 		align-items: baseline;
-		row-gap: 4px;
+		row-gap: 2px;
 	}
 	label {
 		color: var(--ink);
@@ -78,8 +89,30 @@
 		cursor: default;
 	}
 	.num {
+		display: flex;
+		align-items: baseline;
+		gap: 4px;
 		color: var(--ink-2);
 		font-variant-numeric: tabular-nums;
+	}
+	.reset {
+		align-self: center;
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		padding: 0;
+		border: 0;
+		border-radius: 5px;
+		background: none;
+		color: var(--ink-3);
+	}
+	.reset:hover {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.08);
+	}
+	.reset:focus-visible {
+		outline: 1px solid var(--focus);
 	}
 	.num input {
 		width: 4ch;

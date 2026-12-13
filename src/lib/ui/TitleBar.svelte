@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { isTauri } from '#lib/io.ts';
 
 	interface Tab {
@@ -12,8 +12,9 @@
 		onselect: (id: number) => void;
 		onclose: (id: number) => void;
 		onopen: () => void;
+		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, children }: Props = $props();
 
 	const desktop = isTauri();
 	let maximized = $state(false);
@@ -51,7 +52,7 @@
 				const { invoke } = await import('@tauri-apps/api/core');
 				update = await invoke<{ version: string; notes: string } | null>('check_update');
 			} catch {
-
+				update = null;
 			}
 		}, 2500);
 		return () => {
@@ -84,6 +85,10 @@
 			<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5v9M0.5 5h9" stroke="currentColor" stroke-width="1.2" /></svg>
 		</button>
 	</div>
+
+	{#if children}
+		<div class="tools">{@render children()}</div>
+	{/if}
 
 	{#if update}
 		<button
@@ -208,6 +213,12 @@
 	.add:hover {
 		background: rgb(255 255 255 / 0.06);
 		color: var(--ink);
+	}
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding-right: 10px;
 	}
 	.update {
 		align-self: center;

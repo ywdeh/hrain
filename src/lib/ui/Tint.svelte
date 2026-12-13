@@ -17,11 +17,19 @@
 		type="color"
 		bind:value={color}
 		aria-label="{label} colour"
-		title="Pick a colour. Double-click to reset."
-		ondblclick={() => (color = resetColor)}
+		title="Pick a colour"
 		style="--c: {color}"
 	/>
-	<Slider {label} bind:value={amount} min={0} max={100} reset={0} {hint} />
+	<Slider
+		{label}
+		bind:value={amount}
+		min={0}
+		max={100}
+		reset={0}
+		{hint}
+		changed={amount !== 0 || color.toLowerCase() !== resetColor.toLowerCase()}
+		onreset={() => (color = resetColor)}
+	/>
 </div>
 
 <style>
@@ -32,6 +40,7 @@
 		align-items: center;
 	}
 	.swatch {
+		flex: none;
 		appearance: none;
 		width: 22px;
 		height: 22px;

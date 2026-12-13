@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { GrainRenderer, type View } from '#lib/grain/renderer.ts';
 	import {
-		DEFAULTS, fresh, applyLook, toLook, loadUserPresets, storeUserPresets,
+		DEFAULTS, BUILT_IN, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
 		type GrainParams, type Look, type UserPreset
 	} from '#lib/grain/params.ts';
 	import { decode, save, isTauri, type Format } from '#lib/io.ts';
@@ -188,7 +188,7 @@
 			try {
 				const dec = await decode(file, renderer.maxSize);
 
-				const start = doc ? ($state.snapshot(params) as GrainParams) : fresh();
+				const start = fresh();
 				const d: Doc = {
 					id: nextId++,
 					name: file.name,
@@ -316,6 +316,9 @@
 	function applyPreset(look: Look, full: boolean) {
 		applyLook(params, look, full);
 	}
+	function resetAll() {
+		params = fresh();
+	}
 
 	const TAB_KEYS: Record<Tab, (keyof GrainParams)[]> = {
 		light: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks'],
@@ -330,6 +333,17 @@
 		const p = params as unknown as Record<string, unknown>;
 		for (const k of TAB_KEYS[tab]) p[k] = f[k];
 	}
+	const ALL_KEYS = Object.values(TAB_KEYS).flat();
+	const LOOK_KEYS = [...TAB_KEYS.grain, ...TAB_KEYS.toning];
+	const changedTabs = $derived(
+		new Set((Object.keys(TAB_KEYS) as Tab[]).filter((t) => !sameLook(params, {}, TAB_KEYS[t])))
+	);
+	const currentPreset = $derived.by(() => {
+		const mine = userPresets.find((u) => sameLook(params, u.params, ALL_KEYS));
+		if (mine) return mine.name;
+		if (!changedTabs.size) return 'Original';
+		return BUILT_IN.find((b) => b.params.amount && sameLook(params, b.params, LOOK_KEYS))?.name ?? null;
+	});
 
 	function onKey(e: KeyboardEvent, down: boolean) {
 		const target = e.target as HTMLElement;
@@ -466,7 +480,25 @@
 	onselect={activate}
 	onclose={closeDoc}
 	onopen={() => fileInput.click()}
-/>
+>
+	{#if doc}
+		<div class="seg" role="group" aria-label="Zoom">
+			<button aria-pressed={zoom === 'fit'} onclick={() => zoomTo('fit')} title="Fit (0)">Fit</button>
+			<button aria-pressed={zoom === 1} onclick={() => zoomTo(1)} title="Actual pixels (1)">100%</button>
+			{#if zoom !== 'fit' && zoom !== 1}<span class="dim">{zoomLabel}</span>{/if}
+		</div>
+		<span class="sep" aria-hidden="true"></span>
+		<button class="tool" aria-pressed={showLoupe} onclick={() => (showLoupe = !showLoupe)} title="Grain detail under the cursor (D)">Loupe</button>
+		<button
+			class="tool"
+			aria-pressed={comparing}
+			onpointerdown={() => (comparing = true)}
+			onpointerup={() => (comparing = false)}
+			onpointerleave={() => (comparing = false)}
+			title="Hold to see the original (or hold \)"
+		>{comparing ? 'Original' : 'Compare'}</button>
+	{/if}
+</TitleBar>
 
 {#if showLoupe && doc}
 	<figure class="loupe">
@@ -487,11 +519,21 @@
 
 <section class="dock" class:collapsed bind:this={dockEl} aria-label="Adjustments">
 	<div class="dock-head">
+		<Presets
+			user={userPresets}
+			current={currentPreset}
+			onapply={applyPreset}
+			onsave={savePreset}
+			ondelete={deletePreset}
+			onreset={resetAll}
+		/>
+		<span class="sep" aria-hidden="true"></span>
 		<div class="tabs" role="tablist" aria-label="Adjustments">
 			{#each tabs as t}
 				<button
 					role="tab"
 					aria-selected={tab === t.id}
+					class:changed={changedTabs.has(t.id)}
 					onclick={() => {
 						if (tab === t.id && !collapsed) collapsed = true;
 						else {
@@ -502,28 +544,11 @@
 				>{t.label}</button>
 			{/each}
 		</div>
-
-		<div class="view">
-			{#if doc}
-				<div class="seg" role="group" aria-label="Zoom">
-					<button aria-pressed={zoom === 'fit'} onclick={() => zoomTo('fit')} title="Fit (0)">Fit</button>
-					<button aria-pressed={zoom === 1} onclick={() => zoomTo(1)} title="Actual pixels (1)">100%</button>
-					{#if zoom !== 'fit' && zoom !== 1}<span class="dim">{zoomLabel}</span>{/if}
-				</div>
-				<button class="ghost" aria-pressed={showLoupe} onclick={() => (showLoupe = !showLoupe)} title="Grain detail under the cursor (D)">Loupe</button>
-				<button
-					class="ghost"
-					aria-pressed={comparing}
-					onpointerdown={() => (comparing = true)}
-					onpointerup={() => (comparing = false)}
-					onpointerleave={() => (comparing = false)}
-					title="Hold to see the original (or hold \)"
-				>{comparing ? 'Original' : 'Compare'}</button>
-			{/if}
-		</div>
+		{#if !collapsed && changedTabs.has(tab)}
+			<button class="text" onclick={resetTab}>Reset {tabs.find((t) => t.id === tab)?.label.toLowerCase()}</button>
+		{/if}
 
 		<div class="out">
-			<Presets user={userPresets} onapply={applyPreset} onsave={savePreset} ondelete={deletePreset} />
 			<div class="seg" role="group" aria-label="Format">
 				<button aria-pressed={format === 'jpeg'} onclick={() => (format = 'jpeg')} title="JPEG, quality {quality}">JPEG</button>
 				<button aria-pressed={format === 'png'} onclick={() => (format = 'png')}>PNG</button>
@@ -579,13 +604,11 @@
 				<Tint label="Highlights" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
 					resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
 			{/if}
-			<div class="tab-actions">
-				{#if tab === 'grain'}
-					<button class="text" onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>New pattern</button>
-				{/if}
-				<button class="text" onclick={resetTab}>Reset {tabs.find((t) => t.id === tab)?.label.toLowerCase()}</button>
-				<button class="text" onclick={() => (params = { ...fresh(), seed: params.seed })}>Reset all</button>
-			</div>
+			{#if tab === 'grain'}
+				<div class="cell-action">
+					<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, a different random grain">New pattern</button>
+				</div>
+			{/if}
 		</div>
 	{/if}
 	{#if exportNote && exportNote !== 'Exported'}<p class="error note" role="alert">{exportNote}</p>{/if}
@@ -616,7 +639,7 @@
 	}
 	.empty {
 		position: absolute;
-		inset: 42px 0 240px 0;
+		inset: 42px 0 200px 0;
 		display: grid;
 		place-content: center;
 		justify-items: center;
@@ -718,7 +741,9 @@
 		left: 16px;
 		right: 16px;
 		bottom: 16px;
-		border-radius: 18px;
+		max-width: 1080px;
+		margin: 0 auto;
+		border-radius: 16px;
 		background: var(--glass);
 		backdrop-filter: blur(32px) saturate(1.35);
 		-webkit-backdrop-filter: blur(32px) saturate(1.35);
@@ -728,22 +753,29 @@
 	.dock-head {
 		display: flex;
 		align-items: center;
-		gap: 20px;
-		padding: 10px 10px 10px 14px;
+		gap: 10px;
+		padding: 8px 8px 8px 10px;
 	}
 	.dock:not(.collapsed) .dock-head {
 		border-bottom: 1px solid var(--line);
 	}
+	.sep {
+		flex: none;
+		width: 1px;
+		height: 18px;
+		background: var(--rule);
+	}
 	.tabs {
 		display: flex;
-		gap: 2px;
+		gap: 1px;
 	}
 	.tabs button {
+		position: relative;
 		border: 0;
 		background: none;
 		color: var(--ink-2);
-		padding: 7px 12px;
-		border-radius: 9px;
+		padding: 6px 10px;
+		border-radius: 8px;
 		white-space: nowrap;
 	}
 	.tabs button:hover {
@@ -756,28 +788,32 @@
 	.collapsed .tabs button[aria-selected='true'] {
 		background: none;
 	}
-	.view {
-		flex: 1;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		gap: 8px;
+	.tabs button.changed::after {
+		content: '';
+		position: absolute;
+		top: 5px;
+		right: 3px;
+		width: 4px;
+		height: 4px;
+		border-radius: 50%;
+		background: var(--ink-2);
 	}
 	.out {
+		margin-left: auto;
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 8px;
 	}
 	.seg {
 		display: inline-flex;
 		align-items: center;
-		gap: 2px;
+		gap: 1px;
 	}
 	.seg button {
 		border: 0;
 		background: none;
-		padding: 6px 10px;
-		border-radius: 8px;
+		padding: 5px 9px;
+		border-radius: 7px;
 		color: var(--ink-2);
 		font-variant-numeric: tabular-nums;
 	}
@@ -790,31 +826,45 @@
 	}
 	.dim {
 		color: var(--ink-2);
-		padding: 0 8px;
+		padding: 0 6px;
 		font-variant-numeric: tabular-nums;
+	}
+	.tool {
+		border: 0;
+		background: none;
+		border-radius: 7px;
+		padding: 5px 10px;
+		color: var(--ink-2);
+	}
+	.tool:hover {
+		color: var(--ink);
+	}
+	.tool[aria-pressed='true'] {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.08);
 	}
 	.ghost {
 		border: 1px solid var(--line);
 		background: none;
-		border-radius: 10px;
-		padding: 7px 14px;
+		border-radius: 8px;
+		padding: 5px 12px;
 		color: var(--ink-2);
 	}
-	.ghost:hover {
+	.ghost:hover:not(:disabled) {
 		color: var(--ink);
+		background: rgb(255 255 255 / 0.05);
 	}
-	.ghost[aria-pressed='true'] {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.08);
+	.ghost:disabled {
+		opacity: 0.4;
 	}
 	.primary {
 		border: 0;
-		border-radius: 10px;
-		padding: 9px 22px;
+		border-radius: 9px;
+		padding: 7px 18px;
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
-		min-width: 100px;
+		min-width: 88px;
 	}
 	.primary:hover:not(:disabled) {
 		background: #fff;
@@ -825,10 +875,10 @@
 	.chev {
 		display: grid;
 		place-items: center;
-		width: 34px;
-		height: 34px;
+		width: 30px;
+		height: 30px;
 		border: 0;
-		border-radius: 9px;
+		border-radius: 8px;
 		background: none;
 		color: var(--ink-2);
 	}
@@ -839,28 +889,27 @@
 
 	.dock-body {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-		gap: 20px 44px;
+		grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+		gap: 10px 28px;
 		align-items: start;
-		padding: 22px 28px 24px;
-		min-height: 158px;
+		padding: 14px 20px 16px;
+		min-height: 120px;
 		max-height: 38vh;
 		overflow-y: auto;
 		scrollbar-width: thin;
 		scrollbar-color: rgb(255 255 255 / 0.15) transparent;
 	}
-	.tab-actions {
-		grid-column: 1 / -1;
+	.cell-action {
 		display: flex;
-		gap: 22px;
-		justify-content: flex-end;
-		margin-top: -4px;
+		align-items: center;
+		min-height: 40px;
 	}
 	.text {
 		border: 0;
 		background: none;
-		padding: 0;
+		padding: 5px 4px;
 		color: var(--ink-3);
+		white-space: nowrap;
 	}
 	.text:hover {
 		color: var(--ink);
@@ -875,21 +924,16 @@
 		background: var(--glass);
 	}
 
-	@media (max-width: 1100px) {
-		.view .seg {
+	@media (max-width: 1000px) {
+		.seg[aria-label='Zoom'],
+		.seg[aria-label='Zoom'] + .sep {
 			display: none;
 		}
 	}
 	@media (max-width: 900px) {
 		.dock-head {
 			flex-wrap: wrap;
-			row-gap: 8px;
-		}
-		.view {
-			display: none;
-		}
-		.out {
-			margin-left: auto;
+			row-gap: 6px;
 		}
 		.loupe {
 			display: none;

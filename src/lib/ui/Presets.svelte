@@ -6,8 +6,10 @@
 		onapply: (look: Look, full: boolean) => void;
 		onsave: (name: string) => void;
 		ondelete: (name: string) => void;
+		onreset: () => void;
+		current: string | null;
 	}
-	let { user, onapply, onsave, ondelete }: Props = $props();
+	let { user, onapply, onsave, ondelete, onreset, current }: Props = $props();
 
 	let open = $state(false);
 	let name = $state('');
@@ -30,8 +32,8 @@
 />
 
 <div class="presets" bind:this={root}>
-	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>
-		Presets
+	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets">
+		<span>{current ?? 'Presets'}</span>
 		<svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M.5 4.5 4 1l3.5 3.5" fill="none" stroke="currentColor" /></svg>
 	</button>
 
@@ -42,10 +44,14 @@
 				<button type="submit">{exists ? 'Replace' : 'Save'}</button>
 			</form>
 
+			<div class="item" class:on={current === 'Original'}>
+				<button role="menuitem" onclick={() => { onreset(); open = false; }}>Original<span>Every setting back to zero</span></button>
+			</div>
+
 			{#if user.length}
 				<p class="head">Yours</p>
 				{#each user as p (p.name)}
-					<div class="item">
+					<div class="item" class:on={current === p.name}>
 						<button role="menuitem" onclick={() => { onapply(p.params, true); open = false; }}>{p.name}</button>
 						<button class="del" aria-label="Delete {p.name}" title="Delete" onclick={() => ondelete(p.name)}>
 							<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
@@ -54,9 +60,9 @@
 				{/each}
 			{/if}
 
-			<p class="head">Grain looks <span>keep your light and colour edits</span></p>
+			<p class="head">Grain looks <span>Change grain and toning only</span></p>
 			{#each BUILT_IN as p}
-				<div class="item">
+				<div class="item" class:on={current === p.name}>
 					<button role="menuitem" onclick={() => { onapply(p.params, false); open = false; }}>{p.name}</button>
 				</div>
 			{/each}
@@ -76,7 +82,16 @@
 		background: none;
 		color: var(--ink);
 		border-radius: 10px;
-		padding: 7px 12px;
+		padding: 6px 10px 6px 12px;
+		max-width: 180px;
+	}
+	.trigger span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.trigger svg {
+		flex: none;
 	}
 	.trigger:hover,
 	.trigger[aria-expanded='true'] {
@@ -84,8 +99,8 @@
 	}
 	.menu {
 		position: absolute;
-		right: 0;
-		bottom: calc(100% + 10px);
+		left: -6px;
+		bottom: calc(100% + 14px);
 		width: 280px;
 		max-height: min(70vh, 520px);
 		overflow-y: auto;
@@ -130,7 +145,7 @@
 		font-weight: 600;
 	}
 	.head {
-		margin: 10px 10px 4px;
+		margin: 12px 10px 4px;
 		color: var(--ink-3);
 		font-size: 12px;
 	}
@@ -145,6 +160,14 @@
 	}
 	.item:hover {
 		background: rgb(255 255 255 / 0.07);
+	}
+	.item.on {
+		background: rgb(255 255 255 / 0.1);
+	}
+	.item button[role='menuitem'] span {
+		display: block;
+		color: var(--ink-3);
+		font-size: 12px;
 	}
 	.item button[role='menuitem'] {
 		flex: 1;

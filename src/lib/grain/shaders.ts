@@ -54,6 +54,9 @@ uniform float uCA;
 uniform float uEdge;
 uniform float uLeak;
 uniform float uLeakPos;
+uniform float uGrainBlend;
+uniform float uLeakBlend;
+uniform float uGlowBlend;
 uniform float uFish;
 
 out vec4 outColor;
@@ -65,6 +68,12 @@ vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
 vec3 toSrgb(vec3 c) {
 	c = max(c, 0.0);
 	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+vec3 lightBlend(vec3 lg, vec3 add, float mode) {
+	if (mode > 1.5) return lg + 2.0 * (1.0 - exp(-add)) * lg * (1.0 - lg);
+	if (mode > 0.5) return lg + add * 0.6;
+	return lg + (1.0 - exp(-add)) * (1.0 - lg);
 }
 
 vec3 rgb2hsv(vec3 c) {
@@ -207,7 +216,7 @@ void main() {
 		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
 		float h = dot(near * 0.6 + far * 0.4, LUMA);
 		vec3 add = (near * 0.5 + far * 1.1) * uBloom + vec3(1.0, 0.24, 0.06) * h * uHal * 2.0;
-		lg += (1.0 - exp(-add)) * (1.0 - lg);
+		lg = lightBlend(lg, add, uGlowBlend);
 		c = clamp(toSrgb(lg), 0.0, 1.0);
 	}
 
@@ -220,7 +229,7 @@ void main() {
 		vec3 tone = mix(vec3(1.0, 0.82, 0.45), vec3(1.0, 0.3, 0.12), smoothstep(0.1, 0.9, d));
 		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
 		vec3 add = tone * m * uLeak * 1.8;
-		lg += (1.0 - exp(-add)) * (1.0 - lg);
+		lg = lightBlend(lg, add, uLeakBlend);
 		c = clamp(toSrgb(lg), 0.0, 1.0);
 	}
 
@@ -248,7 +257,10 @@ void main() {
 		outColor = vec4(a > 0.0 ? clamp(0.5 + e / a, 0.0, 1.0) : vec3(0.5), a);
 		return;
 	}
-	c += g * (uAmount * 0.128 * w);
+	vec3 d = g * (uAmount * 0.128 * w);
+	if (uGrainBlend > 1.5) c += d * 4.0 * c * (1.0 - c);
+	else if (uGrainBlend > 0.5) c += d * 2.0 * min(c, 1.0 - c);
+	else c += d;
 
 	outColor = vec4(clamp(c, 0.0, 1.0), src.a);
 }`;

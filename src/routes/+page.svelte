@@ -26,6 +26,7 @@
 	import Presets from '#lib/ui/Presets.svelte';
 	import TitleBar from '#lib/ui/TitleBar.svelte';
 	import NewCanvas from '#lib/ui/NewCanvas.svelte';
+	import Blend from '#lib/ui/Blend.svelte';
 
 	interface Doc {
 		id: number;
@@ -1099,8 +1100,8 @@
 		colour: ['temperature', 'tint', 'vibrance', 'saturation'],
 		mixer: ['mixer'],
 		detail: ['clarity', 'sharpen', 'vignette', 'fade'],
-		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'leak', 'leakPosition', 'fisheye'],
-		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights'],
+		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'leak', 'leakPosition', 'fisheye', 'glowBlend', 'leakBlend'],
+		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights', 'grainBlend'],
 		toning: ['grainTint', 'grainTintAmount', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount']
 	};
 	function resetTab(id: Tab = tab) {
@@ -1112,13 +1113,13 @@
 	const LOOK_KEYS = [...TAB_KEYS.grain, ...TAB_KEYS.toning];
 	const SUBS: Partial<Record<Tab, { id: string; label: string; keys: (keyof GrainParams)[] }[]>> = {
 		glow: [
-			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold'] },
-			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition'] },
+			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'glowBlend'] },
+			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition', 'leakBlend'] },
 			{ id: 'lens', label: 'Lens', keys: ['aberration', 'edgeSoftness', 'fisheye'] }
 		],
 		grain: [
 			{ id: 'texture', label: 'Texture', keys: ['amount', 'size', 'roughness', 'softness', 'color'] },
-			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights'] }
+			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights', 'grainBlend'] }
 		]
 	};
 	let sub = $state<Record<string, string>>({ glow: 'glow', grain: 'texture' });
@@ -1655,9 +1656,11 @@
 						<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
 						<Slider label="Size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far bloom and halation spread" />
 						<Slider label="Threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
+						<Blend bind:value={params.glowBlend} options={['Screen', 'Add', 'Soft light']} />
 					{:else if sub.glow === 'leak'}
 						<Slider label="Amount" bind:value={params.leak} min={0} max={100} reset={0} hint="Warm light bleeding in from the edge" />
 						<Slider label="Position" bind:value={params.leakPosition} min={0} max={100} reset={12} hint="Where around the frame the leak comes from" />
+						<Blend bind:value={params.leakBlend} options={['Screen', 'Add', 'Soft light']} />
 					{:else}
 						<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
 						<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
@@ -1681,6 +1684,7 @@
 					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} hint="How strong the grain is in dark areas" />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
+					<Blend bind:value={params.grainBlend} options={['Linear', 'Overlay', 'Soft light']} />
 					{/if}
 					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}

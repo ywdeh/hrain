@@ -1,6 +1,6 @@
 {
-  "version": "0.5.9",
-  "notes": "New canvas is simpler and starts transparent: grain saves as a transparent PNG you can lay over anything. Panels are more opaque over bright photos.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1NtcFJvS0NlUVB2RTJrY091QW9LblptcHZPcW5OcGREU3hhUzAzTmxhaHFMcUFBcXBCdGtsNnVqUWN1eTJsdEJqdVRTU2FTcTQ0aCtFa1NPT1A3SWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk1MTU3CWZpbGU6SHJhaW4uZXhlCndHYWlwUlJ1dnZQUjd3ejBBMXFiSjI2U3NiMWFGTTIzTXR0aE5Hbjg0RExjOWtadk5vNWJhaWtXZ05CVHdYaXZDdWM1ZWZXTXpnY1ZHaXBsNXpLOEJnPT0K",
+  "version": "0.6.0",
+  "notes": "Blend modes for grain (linear, overlay, soft light), light leak and glow (screen, add, soft light). Panels are more opaque. Save options sit in their own group in the hrain menu.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1pFMkpRR1ltb1o0ZkpjcXVvd1JaZGhtdmdUTDB1ajgycHZzOEd2ZEhVSFl5UGl1U2xhd0hLTyswWUF2V2RUcVZ0TjdDa1JlOXZwUEkvQW9KdHNlUVFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk1NzA3CWZpbGU6SHJhaW4uZXhlClg1dlp6RDc4a1B2K3NMQkdFVkpIV1JhSlVhVVNZalZtazM3QnJ6aDdXTlFQazR4YkJuTHJCeXhJWldOQUF5NXptZzFhVmIxQWd0S2pvY1hyejJEMkF3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

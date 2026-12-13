@@ -137,6 +137,7 @@
 					<span>New canvas</span>
 					<kbd class="host">Ctrl N</kbd>
 				</button>
+				<div class="rule" role="separator"></div>
 				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('png'); }}>
 					<span>Save as PNG</span>
 					{#if exportFormat === 'png'}<kbd class="host">Ctrl S</kbd>{/if}

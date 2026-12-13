@@ -125,7 +125,7 @@
 	data-glass={native.mica ? undefined : ''}
 >
 	<div class="appmenu" bind:this={menuRoot}>
-		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain{#if update}<i class="dot" aria-label="Update available"></i>{/if}</button>
+		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain{#if update}<i class="upd" aria-label="Update available"></i>{/if}</button>
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
@@ -386,6 +386,7 @@
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;
+		corner-shape: round;
 		background: var(--ink-2);
 	}
 	.x.dirty .dot {
@@ -427,11 +428,12 @@
 		gap: 6px;
 		padding-right: 8px;
 	}
-	.dot {
+	.upd {
 		width: 7px;
 		height: 7px;
 		margin: -8px 0 0 -2px;
 		border-radius: 50%;
+		corner-shape: round;
 		background: #e5534b;
 	}
 	.win {

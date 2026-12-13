@@ -117,6 +117,7 @@
 		height: 4px;
 		margin-left: -2px;
 		border-radius: 50%;
+		corner-shape: round;
 		background: var(--c);
 	}
 	.pick {

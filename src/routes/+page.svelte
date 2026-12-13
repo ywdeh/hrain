@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Droplet, Rainbow, PaintBucket, Focus, Sparkles, Film, Lock, LockOpen,
+		Sun, Droplet, Blend as BlendIcon, PaintBucket, Aperture, Orbit, CircleDotDashed, Lock, LockOpen,
 		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
@@ -191,7 +191,6 @@
 		if (dockSide === 'top') r.t = TITLE_H + EDGE + h + gap;
 		if (dockSide === 'left') r.l = EDGE + w + gap;
 		if (dockSide === 'right') r.r = W - EDGE - w - gap;
-		if (cropping) r.t = Math.max(r.t, 112);
 		r.b = Math.max(r.t + 60, r.b);
 		r.r = Math.max(r.l + 60, r.r);
 		return r;
@@ -529,9 +528,19 @@
 		center = { x: r.x + r.w / 2 - dx / z, y: r.y + r.h / 2 - dy / z };
 	}
 
+	let lookPreview = $state<{ look: Look | null; full: boolean } | null>(null);
+	function effectiveParams() {
+		const p = $state.snapshot(params);
+		if (lookPreview) {
+			if (lookPreview.look) applyLook(p, lookPreview.look, lookPreview.full);
+			else Object.assign(p, { ...fresh(), crop: p.crop });
+		}
+		if (blendPreview) (p as unknown as Record<string, unknown>)[blendPreview.key] = blendPreview.v;
+		return p;
+	}
 	let blendPreview = $state<{ key: 'grainMode' | 'leakMode' | 'glowMode'; v: number } | null>(null);
 	$effect(() => {
-		void blendPreview;
+		void blendPreview, lookPreview;
 		schedule(true);
 	});
 
@@ -561,7 +570,7 @@
 		}
 		renderer.crop = cropping ? null : [...params.crop];
 		if (needProcess) {
-			renderer.process(blendPreview ? { ...$state.snapshot(params), [blendPreview.key]: blendPreview.v } : $state.snapshot(params));
+			renderer.process(effectiveParams());
 			needProcess = false;
 			needHist = true;
 		}
@@ -1345,11 +1354,11 @@
 	const tabs: { id: Tab; label: string; hint: string; icon: typeof Sun }[] = [
 		{ id: 'light', label: 'Light', hint: 'Exposure, contrast, highlights and shadows', icon: Sun },
 		{ id: 'colour', label: 'Colour', hint: 'White balance, vibrance and saturation', icon: Droplet },
-		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: Rainbow },
+		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: BlendIcon },
 		{ id: 'toning', label: 'Toning', hint: 'Tint the shadows, highlights and grain', icon: PaintBucket },
-		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Focus },
-		{ id: 'glow', label: 'Effects', hint: 'Bloom, halation, light leaks and lens effects', icon: Sparkles },
-		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: Film }
+		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Aperture },
+		{ id: 'glow', label: 'Effects', hint: 'Bloom, halation, light leaks and lens effects', icon: Orbit },
+		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: CircleDotDashed }
 	];
 </script>
 
@@ -1599,6 +1608,7 @@
 			onsave={savePreset}
 			ondelete={deletePreset}
 			onreset={resetAll}
+			onpreview={(p) => (lookPreview = p)}
 		/>
 		<span class="sep" aria-hidden="true"></span>
 		<div class="tabs" role="tablist" aria-label="Adjustments" data-drag>
@@ -1614,7 +1624,7 @@
 						collapsed = false;
 					}}
 				>
-					<t.icon size={18} strokeWidth={1.9} />
+					<t.icon size={20} strokeWidth={1.8} />
 					<span>{t.label}</span>
 				</button>
 			{/each}
@@ -2219,6 +2229,7 @@
 		width: 5px;
 		height: 5px;
 		border-radius: 50%;
+		corner-shape: round;
 		background: var(--ink-2);
 	}
 	.tabs button[aria-selected='true'].changed::after {
@@ -2329,6 +2340,7 @@
 		width: 5px;
 		height: 5px;
 		border-radius: 50%;
+		corner-shape: round;
 		background: var(--ink-2);
 	}
 	.fx-dot.on {

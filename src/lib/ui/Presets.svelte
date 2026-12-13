@@ -12,8 +12,12 @@
 		ondelete: (name: string) => void;
 		onreset: () => void;
 		current: string | null;
+		onpreview?: (p: { look: Look | null; full: boolean } | null) => void;
 	}
-	let { user, onapply, onsave, ondelete, onreset, current }: Props = $props();
+	let { user, onapply, onsave, ondelete, onreset, current, onpreview }: Props = $props();
+	$effect(() => {
+		if (!open) onpreview?.(null);
+	});
 
 	let open = $state(false);
 	let name = $state('');
@@ -44,14 +48,14 @@
 	</button>
 
 	{#if open}
-		<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
+		<div class="menu" role="menu" tabindex="-1" onpointerleave={() => onpreview?.(null)} data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 			<form class="save" onsubmit={save}>
 				<input bind:this={input} bind:value={name} placeholder="Name this look" aria-label="Preset name" maxlength="40" />
 				<button type="submit">{exists ? 'Replace' : 'Save'}</button>
 			</form>
 
 			<div class="item" class:on={current === 'Original'}>
-				<button role="menuitem" onclick={() => { onreset(); open = false; }}>Original</button>
+				<button role="menuitem" onpointerenter={() => onpreview?.({ look: null, full: true })} onfocus={() => onpreview?.({ look: null, full: true })} onclick={() => { onpreview?.(null); onreset(); open = false; }}>Original</button>
 				{#if current === 'Original'}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 			</div>
 
@@ -59,7 +63,7 @@
 				<hr />
 				{#each user as p (p.name)}
 					<div class="item" class:on={current === p.name}>
-						<button role="menuitem" onclick={() => { onapply(p.params, true); open = false; }}>{p.name}</button>
+						<button role="menuitem" onpointerenter={() => onpreview?.({ look: p.params, full: true })} onfocus={() => onpreview?.({ look: p.params, full: true })} onclick={() => { onpreview?.(null); onapply(p.params, true); open = false; }}>{p.name}</button>
 						{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 						<button class="del" aria-label="Delete {p.name}" onclick={() => ondelete(p.name)}>
 							<X size={13} strokeWidth={1.8} />
@@ -71,7 +75,7 @@
 			<hr />
 			{#each BUILT_IN as p}
 				<div class="item" class:on={current === p.name}>
-					<button role="menuitem" title="Changes grain and toning only" onclick={() => { onapply(p.params, false); open = false; }}>{p.name}</button>
+					<button role="menuitem" title="Changes grain and toning only" onpointerenter={() => onpreview?.({ look: p.params, full: false })} onfocus={() => onpreview?.({ look: p.params, full: false })} onclick={() => { onpreview?.(null); onapply(p.params, false); open = false; }}>{p.name}</button>
 					{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 				</div>
 			{/each}

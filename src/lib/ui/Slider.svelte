@@ -80,6 +80,17 @@
 		value = quantize(m());
 	}
 
+	let wheelAcc = 0;
+	function wheel(e: WheelEvent) {
+		e.preventDefault();
+		wheelAcc += e.deltaY;
+		const notches = Math.trunc(wheelAcc / 50);
+		if (!notches) return;
+		wheelAcc -= notches * 50;
+		const unit = 10 ** -digits;
+		value = Math.min(max, Math.max(min, parseFloat((value - notches * unit).toFixed(digits))));
+	}
+
 	function press(e: PointerEvent) {
 		if (e.button !== 0) return;
 		e.preventDefault();
@@ -105,7 +116,7 @@
 		const move = (ev: PointerEvent) => {
 			const dx = ev.clientX - lastX;
 			lastX = ev.clientX;
-			frac += (dx / usable) * (ev.shiftKey ? 0.1 : 1);
+			frac += dx / usable;
 			apply();
 		};
 		const up = () => {
@@ -125,7 +136,7 @@
 	}
 </script>
 
-<div class="row" title={hint}>
+<div class="row" title={hint} onwheel={wheel} role="presentation">
 	<label for={id} ondblclick={restore}>{label}</label>
 	<span class="num" class:dirty>
 		{#if dirty}

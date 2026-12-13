@@ -1288,6 +1288,11 @@
 		userPresets = [{ name, params: look }, ...rest];
 		storeUserPresets($state.snapshot(userPresets));
 	}
+	function importPreset(name: string, look: Look) {
+		const rest = userPresets.filter((p) => p.name.toLowerCase() !== name.toLowerCase());
+		userPresets = [{ name, params: look }, ...rest];
+		storeUserPresets($state.snapshot(userPresets));
+	}
 	function deletePreset(name: string) {
 		userPresets = userPresets.filter((p) => p.name !== name);
 		storeUserPresets($state.snapshot(userPresets));
@@ -1885,6 +1890,7 @@
 			current={currentPreset}
 			onapply={applyPreset}
 			onsave={savePreset}
+			onimport={importPreset}
 			ondelete={deletePreset}
 			onreset={resetAll}
 			onpreview={(p) => (lookPreview = p)}

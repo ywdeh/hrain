@@ -262,3 +262,58 @@ export function hexToRgb(hex: string): [number, number, number] {
 	const n = parseInt(hex.replace('#', ''), 16);
 	return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
+
+const CODE_PREFIX = 'hrain:';
+
+async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionStream) {
+	const writer = stream.writable.getWriter();
+	writer.write(data as BufferSource).catch(() => {});
+	writer.close().catch(() => {});
+	return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+}
+
+export async function encodeLook(name: string, look: Look): Promise<string> {
+	const changed: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(look)) {
+		if (k === 'crop' || k === 'seed' || !(k in DEFAULTS)) continue;
+		if (JSON.stringify(v) !== JSON.stringify((DEFAULTS as unknown as Record<string, unknown>)[k])) changed[k] = v;
+	}
+	const raw = new TextEncoder().encode(JSON.stringify({ n: name, p: changed }));
+	const packed = await pipe(raw, new CompressionStream('deflate-raw'));
+	let bin = '';
+	for (const b of packed) bin += String.fromCharCode(b);
+	return CODE_PREFIX + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export async function decodeLook(code: string): Promise<{ name: string; params: Look }> {
+	const text = code.trim();
+	if (!text.startsWith(CODE_PREFIX)) throw new Error('This is not an hrain code');
+	let data: { n?: unknown; p?: unknown };
+	try {
+		const b64 = text.slice(CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
+		const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+		const packed = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+		data = JSON.parse(new TextDecoder().decode(await pipe(packed, new DecompressionStream('deflate-raw'))));
+	} catch {
+		throw new Error('This code is damaged');
+	}
+	if (!data.p || typeof data.p !== 'object') throw new Error('This code is damaged');
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(data.p as Record<string, unknown>)) {
+		const ref = (DEFAULTS as unknown as Record<string, unknown>)[k];
+		if (k === 'crop' || k === 'seed' || ref === undefined) continue;
+		if (Array.isArray(ref)) {
+			if (!Array.isArray(v) || v.length !== ref.length || v.some((x) => typeof x !== 'number' || !Number.isFinite(x) || Math.abs(x) > 1000)) throw new Error('This code is damaged');
+		} else if (typeof ref === 'number') {
+			if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1000) throw new Error('This code is damaged');
+		} else if (typeof ref === 'string') {
+			if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw new Error('This code is damaged');
+		}
+		out[k] = v;
+	}
+	const name = typeof data.n === 'string' && data.n.trim() ? data.n.trim().slice(0, 40) : 'Shared look';
+	const params: Record<string, unknown> = { ...fresh(), ...out };
+	delete params.crop;
+	delete params.seed;
+	return { name, params: params as Look };
+}

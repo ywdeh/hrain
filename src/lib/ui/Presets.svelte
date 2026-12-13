@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BUILT_IN, type UserPreset, type Look } from '#lib/grain/params.ts';
+	import { BUILT_IN, encodeLook, decodeLook, type UserPreset, type Look } from '#lib/grain/params.ts';
 	import { Check, X, ChevronsUpDown } from '@lucide/svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -9,12 +9,13 @@
 		user: UserPreset[];
 		onapply: (look: Look, full: boolean) => void;
 		onsave: (name: string) => void;
+		onimport: (name: string, look: Look) => void;
 		ondelete: (name: string) => void;
 		onreset: () => void;
 		current: string | null;
 		onpreview?: (p: { look: Look | null; full: boolean } | null) => void;
 	}
-	let { user, onapply, onsave, ondelete, onreset, current, onpreview }: Props = $props();
+	let { user, onapply, onsave, onimport, ondelete, onreset, current, onpreview }: Props = $props();
 	$effect(() => {
 		if (!open) onpreview?.(null);
 	});
@@ -32,6 +33,27 @@
 		onsave(n);
 		name = '';
 		toast(replaced ? `Replaced “${n}”` : `Saved “${n}”`);
+	}
+	let code = $state('');
+	async function copyCode(p: UserPreset) {
+		try {
+			await navigator.clipboard.writeText(await encodeLook(p.name, p.params));
+			toast(`Code for “${p.name}” copied`);
+		} catch {
+			toast('Could not copy the code', 'error');
+		}
+	}
+	async function addCode(e: SubmitEvent) {
+		e.preventDefault();
+		if (!code.trim()) return;
+		try {
+			const { name: n, params } = await decodeLook(code);
+			onimport(n, params);
+			code = '';
+			toast(`Added “${n}”`);
+		} catch (err) {
+			toast(err instanceof Error ? err.message : 'This code is damaged', 'error');
+		}
 	}
 	const exists = $derived(user.some((p) => p.name.toLowerCase() === name.trim().toLowerCase()));
 </script>
@@ -54,6 +76,11 @@
 				<button type="submit">{exists ? 'Replace' : 'Save'}</button>
 			</form>
 
+			<form class="save code" onsubmit={addCode}>
+				<input bind:value={code} placeholder="Paste a code" aria-label="Preset code" />
+				<button type="submit" disabled={!code.trim()}>Add</button>
+			</form>
+
 			<div class="item" class:on={current === 'Original'}>
 				<button role="menuitem" onpointerenter={() => onpreview?.({ look: null, full: true })} onfocus={() => onpreview?.({ look: null, full: true })} onclick={() => { onpreview?.(null); onreset(); open = false; }}>Original</button>
 				{#if current === 'Original'}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
@@ -65,6 +92,7 @@
 					<div class="item" class:on={current === p.name}>
 						<button role="menuitem" onpointerenter={() => onpreview?.({ look: p.params, full: true })} onfocus={() => onpreview?.({ look: p.params, full: true })} onclick={() => { onpreview?.(null); onapply(p.params, true); open = false; }}>{p.name}</button>
 						{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
+						<button class="code-btn" aria-label="Copy code of {p.name}" onclick={() => copyCode(p)}>Code</button>
 						<button class="del" aria-label="Delete {p.name}" onclick={() => ondelete(p.name)}>
 							<X size={13} strokeWidth={1.8} />
 						</button>
@@ -178,6 +206,29 @@
 		color: #161616;
 		font-weight: 600;
 		font-variation-settings: 'wght' 600;
+	}
+	.save.code {
+		padding-top: 0;
+		margin-bottom: 4px;
+	}
+	.save.code button:disabled {
+		opacity: 0.4;
+	}
+	.code-btn {
+		flex: none;
+		height: 26px;
+		margin-right: 4px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: 6px;
+		background: rgb(255 255 255 / 0.07);
+		color: var(--ink-2);
+		font: inherit;
+		font-size: 12px;
+	}
+	.code-btn:hover {
+		background: rgb(255 255 255 / 0.15);
+		color: var(--ink);
 	}
 	hr {
 		margin: 6px 4px;

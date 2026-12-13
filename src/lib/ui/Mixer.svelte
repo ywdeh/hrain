@@ -51,8 +51,10 @@
 	}
 	.bands button {
 		position: relative;
+		flex: none;
 		width: 18px;
 		height: 18px;
+		aspect-ratio: 1;
 		padding: 0;
 		border-radius: 50%;
 		border: 0;
@@ -79,7 +81,12 @@
 		background: var(--ink-2);
 	}
 	.name {
+		flex: 1;
+		min-width: 0;
 		margin-left: 6px;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 		color: var(--ink-2);
 	}
 </style>

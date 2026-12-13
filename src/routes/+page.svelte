@@ -160,12 +160,12 @@
 	const TITLE_H = 42;
 	const dpr = () => window.devicePixelRatio || 1;
 
-	type Side = 'bottom' | 'top' | 'left' | 'right';
+	type Side = 'left' | 'right';
 	type Corner = 'tl' | 'tr' | 'bl' | 'br';
 	const LAYOUT_KEY = 'hrain.layout.v1';
 	const EDGE = 20;
 	let dockSide = $state<Side>('left');
-	type Align = 'start' | 'center' | 'end';
+	type Align = 'start' | 'end' | 'full';
 	let dockAlign = $state<Align>('start');
 	const parseDock = (t: string) => {
 		const [side, align = 'start'] = t.split('-') as [Side, Align?];
@@ -173,17 +173,14 @@
 	};
 	let loupeCorner = $state<Corner>('br');
 	let dockSize = $state({ w: 0, h: 0 });
-	const vertical = $derived(dockSide === 'left' || dockSide === 'right');
 	let headH = $state(0);
 	let viewH = $state(900);
 	let viewW = $state(1440);
 	let panelH = $state<Record<string, number>>({});
 	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
 	const bodyH = $derived(panelH[tab] ?? 0);
-	const reserve = $derived.by(() => {
-		if (vertical || collapsed) return dockSize;
-		return { w: dockSize.w, h: headH + maxPanel + 2 };
-	});
+	const reserve = $derived(dockSize);
+	const pinned = $derived(dockAlign === 'full');
 	let snap = $state<{ kind: 'dock' | 'loupe'; target: string; w: number; h: number } | null>(null);
 	let loupeFig = $state<HTMLElement>();
 
@@ -191,12 +188,11 @@
 		const W = window.innerWidth;
 		const H = window.innerHeight;
 		const gap = 24;
-		const { w, h } = reserve;
+		const { w } = reserve;
+		const inset = pinned ? 0 : EDGE;
 		const r = { l: gap, t: TITLE_H + gap, r: W - gap, b: H - gap };
-		if (dockSide === 'bottom') r.b = H - EDGE - h - gap;
-		if (dockSide === 'top') r.t = TITLE_H + EDGE + h + gap;
-		if (dockSide === 'left') r.l = EDGE + w + gap;
-		if (dockSide === 'right') r.r = W - EDGE - w - gap;
+		if (dockSide === 'left') r.l = inset + w + gap;
+		if (dockSide === 'right') r.r = W - inset - w - gap;
 		r.b = Math.max(r.t + 60, r.b);
 		r.r = Math.max(r.l + 60, r.r);
 		return r;
@@ -205,11 +201,11 @@
 	let loupeSize = $state({ w: 220, h: 220 });
 	function dockRect() {
 		const { w, h } = reserve;
-		if (dockSide === 'bottom') return { l: (viewW - w) / 2, t: viewH - EDGE - h, r: (viewW + w) / 2, b: viewH - EDGE };
-		if (dockSide === 'top') return { l: (viewW - w) / 2, t: TITLE_H + EDGE, r: (viewW + w) / 2, b: TITLE_H + EDGE + h };
-		const t = dockAlign === 'end' ? viewH - EDGE - h : dockAlign === 'center' ? (viewH + TITLE_H - h) / 2 : TITLE_H + EDGE;
-		if (dockSide === 'left') return { l: EDGE, t, r: EDGE + w, b: t + h };
-		return { l: viewW - EDGE - w, t, r: viewW - EDGE, b: t + h };
+		const inset = pinned ? 0 : EDGE;
+		const t = pinned ? TITLE_H : dockAlign === 'end' ? viewH - EDGE - h : TITLE_H + EDGE;
+		const b = pinned ? viewH : t + h;
+		if (dockSide === 'left') return { l: inset, t, r: inset + w, b };
+		return { l: viewW - inset - w, t, r: viewW - inset, b };
 	}
 	function loupeAt(corner: Corner) {
 		const M = 16;
@@ -243,18 +239,13 @@
 	const loupeStyle = $derived(css(loupeAt(loupeCorner)));
 
 	const VERTICAL_W = 348;
-	let horizontalH = 0;
 	function ghostAt(kind: 'dock' | 'loupe', target: string, w: number, h: number) {
 		if (kind === 'loupe') return css({ ...loupeAt(target as Corner), width: w, height: h });
 		const { side, align } = parseDock(target);
-		if (side === 'left' || side === 'right') {
-			const height = Math.min(vertical ? h : 560, viewH - TITLE_H - EDGE * 2);
-			const top = align === 'end' ? viewH - EDGE - height : align === 'center' ? Math.round((viewH + TITLE_H - height) / 2) : TITLE_H + EDGE;
-			return css({ top, [side]: EDGE, width: VERTICAL_W, height });
-		}
-		const width = Math.min(viewW - EDGE * 2, 1140);
-		const height = vertical ? horizontalH || 260 : h;
-		return css({ [target]: target === 'top' ? TITLE_H + EDGE : EDGE, left: (viewW - width) / 2, width, height });
+		if (align === 'full') return `${css({ top: TITLE_H, [side]: 0, width: VERTICAL_W, height: viewH - TITLE_H })}; border-radius: 0`;
+		const height = Math.min(h, viewH - TITLE_H - EDGE * 2);
+		const top = align === 'end' ? viewH - EDGE - height : TITLE_H + EDGE;
+		return css({ top, [side]: EDGE, width: VERTICAL_W, height });
 	}
 
 	function storeLayout() {
@@ -267,8 +258,8 @@
 	function loadLayout() {
 		try {
 			const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}');
-			if (['bottom', 'top', 'left', 'right'].includes(l.dock)) dockSide = l.dock;
-			if (['start', 'center', 'end'].includes(l.align)) dockAlign = l.align;
+			if (['left', 'right'].includes(l.dock)) dockSide = l.dock;
+			if (['start', 'end', 'full'].includes(l.align)) dockAlign = l.align;
 			if (['tl', 'tr', 'bl', 'br'].includes(l.loupe)) loupeCorner = l.loupe;
 		} catch {
 			return;
@@ -310,7 +301,6 @@
 			if (!moved) return;
 			const first = el.getBoundingClientRect();
 			if (kind === 'dock') {
-				if (!vertical) horizontalH = el.offsetHeight;
 				({ side: dockSide, align: dockAlign } = parseDock(pickSide(ev.clientX, ev.clientY)));
 			} else loupeCorner = pickCorner(ev.clientX, ev.clientY);
 			el.style.transform = '';
@@ -333,11 +323,9 @@
 	function pickSide(x: number, y: number): string {
 		const W = window.innerWidth;
 		const H = window.innerHeight;
-		const d: [Side, number][] = [['left', x / W], ['right', 1 - x / W], ['top', (y - TITLE_H) / (H - TITLE_H)], ['bottom', 1 - y / H]];
-		const side = d.sort((a, b) => a[1] - b[1])[0][0];
-		if (side === 'top' || side === 'bottom') return side;
+		const side: Side = x < W / 2 ? 'left' : 'right';
 		const f = (y - TITLE_H) / (H - TITLE_H);
-		return `${side}-${f < 1 / 3 ? 'start' : f > 2 / 3 ? 'end' : 'center'}`;
+		return `${side}-${f < 1 / 3 ? 'start' : f > 2 / 3 ? 'end' : 'full'}`;
 	}
 	function pickCorner(x: number, y: number): Corner {
 		return `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
@@ -1869,9 +1857,7 @@
 {/if}
 
 <section
-	class="dock side-{dockSide} align-{dockAlign}"
-	style:top={vertical && dockAlign === 'center' ? `${Math.max(TITLE_H + EDGE, Math.round((viewH + TITLE_H - dockSize.h) / 2))}px` : null}
-	class:vertical
+	class="dock vertical side-{dockSide} align-{dockAlign}"
 	class:collapsed
 	class:idle={!doc}
 	inert={!doc}
@@ -1926,7 +1912,7 @@
 			</button>
 		</div>
 		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
-			{#if collapsed === (dockSide !== 'bottom')}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
+			{#if collapsed}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
 		</button>
 	</div>
 
@@ -1947,7 +1933,6 @@
 						<Slider label="Sharpen" bind:value={params.sharpen} min={0} max={100} reset={0} />
 						<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
 					{/if}
-					<div class="cell-action" data-drag>{@render resetButton('light')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'colour'} bind:offsetHeight={panelH.colour} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
 					<Slider label="Temperature" track="linear-gradient(to right, #3f6fc4, #8f9aa6 50%, #d6a93a)" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
@@ -1958,11 +1943,9 @@
 						resetColor={DEFAULTS.shadowTint} hint="Tints the dark parts of the photo" />
 					<Tint label="Highlight tint" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
 						resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
-					<div class="cell-action" data-drag>{@render resetButton('colour')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'mixer'} bind:offsetHeight={panelH.mixer} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
 					<Mixer bind:mixer={params.mixer} bind:band={mixBand} bind:hover={mixHover} bind:picking={mixPicking} />
-					<div class="cell-action" data-drag>{@render resetButton('mixer')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'glow'} bind:offsetHeight={panelH.glow} role="tabpanel" aria-label={tabs.find((t) => t.id === 'glow')?.label} inert={tab !== 'glow'}>
 					{@render subSeg('glow')}
@@ -1982,7 +1965,6 @@
 						<Slider label="Fisheye" bind:value={params.fisheye} min={0} max={100} reset={0} hint="Bulges the middle like a wide lens" />
 						<Slider label="Vignette" bind:value={params.vignette} min={-100} max={100} reset={0} hint="Darkens or lightens the corners" />
 					{/if}
-					<div class="cell-action" data-drag>{@render resetButton('glow')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'grain'} bind:offsetHeight={panelH.grain} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
 					{@render subSeg('grain')}
@@ -2004,14 +1986,14 @@
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
 					<Blend bind:value={params.grainMode} onpreview={(v) => (blendPreview = v === null ? null : { key: 'grainMode', v })} />
 					{/if}
-					<div class="cell-action" data-drag>
-						{@render resetButton('grain')}
-						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>
-							New pattern
-						</button>
-					</div>
 				</div>
 			</div>
+		</div>
+		<div class="dock-foot" data-drag>
+			{@render resetButton(tab)}
+			{#if tab === 'grain'}
+				<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>New pattern</button>
+			{/if}
 		</div>
 	{/if}
 </section>
@@ -2342,10 +2324,6 @@
 			opacity 0.16s ease-out,
 			visibility 0s;
 	}
-	.dock.side-top {
-		top: 62px;
-		bottom: auto;
-	}
 	.dock :global(:not([data-drag])) {
 		cursor: default;
 	}
@@ -2410,6 +2388,39 @@
 		top: auto;
 		bottom: 20px;
 	}
+	.dock.vertical.align-full {
+		top: 42px;
+		bottom: 0;
+		height: calc(100vh - 42px);
+		max-height: none;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.dock.vertical.align-full.collapsed {
+		height: auto;
+	}
+	.dock.vertical.align-full.side-left {
+		left: 0;
+		border-color: transparent var(--rule) transparent transparent;
+	}
+	.dock.vertical.align-full.side-right {
+		right: 0;
+		border-color: transparent transparent transparent var(--rule);
+	}
+	.dock.align-full .dock-body {
+		flex: 1 1 auto;
+		height: auto !important;
+	}
+	.dock-foot {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		min-height: 62px;
+		padding: 13px 22px 14px;
+		border-top: var(--stroke) solid var(--line);
+	}
 	.dock.side-left {
 		right: auto;
 	}
@@ -2461,12 +2472,6 @@
 		grid-template-columns: 1fr;
 		padding: 22px 22px 22px;
 		gap: 22px;
-	}
-	.dock:not(.collapsed):not(.vertical) .dock-head {
-		border-bottom: var(--stroke) solid var(--line);
-	}
-	.dock.side-top:not(.collapsed) .dock-head {
-		border-bottom: var(--stroke) solid var(--line);
 	}
 	.sep {
 		flex: none;
@@ -2830,15 +2835,6 @@
 	.panel.on {
 		position: relative;
 		visibility: visible;
-	}
-	.cell-action {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex-wrap: wrap;
-		min-height: 38px;
-		grid-column: 1 / -1;
-		margin-top: -2px;
 	}
 
 	@container dock (max-width: 1110px) {

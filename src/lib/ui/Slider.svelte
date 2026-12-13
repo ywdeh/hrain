@@ -1,6 +1,9 @@
 <script lang="ts">
 
+	import type { Snippet } from 'svelte';
+
 	interface Props {
+		lead?: Snippet;
 		label: string;
 		value: number;
 		min: number;
@@ -15,6 +18,7 @@
 		onreset?: () => void;
 	}
 	let {
+		lead,
 		label,
 		track,
 		value = $bindable(),
@@ -137,7 +141,10 @@
 </script>
 
 <div class="row" title={hint} onwheel={wheel} role="presentation">
-	<label for={id} ondblclick={restore}>{label}</label>
+	<span class="head">
+		{@render lead?.()}
+		<label for={id} ondblclick={restore}>{label}</label>
+	</span>
 	<span class="num" class:dirty>
 		{#if dirty}
 			<button class="reset" aria-label="Reset {label}" onclick={restore}>Reset</button>
@@ -152,29 +159,39 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
 		/>{unit}
 	</span>
-	<input
-		{id}
-		class="range"
-		type="range"
-		{min}
-		{max}
-		step="any"
-		bind:value
+	<div
+		class="rail"
 		class:tinted={!!track}
-		style="--fill: {track ? `linear-gradient(rgb(30 30 30 / 0.62), rgb(30 30 30 / 0.62)), ${track}` : fill}"
-		onkeydown={nudge}
-		onpointerdown={press}
-		onmousedown={(e) => e.preventDefault()}
-		ondblclick={restore}
-	/>
+		style="--f: {(value - min) / (max - min)}; --fill: {track ? `linear-gradient(rgb(30 30 30 / 0.62), rgb(30 30 30 / 0.62)), ${track}` : fill}"
+	>
+		<input
+			{id}
+			class="range"
+			type="range"
+			{min}
+			{max}
+			step="any"
+			bind:value
+			onkeydown={nudge}
+			onpointerdown={press}
+			onmousedown={(e) => e.preventDefault()}
+			ondblclick={restore}
+		/>
+	</div>
 </div>
 
 <style>
 	.row {
 		display: grid;
 		grid-template-columns: 1fr auto;
-		align-items: baseline;
+		align-items: center;
 		row-gap: 2px;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
 	}
 	label {
 		color: var(--ink);
@@ -208,10 +225,10 @@
 		background: none;
 		color: var(--ink-3);
 		font: inherit;
-		font-size: 13px;
+		font-size: 12px;
 		line-height: inherit;
-		font-weight: 480;
-		font-variation-settings: 'wght' 480;
+		font-weight: 430;
+		font-variation-settings: 'wght' 430;
 		white-space: nowrap;
 		opacity: 0;
 		transition:
@@ -255,14 +272,59 @@
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.1);
 	}
-	.range {
+	.rail {
 		--h: 14px;
 		--t: 22px;
+		--cx: calc(11px + (100% - 22px) * var(--f));
+		--cut: 15px;
 		grid-column: 1 / -1;
-		appearance: none;
-		width: 100%;
+		position: relative;
+		container-type: inline-size;
 		height: var(--t);
 		margin: 8px 0 0;
+	}
+	.rail::before,
+	.rail::after {
+		content: '';
+		position: absolute;
+		top: calc((var(--t) - var(--h)) / 2);
+		height: var(--h);
+		border-radius: 7px;
+		background:
+			var(--fill),
+			rgb(255 255 255 / 0.055);
+		background-size: 100cqw 100%;
+	}
+	.rail::before {
+		left: 0;
+		width: max(0px, calc(var(--cx) - var(--cut)));
+		background-position: 0 0;
+	}
+	.rail::after {
+		left: calc(var(--cx) + var(--cut));
+		right: 0;
+		background-position: 100% 0;
+	}
+	.rail:hover::before,
+	.rail:hover::after {
+		background:
+			var(--fill),
+			rgb(255 255 255 / 0.08);
+		background-size: 100cqw 100%;
+	}
+	.rail:hover::before {
+		background-position: 0 0;
+	}
+	.rail:hover::after {
+		background-position: 100% 0;
+	}
+	.range {
+		position: relative;
+		appearance: none;
+		display: block;
+		width: 100%;
+		height: var(--t);
+		margin: 0;
 		padding: 0;
 		background: transparent;
 		cursor: default;
@@ -270,16 +332,8 @@
 	}
 	.range::-webkit-slider-runnable-track {
 		height: var(--h);
-		border-radius: 7px;
 		border: 0;
-		background:
-			var(--fill),
-			rgb(255 255 255 / 0.055);
-	}
-	.range:hover::-webkit-slider-runnable-track {
-		background:
-			var(--fill),
-			rgb(255 255 255 / 0.08);
+		background: none;
 	}
 	.range::-webkit-slider-thumb {
 		appearance: none;
@@ -289,7 +343,6 @@
 		border: 0;
 		border-radius: 8px;
 		background: #dcdcdc;
-		box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
 		transition: background-color 0.12s ease-out;
 	}
 	.range:hover::-webkit-slider-thumb,
@@ -298,9 +351,8 @@
 	}
 	.range::-moz-range-track {
 		height: var(--h);
-		border-radius: 8px;
 		border: 0;
-		background: rgb(255 255 255 / 0.055);
+		background: none;
 	}
 	.range::-moz-range-thumb {
 		width: var(--t);
@@ -312,10 +364,8 @@
 	.range:focus-visible {
 		outline: none;
 	}
-	.range:focus-visible::-webkit-slider-runnable-track {
-		box-shadow: 0 0 0 2px var(--focus);
-	}
-	.range:focus-visible::-moz-range-track {
-		box-shadow: 0 0 0 2px var(--focus);
+	.range:focus-visible::-webkit-slider-thumb {
+		outline: 2px solid var(--focus);
+		outline-offset: 0;
 	}
 </style>

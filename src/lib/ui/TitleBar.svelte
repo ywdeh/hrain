@@ -68,6 +68,17 @@
 		}
 	}
 
+	async function connectAi() {
+		menuOpen = false;
+		try {
+			const { invoke } = await import('@tauri-apps/api/core');
+			await navigator.clipboard.writeText(await invoke<string>('bridge_config'));
+			toast('Copied. Paste it into your AI app’s MCP settings');
+		} catch (e) {
+			toast(`Could not copy the settings. ${String(e)}`, 'error');
+		}
+	}
+
 	async function installUpdate() {
 		if (updating) return;
 		updating = true;
@@ -157,6 +168,9 @@
 							<span>{checking ? 'Checking…' : 'Check for updates'}</span>
 						</button>
 					{/if}
+					<button role="menuitem" class="item" onclick={connectAi}>
+						<span>Connect AI app</span>
+					</button>
 				{/if}
 				<button role="menuitem" class="item" onclick={openSite}>
 					<img class="avatar" src={avatar} alt="" draggable="false" />
@@ -280,7 +294,7 @@
 	.ver {
 		margin: 6px 10px 8px;
 		color: var(--ink-3);
-		font-size: 13px;
+		font-size: 12px;
 	}
 	.item {
 		display: flex;
@@ -322,7 +336,7 @@
 	.host {
 		margin-left: auto;
 		color: var(--ink-3);
-		font-size: 13px;
+		font-size: 12px;
 	}
 	.tabs {
 		flex: 1;

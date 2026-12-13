@@ -113,7 +113,7 @@
 		border: var(--stroke) solid var(--line);
 		box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: 12px;
 		font-weight: 500;
 		font-variation-settings: 'wght' 500;
 		line-height: 1.35;

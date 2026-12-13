@@ -53,8 +53,8 @@
 		overflow: hidden;
 		background: var(--bg);
 		color: var(--ink);
-		font: 480 14.5px/1.45 var(--font);
-		font-variation-settings: 'wght' 480;
+		font: 430 14px/20px var(--font);
+		font-variation-settings: 'wght' 430;
 		font-optical-sizing: auto;
 		text-rendering: optimizeLegibility;
 	}

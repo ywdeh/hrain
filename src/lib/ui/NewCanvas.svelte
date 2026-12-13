@@ -93,7 +93,7 @@
 	}
 	h2 {
 		margin: 0 0 4px;
-		font-size: 15px;
+		font-size: 14px;
 		font-weight: 600;
 		font-variation-settings: 'wght' 600;
 	}

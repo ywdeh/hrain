@@ -155,7 +155,7 @@
 		min-width: 14px;
 		text-align: right;
 		font: inherit;
-		font-size: 13px;
+		font-size: 12px;
 		color: var(--ink-3);
 	}
 	hr {

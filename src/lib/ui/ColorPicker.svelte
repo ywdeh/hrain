@@ -208,11 +208,12 @@
 <style>
 	.swatch {
 		flex: none;
-		width: 28px;
-		height: 28px;
+		width: 26px;
+		height: 26px;
+		margin: -3px 0;
 		padding: 3px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: 9px;
 		background: none;
 		transition: background-color 0.12s ease-out;
 	}
@@ -220,7 +221,7 @@
 		display: block;
 		width: 100%;
 		height: 100%;
-		border-radius: 7px;
+		border-radius: 6px;
 		background: var(--c);
 	}
 	.swatch:hover,

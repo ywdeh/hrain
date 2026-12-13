@@ -8,6 +8,8 @@ use image::{ExtendedColorType, ImageEncoder};
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{Emitter, Manager};
 
+mod bridge;
+mod mcp;
 mod native;
 mod updater;
 
@@ -167,8 +169,26 @@ fn ensure_shortcut() {
         .spawn();
 }
 
+#[tauri::command]
+fn bridge_reply(id: u64, result: Option<serde_json::Value>, error: Option<String>) {
+    bridge::reply(id, result, error);
+}
+
+#[tauri::command]
+fn bridge_config() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    serde_json::to_string_pretty(&serde_json::json!({
+        "mcpServers": { "hrain": { "command": exe.to_string_lossy(), "args": ["--mcp"] } }
+    }))
+    .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if std::env::args().any(|a| a == "--mcp") {
+        mcp::run();
+        return;
+    }
     #[cfg(windows)]
     wait_for_previous_exit();
     tauri::Builder::default()
@@ -190,6 +210,10 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            let handle = app.handle().clone();
+            let _ = bridge::start(move |v| {
+                let _ = handle.emit("bridge-request", v);
+            });
             #[cfg(windows)]
             std::thread::spawn(ensure_shortcut);
             if let Some(w) = app.get_webview_window("main") {
@@ -219,6 +243,8 @@ pub fn run() {
             save_image,
             read_image,
             open_author_site,
+            bridge_reply,
+            bridge_config,
             startup_paths,
             updater::check_update,
             updater::install_update

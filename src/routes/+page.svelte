@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Droplet, Blend as BlendIcon, PaintBucket, Aperture, Orbit, CircleDotDashed, Lock, LockOpen,
+		Sun, Blend as BlendIcon, PaintBucket, Orbit, CircleDotDashed, Lock, LockOpen,
 		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
@@ -26,7 +26,8 @@
 	import Presets from '#lib/ui/Presets.svelte';
 	import TitleBar from '#lib/ui/TitleBar.svelte';
 	import NewCanvas from '#lib/ui/NewCanvas.svelte';
-	import Blend from '#lib/ui/Blend.svelte';
+	import Blend, { BLEND_MODES } from '#lib/ui/Blend.svelte';
+	import { handleBridge, type BridgeApi } from '#lib/bridge.ts';
 
 	interface Doc {
 		id: number;
@@ -68,7 +69,7 @@
 	let error = $state('');
 	let loading = $state(0);
 
-	type Tab = 'light' | 'colour' | 'mixer' | 'detail' | 'glow' | 'grain' | 'toning';
+	type Tab = 'light' | 'colour' | 'mixer' | 'glow' | 'grain';
 	let tab = $state<Tab>('light');
 	let making = $state(false);
 	let mixBand = $state(0);
@@ -1133,33 +1134,92 @@
 	}
 
 	const TAB_KEYS: Record<Tab, (keyof GrainParams)[]> = {
-		light: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks'],
-		colour: ['temperature', 'tint', 'vibrance', 'saturation'],
+		light: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'clarity', 'sharpen', 'fade'],
+		colour: ['temperature', 'tint', 'vibrance', 'saturation', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount'],
 		mixer: ['mixer'],
-		detail: ['clarity', 'sharpen', 'vignette', 'fade'],
-		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'leak', 'leakPosition', 'fisheye', 'glowMode', 'leakMode'],
-		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights', 'grainMode'],
-		toning: ['grainTint', 'grainTintAmount', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount']
+		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'vignette', 'leak', 'leakPosition', 'fisheye', 'glowMode', 'leakMode'],
+		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainTint', 'grainTintAmount', 'grainShadows', 'grainMidtones', 'grainHighlights', 'grainMode']
 	};
 	function resetTab(id: Tab = tab) {
 		const f = fresh() as unknown as Record<string, unknown>;
 		const p = params as unknown as Record<string, unknown>;
 		for (const k of TAB_KEYS[id]) p[k] = f[k];
 	}
+	const bridgeApi: BridgeApi = {
+		photo: () => doc?.name ?? null,
+		read: () => $state.snapshot(params) as unknown as Record<string, unknown>,
+		write: (key, value) => {
+			(params as unknown as Record<string, unknown>)[key] = Array.isArray(value) ? [...value] : value;
+		},
+		presets: () => ({ saved: userPresets.map((p) => p.name), builtIn: BUILT_IN.map((p) => p.name) }),
+		applyPreset: (name) => {
+			const lower = name.toLowerCase();
+			const mine = userPresets.find((p) => p.name.toLowerCase() === lower);
+			if (mine) return applyPreset(mine.params, true), true;
+			const built = BUILT_IN.find((p) => p.name.toLowerCase() === lower);
+			if (built) return applyPreset(built.params, false), true;
+			return false;
+		},
+		savePreset,
+		reset: (id) => {
+			if (id === null) resetAll();
+			else resetTab(id === 'effects' ? 'glow' : (id as Tab));
+		},
+		blendModes: BLEND_MODES,
+		preview: async (max) => {
+			const d = doc;
+			if (!renderer || !d) throw new Error('No photo is open in hrain. Open one first.');
+			const snap = $state.snapshot(params) as GrainParams;
+			renderer.process(snap);
+			const full = renderer.readPixels();
+			schedule(true);
+			const c = snap.crop;
+			const x0 = Math.round(c[0] * d.width);
+			const y0 = Math.round(c[1] * d.height);
+			const w = Math.max(1, Math.min(d.width - x0, Math.round(c[2] * d.width)));
+			const h = Math.max(1, Math.min(d.height - y0, Math.round(c[3] * d.height)));
+			const px = new Uint8ClampedArray(w * h * 4);
+			for (let y = 0; y < h; y++) px.set(full.subarray(((y0 + y) * d.width + x0) * 4, ((y0 + y) * d.width + x0 + w) * 4), y * w * 4);
+			const source = document.createElement('canvas');
+			source.width = w;
+			source.height = h;
+			source.getContext('2d')!.putImageData(new ImageData(px, w, h), 0, 0);
+			const k = Math.min(1, max / Math.max(w, h));
+			const out = document.createElement('canvas');
+			out.width = Math.max(1, Math.round(w * k));
+			out.height = Math.max(1, Math.round(h * k));
+			const ctx = out.getContext('2d')!;
+			ctx.fillStyle = '#fff';
+			ctx.fillRect(0, 0, out.width, out.height);
+			ctx.imageSmoothingQuality = 'high';
+			ctx.drawImage(source, 0, 0, out.width, out.height);
+			const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/jpeg', 0.86));
+			if (!blob) throw new Error('Could not make the preview.');
+			const bytes = new Uint8Array(await blob.arrayBuffer());
+			let bin = '';
+			for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+			return { image: btoa(bin), mimeType: 'image/jpeg', width: out.width, height: out.height };
+		}
+	};
+
 	const ALL_KEYS = Object.values(TAB_KEYS).flat();
-	const LOOK_KEYS = [...TAB_KEYS.grain, ...TAB_KEYS.toning];
+	const LOOK_KEYS: (keyof GrainParams)[] = [...TAB_KEYS.grain, 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount'];
 	const SUBS: Partial<Record<Tab, { id: string; label: string; keys: (keyof GrainParams)[] }[]>> = {
+		light: [
+			{ id: 'tone', label: 'Tone', keys: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks'] },
+			{ id: 'finish', label: 'Finish', keys: ['clarity', 'sharpen', 'fade'] }
+		],
 		glow: [
 			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'glowMode'] },
 			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition', 'leakMode'] },
-			{ id: 'lens', label: 'Lens', keys: ['aberration', 'edgeSoftness', 'fisheye'] }
+			{ id: 'lens', label: 'Lens', keys: ['aberration', 'edgeSoftness', 'fisheye', 'vignette'] }
 		],
 		grain: [
-			{ id: 'texture', label: 'Texture', keys: ['amount', 'size', 'roughness', 'softness', 'color'] },
+			{ id: 'texture', label: 'Texture', keys: ['amount', 'size', 'roughness', 'softness', 'color', 'grainTint', 'grainTintAmount'] },
 			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights', 'grainMode'] }
 		]
 	};
-	let sub = $state<Record<string, string>>({ glow: 'glow', grain: 'texture' });
+	let sub = $state<Record<string, string>>({ light: 'tone', glow: 'glow', grain: 'texture' });
 	const changedTabs = $derived(
 		new Set((Object.keys(TAB_KEYS) as Tab[]).filter((t) => !sameLook(params, {}, TAB_KEYS[t])))
 	);
@@ -1275,6 +1335,7 @@
 		};
 		window.addEventListener('wheel', noZoom, { passive: false });
 		let unopen: (() => void) | undefined;
+		let unbridge: (() => void) | undefined;
 		recent = isTauri() ? loadRecent() : [];
 		let undrop: (() => void) | undefined;
 		if (isTauri()) {
@@ -1287,6 +1348,16 @@
 			});
 			import('@tauri-apps/api/event').then(async ({ listen }) => {
 				unopen = await listen<string[]>('open-paths', (e) => openPaths(e.payload));
+				const { invoke } = await import('@tauri-apps/api/core');
+				unbridge = await listen<{ id: number; op: string; args: Record<string, unknown> }>('bridge-request', async (e) => {
+					const { id, op, args } = e.payload;
+					try {
+						const result = await handleBridge(op, args ?? {}, bridgeApi);
+						await invoke('bridge_reply', { id, result, error: null });
+					} catch (err) {
+						await invoke('bridge_reply', { id, result: null, error: err instanceof Error ? err.message : String(err) });
+					}
+				});
 			});
 			import('@tauri-apps/api/webview').then(async ({ getCurrentWebview }) => {
 				undrop = await getCurrentWebview().onDragDropEvent((e) => {
@@ -1340,6 +1411,7 @@
 			undrop?.();
 			unclose?.();
 			unopen?.();
+			unbridge?.();
 			window.removeEventListener('wheel', noZoom);
 			mo.disconnect();
 			window.removeEventListener('beforeunload', beforeUnload);
@@ -1352,11 +1424,9 @@
 
 	const zoomLabel = $derived(zoom === 'fit' ? 'Fit' : `${Math.round(zoom * 100)}%`);
 	const tabs: { id: Tab; label: string; hint: string; icon: typeof Sun }[] = [
-		{ id: 'light', label: 'Light', hint: 'Exposure, contrast, highlights and shadows', icon: Sun },
-		{ id: 'colour', label: 'Colour', hint: 'White balance, vibrance and saturation', icon: Droplet },
+		{ id: 'light', label: 'Light', hint: 'Exposure, contrast, clarity, sharpening and fade', icon: Sun },
+		{ id: 'colour', label: 'Colour', hint: 'White balance, vibrance, saturation and tints', icon: PaintBucket },
 		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: BlendIcon },
-		{ id: 'toning', label: 'Toning', hint: 'Tint the shadows, highlights and grain', icon: PaintBucket },
-		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Aperture },
 		{ id: 'glow', label: 'Effects', hint: 'Bloom, halation, light leaks and lens effects', icon: Orbit },
 		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: CircleDotDashed }
 	];
@@ -1646,12 +1716,19 @@
 		<div class="dock-body" data-drag style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
 			<div class="panels" data-drag>
 				<div class="panel" data-drag class:on={tab === 'light'} bind:offsetHeight={panelH.light} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
-					<Slider label="Exposure" bind:value={params.exposure} min={-3} max={3} step={0.05} digits={2} reset={0} />
-					<Slider label="Contrast" bind:value={params.contrast} min={-100} max={100} reset={0} />
-					<Slider label="Highlights" bind:value={params.highlights} min={-100} max={100} reset={0} />
-					<Slider label="Shadows" bind:value={params.shadows} min={-100} max={100} reset={0} />
-					<Slider label="Whites" bind:value={params.whites} min={-100} max={100} reset={0} />
-					<Slider label="Blacks" bind:value={params.blacks} min={-100} max={100} reset={0} />
+					{@render subSeg('light')}
+					{#if sub.light === 'tone'}
+						<Slider label="Exposure" bind:value={params.exposure} min={-3} max={3} step={0.05} digits={2} reset={0} />
+						<Slider label="Contrast" bind:value={params.contrast} min={-100} max={100} reset={0} />
+						<Slider label="Highlights" bind:value={params.highlights} min={-100} max={100} reset={0} />
+						<Slider label="Shadows" bind:value={params.shadows} min={-100} max={100} reset={0} />
+						<Slider label="Whites" bind:value={params.whites} min={-100} max={100} reset={0} />
+						<Slider label="Blacks" bind:value={params.blacks} min={-100} max={100} reset={0} />
+					{:else}
+						<Slider label="Clarity" bind:value={params.clarity} min={-100} max={100} reset={0} hint="Local contrast in midtones" />
+						<Slider label="Sharpen" bind:value={params.sharpen} min={0} max={100} reset={0} />
+						<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
+					{/if}
 					<div class="cell-action" data-drag>{@render resetButton('light')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'colour'} bind:offsetHeight={panelH.colour} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
@@ -1659,27 +1736,15 @@
 					<Slider label="Tint" track="linear-gradient(to right, #4f9a4a, #9a949c 50%, #b54fae)" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
 					<Slider label="Vibrance" track="linear-gradient(to right, #6f6f6f, #8a8a8a 50%, #c9823c)" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Boosts muted colours more than strong ones" />
 					<Slider label="Saturation" track="linear-gradient(to right, #6f6f6f, #8a8a8a 50%, #c44a3a 70%, #3f6fc4)" bind:value={params.saturation} min={-100} max={100} reset={0} />
+					<Tint label="Shadow tint" bind:color={params.shadowTint} bind:amount={params.shadowTintAmount}
+						resetColor={DEFAULTS.shadowTint} hint="Tints the dark parts of the photo" />
+					<Tint label="Highlight tint" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
+						resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
 					<div class="cell-action" data-drag>{@render resetButton('colour')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'mixer'} bind:offsetHeight={panelH.mixer} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
 					<Mixer bind:mixer={params.mixer} bind:band={mixBand} bind:hover={mixHover} bind:picking={mixPicking} />
 					<div class="cell-action" data-drag>{@render resetButton('mixer')}</div>
-				</div>
-				<div class="panel" data-drag class:on={tab === 'toning'} bind:offsetHeight={panelH.toning} role="tabpanel" aria-label={tabs.find((t) => t.id === 'toning')?.label} inert={tab !== 'toning'}>
-					<Tint label="Grain colour" bind:color={params.grainTint} bind:amount={params.grainTintAmount}
-						resetColor={DEFAULTS.grainTint} hint="Gives the grain itself a colour" />
-					<Tint label="Shadows" bind:color={params.shadowTint} bind:amount={params.shadowTintAmount}
-						resetColor={DEFAULTS.shadowTint} hint="Tints the dark parts of the photo" />
-					<Tint label="Highlights" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
-						resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
-					<div class="cell-action" data-drag>{@render resetButton('toning')}</div>
-				</div>
-				<div class="panel" data-drag class:on={tab === 'detail'} bind:offsetHeight={panelH.detail} role="tabpanel" aria-label={tabs.find((t) => t.id === 'detail')?.label} inert={tab !== 'detail'}>
-					<Slider label="Clarity" bind:value={params.clarity} min={-100} max={100} reset={0} hint="Local contrast in midtones" />
-					<Slider label="Sharpen" bind:value={params.sharpen} min={0} max={100} reset={0} />
-					<Slider label="Vignette" bind:value={params.vignette} min={-100} max={100} reset={0} hint="Darkens or lightens the corners" />
-					<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
-					<div class="cell-action" data-drag>{@render resetButton('detail')}</div>
 				</div>
 				<div class="panel" data-drag class:on={tab === 'glow'} bind:offsetHeight={panelH.glow} role="tabpanel" aria-label={tabs.find((t) => t.id === 'glow')?.label} inert={tab !== 'glow'}>
 					{@render subSeg('glow')}
@@ -1697,6 +1762,7 @@
 						<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
 						<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
 						<Slider label="Fisheye" bind:value={params.fisheye} min={0} max={100} reset={0} hint="Bulges the middle like a wide lens" />
+						<Slider label="Vignette" bind:value={params.vignette} min={-100} max={100} reset={0} hint="Darkens or lightens the corners" />
 					{/if}
 					<div class="cell-action" data-drag>{@render resetButton('glow')}</div>
 				</div>
@@ -1712,6 +1778,8 @@
 						hint="Softer, blurrier clumps, like motion picture film" />
 					<Slider label="Colour" bind:value={params.color} min={0} max={100} reset={DEFAULTS.color}
 						hint="From mono grain to separate grain in each colour" />
+					<Tint label="Tint" bind:color={params.grainTint} bind:amount={params.grainTintAmount}
+						resetColor={DEFAULTS.grainTint} hint="Gives the grain itself a colour" />
 					{:else}
 					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} hint="How strong the grain is in dark areas" />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
@@ -2000,7 +2068,7 @@
 		border: 0;
 		background: none;
 		color: var(--ink-2);
-		font-size: 13px;
+		font-size: 12px;
 		padding: 2px 7px;
 		border-radius: 5px;
 		font-variant-numeric: tabular-nums;
@@ -2252,7 +2320,7 @@
 		border-radius: 6px;
 		font-variant-numeric: tabular-nums;
 		color: var(--ink-2);
-		font-size: 13px;
+		font-size: 12px;
 		font-weight: 500;
 		font-variation-settings: 'wght' 500;
 		letter-spacing: 0.02em;

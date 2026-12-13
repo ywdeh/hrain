@@ -1391,6 +1391,20 @@
 						<span class="cap"><span>New canvas</span><kbd>Ctrl N</kbd></span>
 					</button>
 				</div>
+				{#if recent.length}
+					<ul class="recents" aria-label="Recent photos">
+						{#each recent.slice(0, 6) as r (r.path)}
+							<li>
+								<button class="rthumb" data-keep-case title={r.name} onclick={() => openPaths([r.path])}>
+									{#if r.thumb}<img src={r.thumb} alt={r.name} draggable="false" />{/if}
+								</button>
+								<button class="rx" aria-label="Remove {r.name} from recent" onclick={() => forget(r.path)}>
+									<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			{/if}
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</div>
@@ -1775,6 +1789,61 @@
 		justify-content: space-between;
 		padding: 12px 6px 4px;
 		font-weight: 520;
+	}
+	.recents {
+		display: grid;
+		grid-template-columns: repeat(6, 1fr);
+		gap: 8px;
+		width: 512px;
+		margin: -12px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.recents li {
+		position: relative;
+	}
+	.rthumb {
+		display: block;
+		width: 100%;
+		aspect-ratio: 4 / 3;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		overflow: hidden;
+		background: #262626;
+	}
+	.rthumb img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		opacity: 0.7;
+	}
+	.rthumb:hover img,
+	.rthumb:focus-visible img {
+		opacity: 1;
+	}
+	.rx {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		padding: 0;
+		border: 0;
+		border-radius: 5px;
+		background: rgb(20 20 20 / 0.75);
+		color: var(--ink-2);
+		opacity: 0;
+	}
+	.recents li:hover .rx,
+	.rx:focus-visible {
+		opacity: 1;
+	}
+	.rx:hover {
+		color: var(--ink);
 	}
 	.cap kbd {
 		padding: 2px 6px;

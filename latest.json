@@ -1,6 +1,6 @@
 {
-  "version": "0.6.1",
-  "notes": "Simpler start screen: open photos or start a new canvas.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2VJVkVzRXlIcTFoY2plbUdLTjhuVDRBSmJlOCswS000dFQxS1BtQmJ4M1hlNElkeUV4bHdhQXF6QXhFMTB5NFNuOFowMlovaWtGdkxsMyt3bDVNb3dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk1OTcyCWZpbGU6SHJhaW4uZXhlCmdSZTJsLzdRc2s1aWJDYjRWTGZ4bFEyNjBvNk1WY0tpMzc3SDRSMFJnMGNXVFNlZk56dGlob25rbzVqWlR0eitHRUJBVFRoUEplY1o0ZEQ3Mnh5UENBPT0K",
+  "version": "0.6.2",
+  "notes": "Recent photos are back on the start screen, as a row of thumbnails under the two tiles.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2M5NEJuYUVsM2RvTFByeVRBQkg5dFExWERXSS9MVkNiL2x4emFrSERqMlJuUmphalk2RWVZaGFkbmJFZzNIa1cyREFOVFphZDNaQTlFSU9SREhHbVF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk2MTY0CWZpbGU6SHJhaW4uZXhlCm5qV1N1QkhQbVd0bTJkbDZ1OUJtb0prWXhza0VDallyeWxlOEdWcUE5T1d2dVVOUjF4Wk5GZkJzTXNoRTkxekJic0czb0l3YURxNndwWXBzOEZLdkNnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

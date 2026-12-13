@@ -1,6 +1,6 @@
 {
-  "version": "0.5.0",
-  "notes": "Effects and Grain tabs are split into groups (Glow, Light leak, Lens; Texture, Where it shows). Slider handles are bigger than a slimmer track.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1dWSnF3TitIV3lhT1htLzd0cEdVemNVZzEzejdsSXhwOW5iYkdBbE1kUkJReVhoeC8xOXFRcE1CR2lTR3hPZ1pCdkg0NVdTWEgvK3hITHBkd216MVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkwMTMyCWZpbGU6SHJhaW4uZXhlClgzdlQwVkFLQUNoOFdWT0NFeWEyemRwY21mTEdVbGluNFUyUjFqakh4ekZzNDJ3T2JjWGh1S0oxQjFuVTFtTUVHb1hVd0Jvdzhyb2RlcjB3UXVkc0F3PT0K",
+  "version": "0.5.1",
+  "notes": "Feels more native: no browser shortcuts or menus, no flash on start, Mica title bar on Windows 11, system menu on right-click and Alt+Space, snap layouts on maximise hover, Windows system font, instant hovers, even selection rings at any display scaling.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1R1MEQ3M1duMWQxT296Y3o0MlgwcWVxSHRRb1hlNEZ0dXdVNGQ0Z1BrVjRsWDZhMVl0U0duNkpEUDI4Yk9wY2QvYUFOSWV5c1RPNnNEYkNEdHF5c0FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkxMDc1CWZpbGU6SHJhaW4uZXhlCitPK2VDTGt2Ny9nT1Q0RUZMMXhSbFFQWHFpQS9SbFNnaDRRcUhqcStUaXovc1o3OHRlQ0JPV3pHMVFMQ1l3UGdQbHJoNkFqb0Y1bkh1UXQzQTVuTkRRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

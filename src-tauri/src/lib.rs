@@ -8,6 +8,7 @@ use image::{ExtendedColorType, ImageEncoder};
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{Emitter, Manager};
 
+mod native;
 mod updater;
 
 fn header<'a>(req: &'a Request<'_>, name: &str) -> Result<&'a str, String> {
@@ -139,6 +140,14 @@ fn open_author_site() -> Result<(), String> {
     }
 }
 
+#[tauri::command]
+fn window_ready(window: tauri::WebviewWindow) {
+    if !window.is_visible().unwrap_or(true) {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(windows)]
@@ -155,9 +164,37 @@ pub fn run() {
                 let _ = app.emit("open-paths", paths);
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::new().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(tauri_plugin_window_state::StateFlags::all() & !tauri_plugin_window_state::StateFlags::VISIBLE)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            if let Some(w) = app.get_webview_window("main") {
+                native::tune_webview(&w);
+                if native::is_win11() {
+                    let _ = w.set_effects(
+                        tauri::window::EffectsBuilder::new()
+                            .effect(tauri::window::Effect::MicaDark)
+                            .build(),
+                    );
+                }
+                let late = w.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(2500));
+                    if !late.is_visible().unwrap_or(true) {
+                        let _ = late.show();
+                    }
+                });
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
+            native::native_backdrop,
+            native::system_menu,
+            native::snap_flyout,
+            window_ready,
             save_image,
             read_image,
             open_author_site,

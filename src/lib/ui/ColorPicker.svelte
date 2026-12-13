@@ -310,20 +310,18 @@
 	}
 	.pick {
 		aspect-ratio: 1;
-		padding: 0;
-		border: 0;
-		border-radius: 7px;
+		padding: 2px;
+		border: 2px solid transparent;
+		border-radius: 9px;
 		background: var(--c);
+		background-clip: content-box;
 		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
 	}
 	.pick:hover {
 		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
 	}
 	.pick.on {
-		box-shadow:
-			inset 0 0 0 1px rgb(255 255 255 / 0.35),
-			0 0 0 2px #161616,
-			0 0 0 3.5px #e8e8e8;
+		border-color: #e8e8e8;
 	}
 	.pick:focus-visible {
 		outline: 2px solid var(--focus);

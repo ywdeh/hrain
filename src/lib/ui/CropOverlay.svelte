@@ -133,7 +133,7 @@
 	.box {
 		position: absolute;
 		box-shadow:
-			inset 0 0 0 1.5px rgb(255 255 255 / 0.9),
+			inset 0 0 0 2px rgb(255 255 255 / 0.9),
 			0 0 0 1px rgb(0 0 0 / 0.35);
 		pointer-events: auto;
 		cursor: move;

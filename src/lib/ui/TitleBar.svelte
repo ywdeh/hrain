@@ -7,6 +7,7 @@
 	import appIcon from '#lib/assets/favicon.png';
 	import { isTauri } from '#lib/io.ts';
 	import { toast, wait, motion } from '#lib/toast.svelte.ts';
+	import { native, systemMenu, snapFlyout } from '#lib/native.svelte.ts';
 
 	interface Tab {
 		id: number;
@@ -33,6 +34,7 @@
 	let menuOpen = $state(false);
 	let checking = $state(false);
 	let menuRoot = $state<HTMLDivElement>();
+	let snapTimer = 0;
 
 	async function check(manual: boolean) {
 		if (checking) return;
@@ -108,9 +110,17 @@
 <svelte:window
 	onpointerdown={(e) => menuOpen && menuRoot && !menuRoot.contains(e.target as Node) && (menuOpen = false)}
 	onkeydown={(e) => menuOpen && e.key === 'Escape' && (menuOpen = false)}
+	oncontextmenu={(e) => {
+		const t = e.target as HTMLElement;
+		if (t.hasAttribute?.('data-tauri-drag-region') && t.closest('.titlebar')) systemMenu(e.clientX, e.clientY);
+	}}
 />
 
-<header class="titlebar" data-tauri-drag-region data-glass>
+<header
+	class="titlebar"
+	data-tauri-drag-region
+	data-glass={native.mica ? undefined : ''}
+>
 	<div class="appmenu" bind:this={menuRoot}>
 		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} title="About hrain" onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain</button>
 		{#if menuOpen}
@@ -184,7 +194,15 @@
 			<button aria-label="Minimise" onclick={() => win?.minimize()}>
 				<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" stroke="currentColor" /></svg>
 			</button>
-			<button aria-label={maximized ? 'Restore' : 'Maximise'} onclick={() => win?.toggleMaximize()}>
+			<button
+				aria-label={maximized ? 'Restore' : 'Maximise'}
+				onclick={() => {
+					clearTimeout(snapTimer);
+					win?.toggleMaximize();
+				}}
+				onpointerenter={() => (snapTimer = window.setTimeout(snapFlyout, 650))}
+				onpointerleave={() => clearTimeout(snapTimer)}
+			>
 				{#if maximized}
 					<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" fill="none" stroke="currentColor" /></svg>
 				{:else}

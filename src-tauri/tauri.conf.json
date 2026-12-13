@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Hrain",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "identifier": "app.hrain.editor",
   "build": {
     "frontendDist": "../build",
@@ -21,7 +21,10 @@
         "dragDropEnabled": true,
         "decorations": false,
         "shadow": true,
-        "backgroundColor": "#161616"
+        "backgroundColor": "#161616",
+        "visible": false,
+        "transparent": true,
+        "label": "main"
       }
     ],
     "security": {

@@ -1,6 +1,6 @@
 [package]
 name = "hrain"
-version = "0.5.0"
+version = "0.5.1"
 description = "Add film grain to photos"
 edition = "2024"
 rust-version = "1.92"
@@ -26,7 +26,9 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Wdk_System_SystemServices"] }
+webview2-com = "0.39"
+windows = "0.62"
 
 [profile.release]
 strip = true

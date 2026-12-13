@@ -16,6 +16,7 @@
 		type GrainParams, type Look, type UserPreset
 	} from '#lib/grain/params.ts';
 	import { decode, save, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
+	import { prepareWindow, windowReady, systemMenu, isBrowserKey } from '#lib/native.svelte.ts';
 	import { loadRecent, storeRecent, addRecent, removeRecent, thumbnail, type Recent } from '#lib/recent.ts';
 	import Slider from '#lib/ui/Slider.svelte';
 	import Tint from '#lib/ui/Tint.svelte';
@@ -1018,6 +1019,15 @@
 	function onKey(e: KeyboardEvent, down: boolean) {
 		const target = e.target as HTMLElement;
 		const typing = target.tagName === 'INPUT' && ['text', 'number', ''].includes((target as HTMLInputElement).type);
+		if (down && e.altKey && e.code === 'Space') {
+			e.preventDefault();
+			systemMenu(10, 40);
+			return;
+		}
+		if (down && isBrowserKey(e)) {
+			e.preventDefault();
+			return;
+		}
 		if (e.key === '\\' && !typing) {
 			comparing = down;
 			e.preventDefault();
@@ -1094,6 +1104,7 @@
 	}
 
 	onMount(() => {
+		prepareWindow().finally(windowReady);
 		userPresets = loadUserPresets();
 		loadPrefs();
 		const noZoom = (e: WheelEvent) => {
@@ -2106,8 +2117,10 @@
 	.cropbar {
 		position: fixed;
 		top: 54px;
-		left: 50%;
-		translate: -50% 0;
+		left: 0;
+		right: 0;
+		width: fit-content;
+		margin: 0 auto;
 		z-index: 6;
 		display: flex;
 		align-items: center;

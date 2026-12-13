@@ -56,14 +56,13 @@
 	.bands button {
 		position: relative;
 		flex: none;
-		width: 20px;
-		height: 20px;
-		aspect-ratio: 1;
-		padding: 0;
-		border-radius: 7px;
-		border: 0;
+		width: 26px;
+		height: 26px;
+		padding: 2px;
+		border-radius: 9px;
+		border: 2px solid transparent;
 		background: var(--c);
-		box-shadow: 0 0 0 2px transparent;
+		background-clip: content-box;
 		opacity: 0.75;
 	}
 	.bands button:hover {
@@ -71,16 +70,16 @@
 	}
 	.bands button[aria-checked='true'] {
 		opacity: 1;
-		box-shadow: 0 0 0 2px var(--bg-solid), 0 0 0 3.5px var(--ink);
+		border-color: var(--ink);
 	}
 	.bands button.touched::after {
 		content: '';
 		position: absolute;
 		left: 50%;
 		bottom: -7px;
-		width: 3px;
-		height: 3px;
-		margin-left: -1.5px;
+		width: 4px;
+		height: 4px;
+		margin-left: -2px;
 		border-radius: 50%;
 		background: var(--ink-2);
 	}

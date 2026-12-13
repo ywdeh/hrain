@@ -1,5 +1,4 @@
 <script lang="ts">
-	import '@fontsource-variable/instrument-sans/wdth.css';
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.png';
 	import type { LayoutProps } from './$types';
@@ -45,7 +44,7 @@
 		--rule: rgb(255 255 255 / 0.12);
 		--panel: #ececec;
 		--focus: rgb(255 255 255 / 0.55);
-		--font: 'Instrument Sans Variable', system-ui, sans-serif;
+		--font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
 		color-scheme: dark;
 	}
 	:global(html, body) {
@@ -55,8 +54,8 @@
 		background: var(--bg);
 		color: var(--ink);
 		font: 460 14.5px/1.45 var(--font);
-		font-stretch: 100%;
-		-webkit-font-smoothing: antialiased;
+		font-optical-sizing: auto;
+		text-rendering: optimizeLegibility;
 	}
 	:global(*, *::before, *::after) {
 		box-sizing: border-box;
@@ -68,8 +67,6 @@
 		color: inherit;
 		cursor: default;
 		transition:
-			background-color 0.12s ease-out,
-			color 0.12s ease-out,
 			opacity 0.12s ease-out,
 			box-shadow 0.12s ease-out;
 	}
@@ -93,6 +90,18 @@
 	}
 	:global([data-glass]) {
 		isolation: isolate;
+	}
+	:global(html.mica),
+	:global(html.mica body) {
+		background: linear-gradient(to bottom, transparent 42px, var(--bg) 42px);
+	}
+	:global(html.mica .titlebar) {
+		background: rgb(20 20 20 / 0.35);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+	:global(html.mica canvas.gl) {
+		clip-path: inset(42px 0 0 0);
 	}
 	:global([data-glass]::after) {
 		content: '';

@@ -1,6 +1,6 @@
 {
-  "version": "0.5.3",
-  "notes": "More snap spots for the side panel: top, middle and bottom of each side. Lock the loupe on one spot with K or the lock button. Slider values like +1.50 no longer get cut off. Icons stay centred when a button has keyboard focus.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1dETlBPWC9mWHF6S2pITjQ2bHRWVHdkSzJpdWJtK1RYN2VZL0lyazlSbGcxNlBjYWJYWjJvdUprbUFsVjFwL3pqbndqTjNxdFF6QTZ0T1N1UzVYSGdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkyNDE0CWZpbGU6SHJhaW4uZXhlCjZ3ZWUvR3F6QnF5ak5SK2szdGVYS0tEajFJSVl5Z2pUOXJ5S1kyR2tNd3VscEtkSXJRcEM1VHZ1RkN0cWRDT2hQRkpDQ2RxdWYveVVYQjlVTzYvd0NRPT0K",
+  "version": "0.5.4",
+  "notes": "Export moved out of the title bar: save as png or jpg from the hrain menu, or Ctrl+S. Fewer icons next to labels. Cleaner start screen.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1Q3QlVNSWt4SVJwQVhMVndXMGMrck5maFpwRHVabmRKZmdHZW8vMG9ORkhEUWVDcTNIdWpkdFkxd05MMjZ0TlBBcjJuVmZ1WjV5UXpoY0o3YjB6K0FjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkzMDc4CWZpbGU6SHJhaW4uZXhlCmdLb1k0V1VCNVBmd3paUmVXUnJDeElaY1UrM1hpYWZhRm1CSGh3Q1gwWFlYSmlsODR2YzFRdUJtSGpXU0xjaUxEblVQNG1zRFlwM0QyNzFjQmlEcENRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

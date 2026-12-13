@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { BUILT_IN, type UserPreset, type Look } from '#lib/grain/params.ts';
-	import { SwatchBook, Check, X, ChevronsUpDown } from '@lucide/svelte';
+	import { Check, X, ChevronsUpDown } from '@lucide/svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { motion, toast } from '#lib/toast.svelte.ts';
@@ -39,7 +39,6 @@
 
 <div class="presets" bind:this={root}>
 	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)} title="Presets">
-		<SwatchBook size={17} strokeWidth={1.6} />
 		<span>{current ?? 'Custom'}</span>
 		<ChevronsUpDown size={14} strokeWidth={1.9} class="caret" />
 	</button>

@@ -12,7 +12,7 @@
 <script lang="ts">
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { Eye, Check, Info } from '@lucide/svelte';
+	import { Check, Info } from '@lucide/svelte';
 	import { motion } from '#lib/toast.svelte.ts';
 
 	interface Props {
@@ -42,7 +42,6 @@
 
 <div class="view" bind:this={root}>
 	<button class="labelled" aria-haspopup="true" aria-expanded={open} aria-pressed={active} title="View options" onclick={() => (open = !open)}>
-		<Eye size={17} strokeWidth={1.9} />
 		<span>View</span>
 	</button>
 	{#if open}

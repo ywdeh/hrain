@@ -2,8 +2,8 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, RotateCcw, Dices, FolderOpen, Lock, LockOpen,
-		SquareSplitHorizontal, Crop as CropIcon, RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
+		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, Lock, LockOpen,
+		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
@@ -17,11 +17,9 @@
 	} from '#lib/grain/params.ts';
 	import { decode, save, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
 	import { prepareWindow, windowReady, systemMenu, isBrowserKey } from '#lib/native.svelte.ts';
-	import appMark from '#lib/assets/favicon.png';
 	import { loadRecent, storeRecent, addRecent, removeRecent, thumbnail, type Recent } from '#lib/recent.ts';
 	import Slider from '#lib/ui/Slider.svelte';
 	import Tint from '#lib/ui/Tint.svelte';
-	import ExportButton from '#lib/ui/ExportButton.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import CropOverlay from '#lib/ui/CropOverlay.svelte';
 	import Mixer from '#lib/ui/Mixer.svelte';
@@ -98,7 +96,6 @@
 	let format = $state<Format>('jpeg');
 	let quality = $state(95);
 	let exporting = $state(false);
-	let exportNote = $state('');
 
 	let confirm = $state<{ title: string; body: string; actions: Action[] } | null>(null);
 	let quitting = false;
@@ -728,7 +725,6 @@
 		zoom = d.zoom;
 		center = { ...d.center };
 		loupe = { ...d.loupe };
-		exportNote = '';
 		schedule(true);
 	}
 
@@ -958,7 +954,6 @@
 		const d = doc;
 		if (!renderer || !d || exporting) return false;
 		exporting = true;
-		exportNote = '';
 		try {
 			const snap = $state.snapshot(params) as GrainParams;
 			renderer.process(snap);
@@ -977,12 +972,10 @@
 			if (ok) {
 				d.baseline = JSON.stringify(snap);
 				docs = [...docs];
-				exportNote = 'Exported';
-				setTimeout(() => exportNote === 'Exported' && (exportNote = ''), 2500);
+				toast(`Saved as ${format === 'jpeg' ? 'JPG' : 'PNG'}`);
 			}
 			return ok;
 		} catch (err) {
-			exportNote = '';
 			toast(`Export failed. ${err instanceof Error ? err.message : String(err)}`, 'error');
 			return false;
 		} finally {
@@ -1286,10 +1279,8 @@
 				<p>Opening…</p>
 			{:else}
 				<div class="frame" class:hot={dropping} role="presentation" ondblclick={openDialog}>
-					<img class="mark" src={appMark} alt="" draggable="false" />
 					<h1>Drop photos to start</h1>
 					<button class="open" onclick={openDialog}>
-						<FolderOpen size={17} strokeWidth={1.9} />
 						Open photos
 						<kbd>Ctrl O</kbd>
 					</button>
@@ -1328,6 +1319,7 @@
 	onselect={activate}
 	onclose={requestClose}
 	onopen={openDialog}
+	exportFormat={format}
 	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >
 	{#if doc}
@@ -1337,7 +1329,6 @@
 			<button aria-pressed={zoom !== 'fit'} title="Actual size (Z)" onclick={() => zoomTo(1)}>{zoom === 'fit' ? '100%' : zoomLabel}</button>
 		</div>
 		<button class="labelled" aria-pressed={cropping} title="Crop (C)" onclick={() => (cropping ? applyCrop() : startCrop())}>
-			<CropIcon size={18} strokeWidth={1.9} />
 			<span>Crop</span>
 		</button>
 		<button
@@ -1348,11 +1339,8 @@
 			onpointerup={() => (comparing = false)}
 			onpointerleave={() => (comparing = false)}
 		>
-			<SquareSplitHorizontal size={18} strokeWidth={1.9} />
 			<span>Compare</span>
 		</button>
-		<span class="sep" aria-hidden="true"></span>
-		<ExportButton bind:format {quality} busy={exporting} done={exportNote === 'Exported'} disabled={!doc || exporting} onexport={exportImage} />
 	{/if}
 </TitleBar>
 
@@ -1452,7 +1440,6 @@
 
 {#snippet resetButton(id: Tab)}
 	<button class="ghost" disabled={!changedTabs.has(id)} onclick={() => resetTab(id)}>
-		<RotateCcw size={16} strokeWidth={1.9} />
 		Reset {tabs.find((t) => t.id === id)?.label.toLowerCase()}
 	</button>
 {/snippet}
@@ -1594,7 +1581,6 @@
 					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}
 						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, new random grain">
-							<Dices size={18} strokeWidth={1.9} />
 							New pattern
 						</button>
 					</div>
@@ -1653,32 +1639,13 @@
 		width: min(640px, 86vw);
 		aspect-ratio: 3 / 2;
 		max-height: 52vh;
-		border-radius: 22px;
+		border-radius: 16px;
 		border: var(--stroke) solid var(--line);
-		background:
-			radial-gradient(ellipse at 50% 45%, rgb(255 255 255 / 0.05), transparent 70%),
-			rgb(255 255 255 / 0.015);
-		overflow: hidden;
-		isolation: isolate;
-	}
-	.frame::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background-image: var(--noise);
-		background-size: 160px;
-		opacity: 0.07;
-		mix-blend-mode: screen;
+		background: rgb(255 255 255 / 0.02);
 	}
 	.frame.hot {
 		border-color: rgb(255 255 255 / 0.3);
-		background-color: rgb(255 255 255 / 0.04);
-	}
-	.mark {
-		width: 56px;
-		height: 56px;
-		margin-bottom: 4px;
+		background: rgb(255 255 255 / 0.04);
 	}
 	.frame h1 {
 		margin: 0 0 6px;

@@ -2,7 +2,7 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { Plus, X, RefreshCw, FolderOpen, Download } from '@lucide/svelte';
+	import { Plus, X } from '@lucide/svelte';
 	import avatar from '#lib/assets/hedwy.png';
 	import appIcon from '#lib/assets/favicon.png';
 	import { isTauri } from '#lib/io.ts';
@@ -21,9 +21,10 @@
 		onclose: (id: number) => void;
 		onopen: () => void;
 		onexport?: (format: 'png' | 'jpeg') => void;
+		exportFormat?: 'png' | 'jpeg';
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onexport, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onexport, exportFormat, children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -128,28 +129,25 @@
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
 				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onopen(); }}>
-					<FolderOpen size={16} strokeWidth={1.9} />
 					<span>Open photos</span>
 					<kbd class="host">Ctrl O</kbd>
 				</button>
 				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('png'); }}>
-					<Download size={16} strokeWidth={1.9} />
 					<span>Save as PNG</span>
+					{#if exportFormat === 'png'}<kbd class="host">Ctrl S</kbd>{/if}
 				</button>
 				<button role="menuitem" class="item" disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('jpeg'); }}>
-					<Download size={16} strokeWidth={1.9} />
 					<span>Save as JPG</span>
+					{#if exportFormat === 'jpeg'}<kbd class="host">Ctrl S</kbd>{/if}
 				</button>
 				<div class="rule" role="separator"></div>
 				{#if desktop}
 					{#if update}
 						<button role="menuitem" class="item strong" disabled={updating} title={update.notes} onclick={installUpdate}>
-							<RefreshCw size={16} strokeWidth={1.9} class={updating ? 'spin' : ''} />
 							<span>{updating ? 'Updating…' : `Update to ${update.version} and restart`}</span>
 						</button>
 					{:else}
 						<button role="menuitem" class="item" disabled={checking} onclick={() => check(true)}>
-							<RefreshCw size={16} strokeWidth={1.9} class={checking ? 'spin' : ''} />
 							<span>{checking ? 'Checking…' : 'Check for updates'}</span>
 						</button>
 					{/if}
@@ -327,14 +325,6 @@
 		margin-left: auto;
 		color: var(--ink-3);
 		font-size: 13px;
-	}
-	.item :global(.spin) {
-		animation: spin 0.9s linear infinite;
-	}
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
 	}
 	.tabs {
 		flex: 1;

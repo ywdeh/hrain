@@ -1,6 +1,6 @@
 {
-  "version": "0.6.3",
-  "notes": "Coloured slider tracks for white balance, vibrance, saturation and the colour mixer. Fewer outlines and more space between controls. Every blend mode for grain, light leak and glow. Slightly heavier text.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JkN1N5V0JWc3p1Ky93bXpqY05vU0F3TVZUOUJCZU1tOEhZaVBHQVVWN0xTL0VNSHl2akRXa2ZDNExDdG1ReVdLcklLUmp0R3J5M3VLYy8vbjdzUndrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk3MDgyCWZpbGU6SHJhaW4uZXhlClJqTzJtUElOTWc3OUFtbGhqKzZaV2ZiUFMwb2R0REhNTUNtM0plTDY2ZTlKYklSRFhyVlRMbjNQd3FOWDMyQTZCMTlyNWRPYm9JcVVCdFpzcVF2MUFnPT0K",
+  "version": "0.6.4",
+  "notes": "Bigger, tighter colour swatches in the mixer, selected on a tinted plate. Quieter reset button. Blend modes preview on hover. Softer focus rings.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JQZjl4QUxmWFA2Tko1M3ZVdkU0K2p4UWpxeDB0MUN5UEdWRnNSOWJuaEJ3Ym43NkU2R3djVGZNaW05TFE5dVRCZFJuaGZ5SXhXckZCQ3NzYm9kUGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk3NzkyCWZpbGU6SHJhaW4uZXhlCkVvSFhBUHZLTThUcENRc1RDLzJYTXNSakVtbEZxRWIyRnFZUFd6STluQkR5TVliT3c2TVYzU0d1aTVIWVRCbHpEZGo5ekk2bXM0SUNaZEpUeTc0dkJ3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

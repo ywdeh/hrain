@@ -17,8 +17,9 @@
 	interface Props {
 		value: number;
 		label?: string;
+		onpreview?: (v: number | null) => void;
 	}
-	let { value = $bindable(), label = 'Blend' }: Props = $props();
+	let { value = $bindable(), label = 'Blend', onpreview }: Props = $props();
 
 	let open = $state(false);
 	let trigger: HTMLButtonElement;
@@ -45,9 +46,11 @@
 	}
 	function close(refocus = false) {
 		open = false;
+		onpreview?.(null);
 		if (refocus) trigger.focus();
 	}
 	function pick(i: number) {
+		onpreview?.(null);
 		value = i;
 		close(true);
 	}
@@ -89,6 +92,8 @@
 		bind:this={pop}
 		class="pop"
 		role="menu"
+		tabindex="-1"
+		onpointerleave={() => onpreview?.(null)}
 		data-glass
 		style="left: {place.left}px; {place.up ? 'bottom' : 'top'}: {place.top}px; max-height: {place.max}px"
 	>
@@ -96,7 +101,7 @@
 			{#if g}<div class="rule" role="separator"></div>{/if}
 			{#each group as name}
 				{@const i = BLEND_MODES.indexOf(name)}
-				<button role="menuitemradio" aria-checked={value === i} onclick={() => pick(i)}>
+				<button role="menuitemradio" aria-checked={value === i} onclick={() => pick(i)} onpointerenter={() => onpreview?.(i)} onfocus={() => onpreview?.(i)}>
 					<span class="tick">{#if value === i}<Check size={14} strokeWidth={2} />{/if}</span>
 					<span>{name}</span>
 				</button>
@@ -140,7 +145,7 @@
 	}
 	.pick:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 1px;
+		outline-offset: 0;
 	}
 	.pop {
 		position: fixed;

@@ -43,7 +43,7 @@
 				onpointerleave={() => (hover = null)}
 				onfocus={() => (hover = i)}
 				onblur={() => (hover = null)}
-			></button>
+			><span class="chip"></span></button>
 		{/each}
 		<button
 			class="pick"
@@ -66,7 +66,7 @@
 		grid-column: span 2;
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: 2px;
 		min-height: 55px;
 	}
 	:global(.dock.vertical) .bands {
@@ -74,53 +74,64 @@
 	}
 	.bands button:not(.pick) {
 		position: relative;
-		flex: none;
-		width: 26px;
-		height: 26px;
-		padding: 2px;
-		border-radius: 9px;
-		border: 2px solid transparent;
-		background: var(--c);
-		background-clip: content-box;
-		opacity: 0.75;
-	}
-	.bands button:not(.pick):hover {
-		opacity: 1;
-	}
-	.pick {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 30px;
-		height: 30px;
-		margin-left: auto;
-		padding: 0;
+		flex: 1 1 0;
+		min-width: 0;
+		height: 38px;
+		padding: 3px;
 		border: 0;
-		border-radius: 9px;
+		border-radius: 12px;
 		background: none;
-		color: var(--ink-2);
+		transition: background-color 0.12s ease-out;
 	}
-	.pick:hover {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.06);
+	.chip {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: 9px;
+		background: var(--c);
+		opacity: 0.7;
+		transition: opacity 0.12s ease-out;
 	}
-	.pick[aria-pressed='true'] {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.12);
-	}
-	.bands button[aria-checked='true'] {
+	.bands button:not(.pick):hover .chip,
+	.bands button[aria-checked='true'] .chip,
+	.bands button:not(.pick):focus-visible .chip {
 		opacity: 1;
-		border-color: var(--ink);
+	}
+	.bands button[aria-checked='true'],
+	.bands button:not(.pick):focus-visible {
+		outline: none;
+		background: color-mix(in srgb, var(--c) 30%, transparent);
 	}
 	.bands button.touched::after {
 		content: '';
 		position: absolute;
 		left: 50%;
-		bottom: -7px;
+		bottom: -5px;
 		width: 4px;
 		height: 4px;
 		margin-left: -2px;
 		border-radius: 50%;
-		background: var(--ink-2);
+		background: var(--c);
+	}
+	.pick {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 32px;
+		height: 32px;
+		margin-left: 6px;
+		padding: 0;
+		border: 0;
+		border-radius: 10px;
+		background: rgb(255 255 255 / 0.05);
+		color: var(--ink-2);
+	}
+	.pick:hover {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.1);
+	}
+	.pick[aria-pressed='true'] {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.16);
 	}
 </style>

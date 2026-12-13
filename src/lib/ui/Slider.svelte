@@ -186,19 +186,22 @@
 	.reset {
 		position: absolute;
 		right: 100%;
-		top: 50%;
-		margin-right: 6px;
-		padding: 2px 7px;
+		top: 0;
+		bottom: 0;
+		display: flex;
+		align-items: center;
+		margin-right: 4px;
+		padding: 0 6px;
 		border: 0;
 		border-radius: 6px;
-		background: rgb(255 255 255 / 0.06);
-		color: var(--ink-2);
+		background: none;
+		color: var(--ink-3);
 		font: inherit;
 		font-size: 13px;
-		font-weight: 500;
-		font-variation-settings: 'wght' 500;
+		line-height: inherit;
+		font-weight: 480;
+		font-variation-settings: 'wght' 480;
 		white-space: nowrap;
-		transform: translateY(-50%);
 		opacity: 0;
 		transition:
 			opacity 0.12s ease-out,
@@ -211,11 +214,11 @@
 	}
 	.reset:hover {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.12);
+		background: rgb(255 255 255 / 0.08);
 	}
 	.reset:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 1px;
+		outline-offset: 0;
 	}
 	.num input {
 		width: 4ch;

@@ -43,7 +43,7 @@
 		--ink-3: #767676;
 		--rule: rgb(255 255 255 / 0.08);
 		--panel: #ececec;
-		--focus: rgb(255 255 255 / 0.55);
+		--focus: rgb(255 255 255 / 0.32);
 		--font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
 		color-scheme: dark;
 	}
@@ -128,7 +128,7 @@
 	}
 	:global(:focus-visible) {
 		outline: 2px solid var(--focus);
-		outline-offset: 2px;
+		outline-offset: 0;
 	}
 	:global(:focus:not(:focus-visible)) {
 		outline: none;

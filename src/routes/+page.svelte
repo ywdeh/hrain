@@ -507,6 +507,12 @@
 		center = { x: r.x + r.w / 2 - dx / z, y: r.y + r.h / 2 - dy / z };
 	}
 
+	let blendPreview = $state<{ key: 'grainMode' | 'leakMode' | 'glowMode'; v: number } | null>(null);
+	$effect(() => {
+		void blendPreview;
+		schedule(true);
+	});
+
 	function schedule(process = false) {
 		needProcess ||= process;
 		if (!frame) frame = requestAnimationFrame(render);
@@ -533,7 +539,7 @@
 		}
 		renderer.crop = cropping ? null : [...params.crop];
 		if (needProcess) {
-			renderer.process($state.snapshot(params));
+			renderer.process(blendPreview ? { ...$state.snapshot(params), [blendPreview.key]: blendPreview.v } : $state.snapshot(params));
 			needProcess = false;
 			needHist = true;
 		}
@@ -1650,11 +1656,11 @@
 						<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
 						<Slider label="Size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far bloom and halation spread" />
 						<Slider label="Threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
-						<Blend bind:value={params.glowMode} />
+						<Blend bind:value={params.glowMode} onpreview={(v) => (blendPreview = v === null ? null : { key: 'glowMode', v })} />
 					{:else if sub.glow === 'leak'}
 						<Slider label="Amount" bind:value={params.leak} min={0} max={100} reset={0} hint="Warm light bleeding in from the edge" />
 						<Slider label="Position" bind:value={params.leakPosition} min={0} max={100} reset={12} hint="Where around the frame the leak comes from" />
-						<Blend bind:value={params.leakMode} />
+						<Blend bind:value={params.leakMode} onpreview={(v) => (blendPreview = v === null ? null : { key: 'leakMode', v })} />
 					{:else}
 						<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
 						<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
@@ -1678,7 +1684,7 @@
 					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} hint="How strong the grain is in dark areas" />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
-					<Blend bind:value={params.grainMode} />
+					<Blend bind:value={params.grainMode} onpreview={(v) => (blendPreview = v === null ? null : { key: 'grainMode', v })} />
 					{/if}
 					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}
@@ -2247,7 +2253,7 @@
 	}
 	.labelled:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 1px;
+		outline-offset: 0;
 	}
 	.icon {
 		display: grid;
@@ -2301,7 +2307,7 @@
 	.tabs button:focus-visible,
 	.seg button:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 1px;
+		outline-offset: 0;
 	}
 	.cropbar {
 		position: fixed;

@@ -188,7 +188,7 @@
 		</div>
 		<div class="swatches">
 			{#each SUGGESTED as c}
-				<button class="pick" class:on={c === color.toLowerCase()} style="--c: {c}" aria-label="Use {c}" onclick={() => { color = c; sync(); }}></button>
+				<button class="pick" class:on={c === color.toLowerCase()} style="--c: {c}" aria-label="Use {c}" onclick={() => { color = c; sync(); }}><span></span></button>
 			{/each}
 		</div>
 		<label class="hex">
@@ -225,7 +225,7 @@
 	}
 	.swatch:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 2px;
+		outline-offset: 0;
 	}
 	.picker {
 		position: fixed;
@@ -301,31 +301,35 @@
 	.field:focus-visible,
 	.hue:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 2px;
+		outline-offset: 0;
 	}
 	.swatches {
 		display: grid;
 		grid-template-columns: repeat(8, 1fr);
-		gap: 6px;
+		gap: 2px;
 	}
 	.pick {
 		aspect-ratio: 1;
-		padding: 2px;
-		border: 2px solid transparent;
+		padding: 3px;
+		border: 0;
+		border-radius: 12px;
+		background: none;
+	}
+	.pick span {
+		display: block;
+		width: 100%;
+		height: 100%;
 		border-radius: 9px;
 		background: var(--c);
-		background-clip: content-box;
 		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
 	}
-	.pick:hover {
+	.pick:hover span {
 		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
 	}
-	.pick.on {
-		border-color: #e8e8e8;
-	}
+	.pick.on,
 	.pick:focus-visible {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
+		outline: none;
+		background: color-mix(in srgb, var(--c) 30%, transparent);
 	}
 	.hex {
 		display: flex;

@@ -178,6 +178,6 @@
 	button:focus-visible,
 	input:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 2px;
+		outline-offset: 0;
 	}
 </style>

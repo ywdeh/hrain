@@ -101,7 +101,7 @@
 	}
 	button:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 2px;
+		outline-offset: 0;
 	}
 	.danger {
 		color: #f2a99a;

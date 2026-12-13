@@ -319,7 +319,6 @@
 		flex: none;
 		border-radius: 50%;
 		corner-shape: round;
-		box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
 	}
 	.rule {
 		height: 2px;

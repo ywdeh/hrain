@@ -1872,7 +1872,6 @@
 		display: grid;
 		place-items: center;
 		background: rgb(10 10 10 / 0.45);
-		box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.25);
 		pointer-events: none;
 		z-index: 30;
 	}
@@ -2039,7 +2038,6 @@
 		border-radius: 20px;
 		border: 1px solid rgb(255 255 255 / 0.4);
 		background: rgb(255 255 255 / 0.07);
-		box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.03);
 		pointer-events: none;
 		transition:
 			top 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -2282,10 +2280,12 @@
 	.fx-seg {
 		display: flex;
 		grid-column: 1 / -1;
+		width: min(100%, 420px);
 	}
 	.fx-seg button {
 		position: relative;
-		flex: auto;
+		flex: 1 1 0;
+		min-width: 0;
 		padding: 0 12px;
 		height: 30px;
 		font-size: 14px;

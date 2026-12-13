@@ -146,7 +146,7 @@
 	aria-haspopup="dialog"
 	aria-expanded={open}
 	onclick={toggle}
-></button>
+><span></span></button>
 
 {#if open}
 	<div
@@ -208,24 +208,26 @@
 <style>
 	.swatch {
 		flex: none;
-		width: 22px;
-		height: 22px;
-		padding: 0;
+		width: 28px;
+		height: 28px;
+		padding: 3px;
 		border: 0;
-		border-radius: 8px;
+		border-radius: 10px;
+		background: none;
+		transition: background-color 0.12s ease-out;
+	}
+	.swatch span {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: 7px;
 		background: var(--c);
-		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
-		transition: box-shadow 0.12s ease-out;
 	}
 	.swatch:hover,
+	.swatch:focus-visible,
 	.swatch[aria-expanded='true'] {
-		box-shadow:
-			inset 0 0 0 1px rgb(255 255 255 / 0.3),
-			0 0 0 3px rgb(255 255 255 / 0.1);
-	}
-	.swatch:focus-visible {
-		outline: 2px solid var(--focus);
-		outline-offset: 0;
+		outline: none;
+		background: color-mix(in srgb, var(--c) 30%, transparent);
 	}
 	.picker {
 		position: fixed;
@@ -293,8 +295,8 @@
 		width: 18px;
 		height: 18px;
 		margin: -9px 0 0 -9px;
-		border-radius: 6px;
-		background: #f4f4f4;
+		border-radius: 8px;
+		background: #dcdcdc;
 		box-shadow: 0 1px 5px rgb(0 0 0 / 0.45);
 		pointer-events: none;
 	}
@@ -344,8 +346,7 @@
 		flex: none;
 		width: 20px;
 		height: 20px;
-		border-radius: 5px;
-		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+		border-radius: 6px;
 	}
 	.hex input {
 		flex: 1;
@@ -362,6 +363,6 @@
 		outline: none;
 	}
 	.hex:focus-within {
-		box-shadow: inset 0 0 0 1px var(--focus);
+		background: rgb(255 255 255 / 0.1);
 	}
 </style>

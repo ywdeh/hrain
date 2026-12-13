@@ -60,10 +60,16 @@
 
 <style>
 	.mixer {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+		gap: 28px 40px;
+	}
+	:global(.dock.vertical) .mixer {
 		display: contents;
 	}
 	.bands {
-		grid-column: span 2;
+		grid-column: 1 / -1;
 		display: flex;
 		align-items: center;
 		gap: 2px;

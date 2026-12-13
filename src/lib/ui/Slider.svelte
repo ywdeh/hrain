@@ -135,7 +135,7 @@
 			type="text"
 			inputmode="decimal"
 			aria-label="{label} value"
-			style:width="{chars + 0.6}ch"
+			style:width="calc({chars + 0.6}ch + 8px)"
 			value={(value > 0 && min < 0 ? '+' : '') + value.toFixed(digits)}
 			onchange={commit}
 			onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
@@ -228,8 +228,9 @@
 		font: inherit;
 		font-variant-numeric: tabular-nums;
 		color: inherit;
-		padding: 0;
-		border-radius: 5px;
+		padding: 0 4px;
+		margin: 0 -4px;
+		border-radius: 6px;
 		caret-color: var(--ink);
 		transition:
 			background-color 0.12s ease-out,
@@ -237,13 +238,11 @@
 	}
 	.num input:hover {
 		background: rgb(255 255 255 / 0.05);
-		box-shadow: 0 0 0 3px rgb(255 255 255 / 0.05);
 	}
 	.num input:focus {
 		outline: none;
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.1);
-		box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
 	}
 	.range {
 		--h: 14px;

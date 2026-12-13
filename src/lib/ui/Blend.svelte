@@ -112,25 +112,21 @@
 
 <style>
 	.blend {
-		grid-column: span 2;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		min-height: 40px;
-	}
-	:global(.dock.vertical) .blend {
-		grid-column: 1 / -1;
+		display: grid;
+		gap: 8px;
+		align-content: start;
 	}
 	.label {
 		color: var(--ink);
-		font-weight: 500;
-		font-variation-settings: 'wght' 500;
+		font-weight: 520;
+		font-variation-settings: 'wght' 520;
 	}
 	.pick {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
+		justify-content: space-between;
+		width: 100%;
 		height: 30px;
 		padding: 0 8px 0 12px;
 		border: 0;

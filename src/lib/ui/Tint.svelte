@@ -16,6 +16,7 @@
 	<ColorPicker bind:color {label} />
 	<Slider
 		{label}
+		track="linear-gradient(to right, #6f6f6f, {color})"
 		bind:value={amount}
 		min={0}
 		max={100}
@@ -27,10 +28,13 @@
 </div>
 
 <style>
+	.tint :global(button.swatch) {
+		margin-bottom: -3px;
+	}
 	.tint {
 		display: grid;
-		grid-template-columns: 22px 1fr;
-		column-gap: 10px;
+		grid-template-columns: 28px 1fr;
+		column-gap: 8px;
 		align-items: end;
 	}
 </style>

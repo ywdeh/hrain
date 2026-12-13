@@ -125,7 +125,7 @@
 	data-glass={native.mica ? undefined : ''}
 >
 	<div class="appmenu" bind:this={menuRoot}>
-		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain</button>
+		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain{#if update}<i class="dot" aria-label="Update available"></i>{/if}</button>
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
@@ -192,15 +192,6 @@
 
 	{#if children}
 		<div class="tools">{@render children()}</div>
-	{/if}
-
-	{#if update}
-		<button
-			class="update"
-			onclick={installUpdate}
-			disabled={updating}
-			title={updateError || update.notes || `Download ${update.version} and restart`}
-		>{updateError ? 'Update failed, retry' : updating ? 'Updating…' : `Update to ${update.version}`}</button>
 	{/if}
 
 	{#if desktop}
@@ -436,21 +427,12 @@
 		gap: 6px;
 		padding-right: 8px;
 	}
-	.update {
-		align-self: center;
-		margin-right: 10px;
-		border: 0;
-		border-radius: 999px;
-		padding: 5px 14px;
-		background: var(--ink);
-		color: #161616;
-		font-size: 13px;
-		font-weight: 600;
-		font-variation-settings: 'wght' 600;
-		white-space: nowrap;
-	}
-	.update:disabled {
-		opacity: 0.6;
+	.dot {
+		width: 7px;
+		height: 7px;
+		margin: -8px 0 0 -2px;
+		border-radius: 50%;
+		background: #e5534b;
 	}
 	.win {
 		display: flex;

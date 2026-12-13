@@ -13,9 +13,8 @@ npx tauri build --target x86_64-pc-windows-gnu --no-bundle
 
 rm -rf "$OUT" && mkdir -p "$OUT/Hrain"
 cp "$REL/hrain.exe" "$OUT/Hrain.exe"
-cp "$REL/hrain.exe" "$OUT/Hrain/Hrain.exe"
+cp "$REL/hrain.exe" "$OUT/Hrain/hrain-core.exe"
 cp "$REL/WebView2Loader.dll" "$OUT/Hrain/"
-printf "Hrain (portable)\r\n\r\nDouble-click Hrain.exe. Keep WebView2Loader.dll next to it.\r\nNothing is installed. To remove it, delete this folder.\r\nThe app updates itself when a new version is published.\r\n" > "$OUT/Hrain/README.txt"
 (cd "$OUT" && zip -qr "Hrain-$VERSION-portable-win64.zip" Hrain && rm -rf Hrain)
 
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$HRAIN_KEY")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \

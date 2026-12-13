@@ -371,6 +371,8 @@
 		{ label: '3:2', r: [3, 2] },
 		{ label: '16:9', r: [16, 9] }
 	];
+	let cropArmed = $state(false);
+	const isFull = (c: number[]) => c.join() === '0,0,1,1';
 	let cropChoice = $state('Free');
 	let cropTall = $state(false);
 	let ratioW = $state('');
@@ -413,6 +415,17 @@
 			cropRatio = null;
 			ratioW = '';
 			ratioH = '';
+			cropArmed = !isFull(cropDraft);
+			return;
+		}
+		cropArmed = true;
+		if (label === 'Original' && doc) {
+			const natural = doc.height > doc.width;
+			const big = Math.round((Math.max(doc.width, doc.height) / Math.min(doc.width, doc.height)) * 100) / 100;
+			[ratioW, ratioH] = tall ? ['1', trim(big)] : [trim(big), '1'];
+			cropRatio = tall === natural ? doc.width / doc.height : doc.height / doc.width;
+			if (tall === natural) cropDraft = [0, 0, 1, 1];
+			else fitRatio(cropRatio);
 			return;
 		}
 		ratioW = trim(s[0]);
@@ -421,6 +434,12 @@
 		fitRatio(cropRatio);
 	}
 	function flipCrop() {
+		if (cropChoice === 'Original') {
+			const from = [...cropDraft];
+			chooseRatio('Original', !cropTall);
+			flipMemo = { from, to: [...cropDraft] };
+			return;
+		}
 		const memo = flipMemo;
 		const from = [...cropDraft];
 		if (cropChoice === 'Custom') [ratioW, ratioH] = [ratioH, ratioW];
@@ -441,6 +460,7 @@
 		if (!w || !h) return;
 		ratioBase ??= [...cropDraft];
 		flipMemo = null;
+		cropArmed = true;
 		cropChoice = 'Custom';
 		cropTall = h > w;
 		cropRatio = w / h;
@@ -455,6 +475,7 @@
 	function startCrop() {
 		if (!doc) return;
 		cropDraft = [...params.crop];
+		cropArmed = !isFull(params.crop);
 		cropChoice = 'Free';
 		cropRatio = null;
 		cropTall = doc.height > doc.width;
@@ -478,6 +499,7 @@
 	}
 	function resetCrop() {
 		cropDraft = [0, 0, 1, 1];
+		cropArmed = false;
 		cropChoice = 'Free';
 		cropRatio = null;
 		ratioW = '';
@@ -1470,27 +1492,27 @@
 {/if}
 
 {#if doc && cropping}
-	<CropOverlay rect={cropRect} imgW={doc.width} imgH={doc.height} bind:crop={cropDraft} ratio={cropRatio} />
+	<CropOverlay rect={cropRect} imgW={doc.width} imgH={doc.height} bind:crop={cropDraft} ratio={cropRatio} bind:armed={cropArmed} />
 	<div class="cropbar" data-glass role="toolbar" aria-label="Crop" transition:fly={{ y: -6, duration: motion(140), easing: cubicOut }}>
 		<div class="seg" role="group" aria-label="Aspect ratio">
 			{#each RATIOS as o}
 				<button aria-pressed={cropChoice === o.label} onclick={() => chooseRatio(o.label)}>{o.label}</button>
 			{/each}
 		</div>
-		<div class="ratio" class:on={cropChoice === 'Custom'}>
+		<div class="ratio" class:on={cropChoice === 'Custom'} role="group" aria-label="Custom ratio">
 			<input aria-label="Ratio width" inputmode="decimal" placeholder="W" bind:value={ratioW} oninput={typeRatio} onfocus={() => (ratioBase = null)} onkeydown={ratioKey} />
-			<span aria-hidden="true">:</span>
+			<span class="colon" aria-hidden="true">:</span>
 			<input aria-label="Ratio height" inputmode="decimal" placeholder="H" bind:value={ratioH} oninput={typeRatio} onfocus={() => (ratioBase = null)} onkeydown={ratioKey} />
+			<button
+				class="flip"
+				disabled={cropRatio === null || cropRatio === 1}
+				aria-label={cropTall ? 'Make landscape' : 'Make portrait'}
+				title={cropTall ? 'Landscape' : 'Portrait'}
+				onclick={flipCrop}
+			>
+				{#if cropTall}<RectangleVertical size={16} strokeWidth={1.9} />{:else}<RectangleHorizontal size={16} strokeWidth={1.9} />{/if}
+			</button>
 		</div>
-		<button
-			class="icon"
-			disabled={cropRatio === null || cropRatio === 1}
-			aria-label={cropTall ? 'Make landscape' : 'Make portrait'}
-			title={cropTall ? 'Landscape' : 'Portrait'}
-			onclick={flipCrop}
-		>
-			{#if cropTall}<RectangleVertical size={18} strokeWidth={1.9} />{:else}<RectangleHorizontal size={18} strokeWidth={1.9} />{/if}
-		</button>
 		<span class="sep" aria-hidden="true"></span>
 		<button class="labelled" onclick={resetCrop} disabled={cropDraft.join() === '0,0,1,1'}>Reset</button>
 		<button class="labelled" title="Cancel (Esc)" onclick={cancelCrop}>Cancel</button>
@@ -1750,15 +1772,17 @@
 		display: grid;
 		gap: 0;
 		width: 248px;
-		padding: 8px;
-		border: var(--stroke) solid var(--line);
-		border-radius: 18px;
-		background: rgb(255 255 255 / 0.02);
+		padding: 10px;
+		border: 0;
+		border-radius: 20px;
+		background: rgb(255 255 255 / 0.035);
 		color: var(--ink-2);
 		text-align: left;
+		transition: background-color 0.12s ease-out;
 	}
-	.tile:hover {
-		border-color: rgb(255 255 255 / 0.16);
+	.tile:hover,
+	.tile:focus-visible {
+		background: rgb(255 255 255 / 0.08);
 		color: var(--ink);
 	}
 	.swatch {
@@ -1800,8 +1824,8 @@
 	.recents {
 		display: grid;
 		grid-template-columns: repeat(6, 1fr);
-		gap: 8px;
-		width: 512px;
+		gap: 2px;
+		width: 498px;
 		margin: -12px 0 0;
 		padding: 0;
 		list-style: none;
@@ -1813,17 +1837,24 @@
 		display: block;
 		width: 100%;
 		aspect-ratio: 4 / 3;
-		padding: 0;
+		padding: 3px;
 		border: 0;
-		border-radius: 8px;
-		overflow: hidden;
-		background: #262626;
+		border-radius: 11px;
+		background: none;
+		transition: background-color 0.12s ease-out;
+	}
+	.rthumb:hover,
+	.rthumb:focus-visible {
+		outline: none;
+		background: rgb(255 255 255 / 0.08);
 	}
 	.rthumb img {
 		display: block;
 		width: 100%;
 		height: 100%;
+		border-radius: 8px;
 		object-fit: cover;
+		background: #262626;
 		opacity: 0.7;
 	}
 	.rthumb:hover img,
@@ -1832,8 +1863,8 @@
 	}
 	.rx {
 		position: absolute;
-		top: 4px;
-		right: 4px;
+		top: 7px;
+		right: 7px;
 		display: grid;
 		place-items: center;
 		width: 18px;
@@ -2346,22 +2377,34 @@
 	.ratio {
 		display: flex;
 		align-items: center;
+		gap: 0;
 		height: 30px;
 		padding: 0 3px;
 		border-radius: 9px;
 		background: rgb(255 255 255 / 0.055);
-		color: var(--ink-2);
+		color: var(--ink-3);
 	}
 	.ratio input {
-		width: 46px;
+		flex: none;
+		width: 38px;
 		height: 24px;
+		padding: 0;
 		border: 0;
 		border-radius: 6px;
 		background: none;
 		text-align: center;
 		color: var(--ink-2);
+		font: inherit;
 		font-variant-numeric: tabular-nums;
 		outline: none;
+	}
+	.ratio input::placeholder {
+		color: var(--ink-3);
+	}
+	.ratio .colon {
+		flex: none;
+		width: 8px;
+		text-align: center;
 	}
 	.ratio input:hover {
 		background: rgb(255 255 255 / 0.06);
@@ -2372,6 +2415,26 @@
 	}
 	.ratio.on input {
 		color: var(--ink);
+	}
+	.ratio .flip {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 24px;
+		margin-left: 3px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: var(--ink-2);
+	}
+	.ratio .flip:hover:not(:disabled) {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.08);
+	}
+	.ratio .flip:disabled {
+		opacity: 0.35;
 	}
 	.done {
 		height: 30px;

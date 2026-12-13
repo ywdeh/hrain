@@ -1,6 +1,6 @@
 {
-  "version": "0.6.5",
-  "notes": "Toning rows redone with tinted tracks and a plate behind the colour swatch. Mixer, blend and effect groups laid out on a grid for the top and bottom dock. Old rings and halos removed.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1h4Ynp0aXUwa201bnpxSURLaXp1NndMK3VicE1SZ2Jzc0QzejBnUWVTaUkvVFJkcGg3S3kzaWk4WTU1YWY5UHc3aXdwODVnM0p0RFJJNDl0Z2Q2QkFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk4NTI4CWZpbGU6SHJhaW4uZXhlCmI1ai9lYWd5aHZ1OXhTNFd2dnBrR25aUEthNXR4LzdtNmIzSWhzeS8xNlFmRjFzZ241dzlzNzdpMFhsbENHaTN3RlVGRVd1WUl5dklzV1hBZ2c3K0NRPT0K",
+  "version": "0.6.6",
+  "notes": "Update notice is now a red dot beside hrain. Panels 96 percent opaque. Crop: free draws a selection on drag, original starts full frame, tidier ratio field. Start screen as plates, recents line up with the pictures. The portable folder holds hrain-core.exe and a hrain shortcut.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2FzaVFMR2g1bUVqbHRadDcyZ0VMM3pwb016clJEY0NuUFhwSHl2SjJtN0FwU0thQWxTYmZrTUptK2tNZzllOGNQQTlOUVg1YXlHNG00elQrSG0waHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk5MjYwCWZpbGU6SHJhaW4uZXhlCndkbmI1UzgyWWhRTWNIN2tjZVF1dGVNdTNsZjhyT0RBU2ZkUVVWUE9SZlZmOUMvQWV0TjFPc3U0WGZkdmZaSDVVZE5FcU1LZFFPaFhOSmNUZysyV0JnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

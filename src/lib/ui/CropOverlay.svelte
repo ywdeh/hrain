@@ -5,8 +5,9 @@
 		imgH: number;
 		crop: number[];
 		ratio: number | null;
+		armed: boolean;
 	}
-	let { rect, imgW, imgH, crop = $bindable(), ratio }: Props = $props();
+	let { rect, imgW, imgH, crop = $bindable(), ratio, armed = $bindable() }: Props = $props();
 
 	type Handle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 	const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -48,6 +49,40 @@
 		el.addEventListener('pointerup', up);
 		el.addEventListener('pointercancel', up);
 	}
+
+	function draw(e: PointerEvent) {
+		if (e.button !== 0 || ratio) return;
+		e.preventDefault();
+		const el = e.currentTarget as HTMLElement;
+		el.setPointerCapture(e.pointerId);
+		const ax = clamp((e.clientX - rect.left) / scale, 0, imgW);
+		const ay = clamp((e.clientY - rect.top) / scale, 0, imgH);
+		const min = Math.max(16, 40 / scale);
+		const move = (ev: PointerEvent) => {
+			const bx = clamp((ev.clientX - rect.left) / scale, 0, imgW);
+			const by = clamp((ev.clientY - rect.top) / scale, 0, imgH);
+			if (!armed && Math.hypot(bx - ax, by - ay) * scale < 4) return;
+			const l = Math.min(ax, bx);
+			const t = Math.min(ay, by);
+			const w = Math.max(min, Math.abs(bx - ax));
+			const h = Math.max(min, Math.abs(by - ay));
+			const x = clamp(l, 0, imgW - w);
+			const y = clamp(t, 0, imgH - h);
+			crop = [x / imgW, y / imgH, w / imgW, h / imgH];
+			armed = true;
+			drawing = true;
+		};
+		const up = () => {
+			drawing = false;
+			el.removeEventListener('pointermove', move);
+			el.removeEventListener('pointerup', up);
+			el.removeEventListener('pointercancel', up);
+		};
+		el.addEventListener('pointermove', move);
+		el.addEventListener('pointerup', up);
+		el.addEventListener('pointercancel', up);
+	}
+	let drawing = $state(false);
 
 	type Box = { x: number; y: number; w: number; h: number };
 	const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -102,13 +137,22 @@
 </script>
 
 <div class="crop" aria-hidden="true">
+	{#if !ratio}
+		<div
+			class="draw"
+			style="left: {rect.left}px; top: {rect.top}px; width: {rect.width}px; height: {rect.height}px"
+			onpointerdown={draw}
+			role="presentation"
+		></div>
+	{/if}
+	{#if armed}
 	<div class="shade" style="left: {rect.left}px; top: {rect.top}px; width: {rect.width}px; height: {box.top - rect.top}px"></div>
 	<div class="shade" style="left: {rect.left}px; top: {box.top + box.height}px; width: {rect.width}px; height: {rect.top + rect.height - box.top - box.height}px"></div>
 	<div class="shade" style="left: {rect.left}px; top: {box.top}px; width: {box.left - rect.left}px; height: {box.height}px"></div>
 	<div class="shade" style="left: {box.left + box.width}px; top: {box.top}px; width: {rect.left + rect.width - box.left - box.width}px; height: {box.height}px"></div>
 	<div
 		class="box"
-		class:busy={active !== null}
+		class:busy={active !== null || drawing}
 		style="left: {box.left}px; top: {box.top}px; width: {box.width}px; height: {box.height}px"
 		onpointerdown={(e) => start(e, 'move')}
 		role="presentation"
@@ -118,6 +162,7 @@
 			<span class="handle {h}" onpointerdown={(e) => start(e, h)} role="presentation"></span>
 		{/each}
 	</div>
+	{/if}
 </div>
 
 <style>
@@ -125,6 +170,12 @@
 		position: fixed;
 		inset: 0;
 		pointer-events: none;
+	}
+	.draw {
+		position: absolute;
+		pointer-events: auto;
+		cursor: crosshair;
+		touch-action: none;
 	}
 	.shade {
 		position: absolute;

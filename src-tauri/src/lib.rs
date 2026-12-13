@@ -148,6 +148,25 @@ fn window_ready(window: tauri::WebviewWindow) {
     }
 }
 
+#[cfg(windows)]
+fn ensure_shortcut() {
+    use std::os::windows::process::CommandExt;
+    let Ok(exe) = std::env::current_exe() else { return };
+    let Some(dir) = exe.parent() else { return };
+    let q = |p: &std::path::Path| p.to_string_lossy().replace('\'', "''");
+    let link = dir.join("hrain.lnk");
+    let script = format!(
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{link}');if($s.TargetPath -ne '{exe}'){{$s.TargetPath='{exe}';$s.WorkingDirectory='{dir}';$s.IconLocation='{exe},0';$s.Save()}}",
+        link = q(&link),
+        exe = q(&exe),
+        dir = q(dir)
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+        .creation_flags(0x0800_0000)
+        .spawn();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(windows)]
@@ -171,6 +190,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            #[cfg(windows)]
+            std::thread::spawn(ensure_shortcut);
             if let Some(w) = app.get_webview_window("main") {
                 native::tune_webview(&w);
                 if native::is_win11() {

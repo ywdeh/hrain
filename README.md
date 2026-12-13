@@ -24,6 +24,7 @@ Unzip and run `Hrain.exe`. It updates itself.
 | Hold `\` | Show the original |
 | Scroll | Zoom |
 | `L` | Loupe |
+| `K` | Lock the loupe on its spot |
 | `I` | Histogram |
 | `J` | Clipping warning |
 | `M` | Black and white preview |

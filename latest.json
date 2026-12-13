@@ -1,6 +1,6 @@
 {
-  "version": "0.5.2",
-  "notes": "New start screen. Save as png or jpg from the hrain menu. Side panel no longer scrolls when there is nothing more to show. Interface text is lowercase with no trailing full stops.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2N3Tjh5Z1c5Z3U0ODV2UDhDbUNwYTliNkowdnhhb3J0MXhTdjl5VDJ5cktZRkRpZHRNdjEzU3paWjVvUkNPaWpEMG9CU3VZVG1ISWV6N1I3ZkNzZEEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkxNjEzCWZpbGU6SHJhaW4uZXhlCkVLU3NhV1k0Szdzdkg5NzVjampLaWxLa080TG1oWFBiaDVyUHVOTUoyanl5S3dvaFBya2JBTE9oZktJVm5mdEdyQmJSZzZvck1JQkFzNWgrbjBQV0RBPT0K",
+  "version": "0.5.3",
+  "notes": "More snap spots for the side panel: top, middle and bottom of each side. Lock the loupe on one spot with K or the lock button. Slider values like +1.50 no longer get cut off. Icons stay centred when a button has keyboard focus.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1dETlBPWC9mWHF6S2pITjQ2bHRWVHdkSzJpdWJtK1RYN2VZL0lyazlSbGcxNlBjYWJYWjJvdUprbUFsVjFwL3pqbndqTjNxdFF6QTZ0T1N1UzVYSGdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTkyNDE0CWZpbGU6SHJhaW4uZXhlCjZ3ZWUvR3F6QnF5ak5SK2szdGVYS0tEajFJSVl5Z2pUOXJ5S1kyR2tNd3VscEtkSXJRcEM1VHZ1RkN0cWRDT2hQRkpDQ2RxdWYveVVYQjlVTzYvd0NRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

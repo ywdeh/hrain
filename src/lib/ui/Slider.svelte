@@ -41,6 +41,7 @@
 	const to = $derived(Math.max(zero, pct / 100));
 
 	const THUMB = 22;
+	const chars = $derived(Math.max(min.toFixed(digits).length, (min < 0 ? '+' : '').length + max.toFixed(digits).length));
 	const SNAP = 6;
 	const fa = $derived(from <= 0 ? '0px' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${from})`);
 	const fb = $derived(to >= 1 ? '100%' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${to})`);
@@ -112,6 +113,7 @@
 			type="text"
 			inputmode="decimal"
 			aria-label="{label} value"
+			style:width="{chars + 0.6}ch"
 			value={(value > 0 && min < 0 ? '+' : '') + value.toFixed(digits)}
 			onchange={commit}
 			onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
@@ -195,6 +197,7 @@
 		border: 0;
 		background: none;
 		font: inherit;
+		font-variant-numeric: tabular-nums;
 		color: inherit;
 		padding: 0;
 		border-radius: 5px;

@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, RotateCcw, Dices, FolderOpen,
+		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, RotateCcw, Dices, FolderOpen, Lock, LockOpen,
 		SquareSplitHorizontal, Crop as CropIcon, RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
@@ -75,6 +75,21 @@
 	let center = { x: 0, y: 0 };
 	let loupe = { x: 0, y: 0 };
 	let loupeZoom = $state(2);
+	let loupeLocked = $state(false);
+	let lockMark = $state<HTMLElement>();
+	function placeLockMark() {
+		if (!lockMark || !loupeEl || !doc) return;
+		const z = currentZoom() / dpr();
+		const lw = loupeEl.clientWidth;
+		const lh = loupeEl.clientHeight;
+		const w = Math.max(10, (lw * z) / loupeZoom);
+		const h = Math.max(10, (lh * z) / loupeZoom);
+		const x = window.innerWidth / 2 + (loupe.x - center.x) * z - w / 2;
+		const y = window.innerHeight / 2 + (loupe.y - center.y) * z - h / 2;
+		lockMark.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+		lockMark.style.width = `${Math.round(w)}px`;
+		lockMark.style.height = `${Math.round(h)}px`;
+	}
 	let showLoupe = $state(true);
 	let comparing = $state(false);
 	let dragging = $state(false);
@@ -109,6 +124,12 @@
 	const LAYOUT_KEY = 'hrain.layout.v1';
 	const EDGE = 20;
 	let dockSide = $state<Side>('left');
+	type Align = 'start' | 'center' | 'end';
+	let dockAlign = $state<Align>('start');
+	const parseDock = (t: string) => {
+		const [side, align = 'start'] = t.split('-') as [Side, Align?];
+		return { side, align: align as Align };
+	};
 	let loupeCorner = $state<Corner>('br');
 	let dockSize = $state({ w: 0, h: 0 });
 	const vertical = $derived(dockSide === 'left' || dockSide === 'right');
@@ -146,8 +167,9 @@
 		const { w, h } = reserve;
 		if (dockSide === 'bottom') return { l: (viewW - w) / 2, t: viewH - EDGE - h, r: (viewW + w) / 2, b: viewH - EDGE };
 		if (dockSide === 'top') return { l: (viewW - w) / 2, t: TITLE_H + EDGE, r: (viewW + w) / 2, b: TITLE_H + EDGE + h };
-		if (dockSide === 'left') return { l: EDGE, t: TITLE_H + EDGE, r: EDGE + w, b: TITLE_H + EDGE + h };
-		return { l: viewW - EDGE - w, t: TITLE_H + EDGE, r: viewW - EDGE, b: TITLE_H + EDGE + h };
+		const t = dockAlign === 'end' ? viewH - EDGE - h : dockAlign === 'center' ? (viewH + TITLE_H - h) / 2 : TITLE_H + EDGE;
+		if (dockSide === 'left') return { l: EDGE, t, r: EDGE + w, b: t + h };
+		return { l: viewW - EDGE - w, t, r: viewW - EDGE, b: t + h };
 	}
 	function loupeAt(corner: Corner) {
 		const M = 16;
@@ -184,9 +206,11 @@
 	let horizontalH = 0;
 	function ghostAt(kind: 'dock' | 'loupe', target: string, w: number, h: number) {
 		if (kind === 'loupe') return css({ ...loupeAt(target as Corner), width: w, height: h });
-		if (target === 'left' || target === 'right') {
+		const { side, align } = parseDock(target);
+		if (side === 'left' || side === 'right') {
 			const height = Math.min(vertical ? h : 560, viewH - TITLE_H - EDGE * 2);
-			return css({ top: TITLE_H + EDGE, [target]: EDGE, width: VERTICAL_W, height });
+			const top = align === 'end' ? viewH - EDGE - height : align === 'center' ? Math.round((viewH + TITLE_H - height) / 2) : TITLE_H + EDGE;
+			return css({ top, [side]: EDGE, width: VERTICAL_W, height });
 		}
 		const width = Math.min(viewW - EDGE * 2, 1140);
 		const height = vertical ? horizontalH || 260 : h;
@@ -195,7 +219,7 @@
 
 	function storeLayout() {
 		try {
-			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, loupe: loupeCorner }));
+			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, align: dockAlign, loupe: loupeCorner }));
 		} catch {
 			return;
 		}
@@ -204,6 +228,7 @@
 		try {
 			const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}');
 			if (['bottom', 'top', 'left', 'right'].includes(l.dock)) dockSide = l.dock;
+			if (['start', 'center', 'end'].includes(l.align)) dockAlign = l.align;
 			if (['tl', 'tr', 'bl', 'br'].includes(l.loupe)) loupeCorner = l.loupe;
 		} catch {
 			return;
@@ -246,7 +271,7 @@
 			const first = el.getBoundingClientRect();
 			if (kind === 'dock') {
 				if (!vertical) horizontalH = el.offsetHeight;
-				dockSide = pickSide(ev.clientX, ev.clientY);
+				({ side: dockSide, align: dockAlign } = parseDock(pickSide(ev.clientX, ev.clientY)));
 			} else loupeCorner = pickCorner(ev.clientX, ev.clientY);
 			el.style.transform = '';
 			await tick();
@@ -265,11 +290,14 @@
 		window.addEventListener('pointerup', up);
 	}
 
-	function pickSide(x: number, y: number): Side {
+	function pickSide(x: number, y: number): string {
 		const W = window.innerWidth;
 		const H = window.innerHeight;
 		const d: [Side, number][] = [['left', x / W], ['right', 1 - x / W], ['top', (y - TITLE_H) / (H - TITLE_H)], ['bottom', 1 - y / H]];
-		return d.sort((a, b) => a[1] - b[1])[0][0];
+		const side = d.sort((a, b) => a[1] - b[1])[0][0];
+		if (side === 'top' || side === 'bottom') return side;
+		const f = (y - TITLE_H) / (H - TITLE_H);
+		return `${side}-${f < 1 / 3 ? 'start' : f > 2 / 3 ? 'end' : 'center'}`;
 	}
 	function pickCorner(x: number, y: number): Corner {
 		return `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
@@ -481,6 +509,7 @@
 		}
 		syncFit();
 		placeGuides();
+		placeLockMark();
 		if (cropping) {
 			const z = currentZoom() / d;
 			const next = {
@@ -909,7 +938,7 @@
 		} else {
 			const p = toImage(e.clientX, e.clientY);
 			const r = region();
-			if (p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h) loupe = p;
+			if (!loupeLocked && p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h) loupe = p;
 		}
 		schedule();
 	}
@@ -1093,6 +1122,7 @@
 				else zoomTo('fit');
 			}
 			if (key === 'l') showLoupe = !showLoupe;
+			if (key === 'k' && showLoupe) loupeLocked = !loupeLocked;
 			if (key === 'i') showHisto = !showHisto;
 			if (key === 'j') clipWarn = !clipWarn;
 			if (key === 'm') monoView = !monoView;
@@ -1326,6 +1356,10 @@
 	{/if}
 </TitleBar>
 
+{#if doc && showLoupe && loupeLocked && !cropping}
+	<div class="lock-mark" bind:this={lockMark} aria-hidden="true"></div>
+{/if}
+
 {#if doc && guides !== 'off'}
 	<div class="guides" bind:this={guidesEl} aria-hidden="true">
 		<svg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -1393,6 +1427,9 @@
 					{#each [1, 2, 4] as z}
 						<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
 					{/each}
+					<button class="lock" aria-pressed={loupeLocked} aria-label={loupeLocked ? 'Unlock loupe' : 'Lock loupe here'} title="{loupeLocked ? 'Follow the pointer' : 'Lock on this spot'} (K)" onclick={() => (loupeLocked = !loupeLocked)}>
+						{#if loupeLocked}<Lock size={14} strokeWidth={2} />{:else}<LockOpen size={14} strokeWidth={2} />{/if}
+					</button>
 				</figcaption>
 			</figure>
 		{/if}
@@ -1425,7 +1462,8 @@
 {/if}
 
 <section
-	class="dock side-{dockSide}"
+	class="dock side-{dockSide} align-{dockAlign}"
+	style:top={vertical && dockAlign === 'center' ? `${Math.max(TITLE_H + EDGE, Math.round((viewH + TITLE_H - dockSize.h) / 2))}px` : null}
 	class:vertical
 	class:collapsed
 	class:idle={!doc}
@@ -1870,6 +1908,22 @@
 		border-radius: 5px;
 		font-variant-numeric: tabular-nums;
 	}
+	.loupe figcaption .lock {
+		display: grid;
+		place-items: center;
+		width: 26px;
+		padding: 0;
+	}
+	.lock-mark {
+		position: fixed;
+		left: 0;
+		top: 0;
+		z-index: 1;
+		border: 2px solid rgb(255 255 255 / 0.85);
+		border-radius: 4px;
+		box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+		pointer-events: none;
+	}
 	.loupe figcaption button[aria-pressed='true'] {
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.12);
@@ -1963,6 +2017,10 @@
 		margin: 0;
 		display: flex;
 		flex-direction: column;
+	}
+	.dock.vertical.align-end {
+		top: auto;
+		bottom: 20px;
 	}
 	.dock.side-left {
 		right: auto;
@@ -2155,8 +2213,6 @@
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.06);
 	}
-	.icon:focus-visible,
-	.tabs button:focus-visible,
 	.fx-seg {
 		display: flex;
 		grid-column: 1 / -1;
@@ -2181,6 +2237,8 @@
 	.fx-dot.on {
 		display: block;
 	}
+	.icon:focus-visible,
+	.tabs button:focus-visible,
 	.seg button:focus-visible {
 		outline: 2px solid var(--focus);
 		outline-offset: 1px;

@@ -2,7 +2,7 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { Plus, X, RefreshCw } from '@lucide/svelte';
+	import { Plus, X, RefreshCw, FolderOpen } from '@lucide/svelte';
 	import avatar from '#lib/assets/hedwy.png';
 	import appIcon from '#lib/assets/favicon.png';
 	import { isTauri } from '#lib/io.ts';
@@ -116,6 +116,12 @@
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
+				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onopen(); }}>
+					<FolderOpen size={16} strokeWidth={1.9} />
+					<span>Open photos</span>
+					<kbd class="host">Ctrl O</kbd>
+				</button>
+				<div class="rule" role="separator"></div>
 				{#if desktop}
 					{#if update}
 						<button role="menuitem" class="item strong" disabled={updating} title={update.notes} onclick={installUpdate}>
@@ -151,7 +157,7 @@
 				>{t.name}</button>
 				<button class="x" class:dirty={t.dirty} aria-label="Close {t.name}" title="Close (Ctrl+W)" onclick={() => onclose(t.id)}>
 					<span class="dot" aria-hidden="true"></span>
-					<X size={13} strokeWidth={1.8} />
+					<X size={14} strokeWidth={1.8} />
 				</button>
 			</div>
 		{/each}
@@ -197,6 +203,7 @@
 		position: fixed;
 		inset: 0 0 auto 0;
 		height: 42px;
+		padding-bottom: 1px;
 		display: flex;
 		align-items: stretch;
 		z-index: 10;
@@ -280,6 +287,14 @@
 		border-radius: 50%;
 		corner-shape: round;
 		box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+	}
+	.rule {
+		height: 1px;
+		margin: 6px 4px;
+		background: var(--line);
+	}
+	kbd {
+		font: inherit;
 	}
 	.host {
 		margin-left: auto;

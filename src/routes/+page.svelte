@@ -272,48 +272,120 @@
 	function pickCorner(x: number, y: number): Corner {
 		return `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
 	}
+	const GRAB_CLEAR = 12;
+	let dockGrab = $state(false);
+	function canGrab(e: PointerEvent) {
+		if (!dockEl || !(e.target as HTMLElement).hasAttribute?.('data-drag')) return false;
+		const hits = dockEl.querySelectorAll('button, input, select, textarea, a, label, [role="slider"], [tabindex]:not([tabindex="-1"])');
+		for (const n of hits) {
+			if (n.closest('[inert]')) continue;
+			const r = n.getBoundingClientRect();
+			if (!r.width || !r.height) continue;
+			if (e.clientX > r.left - GRAB_CLEAR && e.clientX < r.right + GRAB_CLEAR && e.clientY > r.top - GRAB_CLEAR && e.clientY < r.bottom + GRAB_CLEAR) return false;
+		}
+		return true;
+	}
 	function startDockDrag(e: PointerEvent) {
-		if ((e.target as HTMLElement).hasAttribute('data-drag')) dragPanel(e, dockEl, 'dock');
+		if (canGrab(e)) dragPanel(e, dockEl, 'dock');
+	}
+	function hoverDock(e: PointerEvent) {
+		if (e.buttons) return;
+		const ok = canGrab(e);
+		if (ok !== dockGrab) dockGrab = ok;
 	}
 
 	let cropping = $state(false);
 	let cropDraft = $state<number[]>([0, 0, 1, 1]);
 	let cropRatio = $state<number | null>(null);
 	let cropRect = $state({ left: 0, top: 0, width: 0, height: 0 });
-	const RATIOS: { label: string; r: number | 'image' | null }[] = [
+	const RATIOS: { label: string; r: number[] | 'image' | null }[] = [
 		{ label: 'Free', r: null },
 		{ label: 'Original', r: 'image' },
-		{ label: '1:1', r: 1 },
-		{ label: '4:5', r: 5 / 4 },
-		{ label: '3:2', r: 3 / 2 },
-		{ label: '16:9', r: 16 / 9 }
+		{ label: '1:1', r: [1, 1] },
+		{ label: '4:5', r: [5, 4] },
+		{ label: '3:2', r: [3, 2] },
+		{ label: '16:9', r: [16, 9] }
 	];
 	let cropChoice = $state('Free');
 	let cropTall = $state(false);
-	function ratioOf(label: string, tall: boolean) {
+	let ratioW = $state('');
+	let ratioH = $state('');
+	let ratioBase: number[] | null = null;
+	let flipMemo: { from: number[]; to: number[] } | null = null;
+	const num = (v: string) => {
+		const n = parseFloat(v.replace(',', '.'));
+		return Number.isFinite(n) && n > 0 ? n : 0;
+	};
+	const trim = (n: number) => String(Math.round(n * 100) / 100);
+	function sides(label: string, tall: boolean) {
 		const o = RATIOS.find((x) => x.label === label);
 		if (!o || o.r === null || !doc) return null;
-		const base = o.r === 'image' ? Math.max(doc.width, doc.height) / Math.min(doc.width, doc.height) : o.r;
-		return tall ? 1 / base : base;
+		const [a, b] = o.r === 'image' ? [doc.width, doc.height] : o.r;
+		const big = Math.max(a, b);
+		const small = Math.min(a, b);
+		return tall ? [small, big] : [big, small];
 	}
-	function chooseRatio(label: string, tall = cropTall) {
-		cropChoice = label;
-		cropTall = tall;
-		cropRatio = ratioOf(label, tall);
-		if (!doc || cropRatio === null) return;
+	function fitRatio(r: number, base = cropDraft) {
+		if (!doc) return;
 		const W = doc.width;
 		const H = doc.height;
-		const c = cropDraft;
-		let w = c[2] * W;
-		let h = c[3] * H;
-		const r = cropRatio;
-		if (w / h > r) w = h * r;
-		else h = w / r;
-		w = Math.min(w, W, H * r);
-		h = w / r;
-		const cx = Math.min(W - w / 2, Math.max(w / 2, (c[0] + c[2] / 2) * W));
-		const cy = Math.min(H - h / 2, Math.max(h / 2, (c[1] + c[3] / 2) * H));
+		const area = base[2] * W * base[3] * H;
+		let w = Math.sqrt(area * r);
+		let h = w / r;
+		const k = Math.min(1, W / w, H / h);
+		w *= k;
+		h *= k;
+		const cx = Math.min(W - w / 2, Math.max(w / 2, (base[0] + base[2] / 2) * W));
+		const cy = Math.min(H - h / 2, Math.max(h / 2, (base[1] + base[3] / 2) * H));
 		cropDraft = [(cx - w / 2) / W, (cy - h / 2) / H, w / W, h / H];
+	}
+	function chooseRatio(label: string, tall = cropTall) {
+		flipMemo = null;
+		cropChoice = label;
+		cropTall = tall;
+		const s = sides(label, tall);
+		if (!s) {
+			cropRatio = null;
+			ratioW = '';
+			ratioH = '';
+			return;
+		}
+		ratioW = trim(s[0]);
+		ratioH = trim(s[1]);
+		cropRatio = s[0] / s[1];
+		fitRatio(cropRatio);
+	}
+	function flipCrop() {
+		const memo = flipMemo;
+		const from = [...cropDraft];
+		if (cropChoice === 'Custom') [ratioW, ratioH] = [ratioH, ratioW];
+		else {
+			cropTall = !cropTall;
+			const s = sides(cropChoice, cropTall);
+			if (s) [ratioW, ratioH] = [trim(s[0]), trim(s[1])];
+		}
+		cropTall = num(ratioH) > num(ratioW);
+		cropRatio = num(ratioW) / num(ratioH);
+		if (memo && memo.to.join() === from.join()) cropDraft = [...memo.from];
+		else fitRatio(cropRatio);
+		flipMemo = { from, to: [...cropDraft] };
+	}
+	function typeRatio() {
+		const w = num(ratioW);
+		const h = num(ratioH);
+		if (!w || !h) return;
+		ratioBase ??= [...cropDraft];
+		flipMemo = null;
+		cropChoice = 'Custom';
+		cropTall = h > w;
+		cropRatio = w / h;
+		fitRatio(cropRatio, ratioBase);
+	}
+	function ratioKey(e: KeyboardEvent) {
+		if (e.key === 'Enter' || e.key === 'Escape') {
+			e.stopPropagation();
+			(e.currentTarget as HTMLInputElement).blur();
+		}
 	}
 	function startCrop() {
 		if (!doc) return;
@@ -321,6 +393,9 @@
 		cropChoice = 'Free';
 		cropRatio = null;
 		cropTall = doc.height > doc.width;
+		ratioW = '';
+		ratioH = '';
+		flipMemo = null;
 		zoom = 'fit';
 		cropping = true;
 		schedule();
@@ -340,6 +415,9 @@
 		cropDraft = [0, 0, 1, 1];
 		cropChoice = 'Free';
 		cropRatio = null;
+		ratioW = '';
+		ratioH = '';
+		flipMemo = null;
 	}
 	function region() {
 		if (!doc) return { x: 0, y: 0, w: 1, h: 1 };
@@ -367,6 +445,11 @@
 	function schedule(process = false) {
 		needProcess ||= process;
 		if (!frame) frame = requestAnimationFrame(render);
+	}
+
+	function renderNow() {
+		if (frame) cancelAnimationFrame(frame);
+		render();
 	}
 
 	function render() {
@@ -650,7 +733,7 @@
 		const n = dirtyIds.size;
 		if (!n || quitting) return quit();
 		confirm = {
-			title: 'Quit Hrain?',
+			title: 'Quit hrain?',
 			body: n === 1 ? 'One photo has edits that haven\'t been exported. They are lost if you quit.' : `${n} photos have edits that haven't been exported. They are lost if you quit.`,
 			actions: [{ label: 'Quit without exporting', kind: 'danger', run: () => { confirm = null; quitting = true; quit(); } }]
 		};
@@ -1040,7 +1123,7 @@
 			dockSize = { w: dockEl.offsetWidth, h: dockEl.offsetHeight };
 			viewH = window.innerHeight;
 			viewW = window.innerWidth;
-			schedule();
+			tick().then(renderNow);
 		});
 		ro.observe(document.body);
 		ro.observe(dockEl);
@@ -1064,7 +1147,7 @@
 			if (!isTauri() && dirtyIds.size) e.preventDefault();
 		};
 		window.addEventListener('beforeunload', beforeUnload);
-		const onResize = () => schedule();
+		const onResize = () => tick().then(renderNow);
 		window.addEventListener('resize', onResize);
 		return () => {
 			undrop?.();
@@ -1189,7 +1272,7 @@
 			<button aria-pressed={zoom !== 'fit'} title="Actual size (Z)" onclick={() => zoomTo(1)}>{zoom === 'fit' ? '100%' : zoomLabel}</button>
 		</div>
 		<button class="labelled" aria-pressed={cropping} title="Crop (C)" onclick={() => (cropping ? applyCrop() : startCrop())}>
-			<CropIcon size={17} strokeWidth={1.9} />
+			<CropIcon size={18} strokeWidth={1.9} />
 			<span>Crop</span>
 		</button>
 		<button
@@ -1200,7 +1283,7 @@
 			onpointerup={() => (comparing = false)}
 			onpointerleave={() => (comparing = false)}
 		>
-			<SquareSplitHorizontal size={17} strokeWidth={1.9} />
+			<SquareSplitHorizontal size={18} strokeWidth={1.9} />
 			<span>Compare</span>
 		</button>
 		<span class="sep" aria-hidden="true"></span>
@@ -1232,14 +1315,19 @@
 				<button aria-pressed={cropChoice === o.label} onclick={() => chooseRatio(o.label)}>{o.label}</button>
 			{/each}
 		</div>
+		<div class="ratio" class:on={cropChoice === 'Custom'} title="Custom ratio">
+			<input aria-label="Ratio width" inputmode="decimal" placeholder="W" bind:value={ratioW} oninput={typeRatio} onfocus={() => (ratioBase = null)} onkeydown={ratioKey} />
+			<span aria-hidden="true">:</span>
+			<input aria-label="Ratio height" inputmode="decimal" placeholder="H" bind:value={ratioH} oninput={typeRatio} onfocus={() => (ratioBase = null)} onkeydown={ratioKey} />
+		</div>
 		<button
 			class="icon"
-			disabled={cropChoice === 'Free' || cropChoice === '1:1'}
+			disabled={cropRatio === null || cropRatio === 1}
 			aria-label={cropTall ? 'Make landscape' : 'Make portrait'}
 			title={cropTall ? 'Landscape' : 'Portrait'}
-			onclick={() => chooseRatio(cropChoice, !cropTall)}
+			onclick={flipCrop}
 		>
-			{#if cropTall}<RectangleVertical size={17} strokeWidth={1.9} />{:else}<RectangleHorizontal size={17} strokeWidth={1.9} />{/if}
+			{#if cropTall}<RectangleVertical size={18} strokeWidth={1.9} />{:else}<RectangleHorizontal size={18} strokeWidth={1.9} />{/if}
 		</button>
 		<span class="sep" aria-hidden="true"></span>
 		<button class="labelled" onclick={resetCrop} disabled={cropDraft.join() === '0,0,1,1'}>Reset</button>
@@ -1300,7 +1388,10 @@
 	aria-label="Adjustments"
 	data-glass
 	data-drag
+	class:grab={dockGrab}
 	onpointerdown={startDockDrag}
+	onpointermove={hoverDock}
+	onpointerleave={() => (dockGrab = false)}
 >
 	<div class="dock-head" data-drag bind:offsetHeight={headH}>
 		<Presets
@@ -1332,14 +1423,14 @@
 		</div>
 		<div class="tools" data-drag>
 			<button class="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onclick={undo}>
-				<Undo2 size={17} strokeWidth={1.9} />
+				<Undo2 size={18} strokeWidth={1.9} />
 			</button>
 			<button class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onclick={redo}>
-				<Redo2 size={17} strokeWidth={1.9} />
+				<Redo2 size={18} strokeWidth={1.9} />
 			</button>
 		</div>
 		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
-			{#if collapsed === (dockSide !== 'bottom')}<ChevronDown size={17} strokeWidth={1.9} />{:else}<ChevronUp size={17} strokeWidth={1.9} />{/if}
+			{#if collapsed === (dockSide !== 'bottom')}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
 		</button>
 	</div>
 
@@ -1398,7 +1489,7 @@
 					<div class="cell-action" data-drag>
 						{@render resetButton('grain')}
 						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, new random grain">
-							<Dices size={17} strokeWidth={1.9} />
+							<Dices size={18} strokeWidth={1.9} />
 							New pattern
 						</button>
 					</div>
@@ -1689,8 +1780,8 @@
 	.dock :global(:not([data-drag])) {
 		cursor: default;
 	}
-	.dock[data-drag],
-	.dock :global([data-drag]) {
+	.dock.grab[data-drag],
+	.dock.grab :global([data-drag]) {
 		cursor: grab;
 	}
 	:global(.moving) {
@@ -1974,6 +2065,36 @@
 		height: 30px;
 		border-radius: 9px;
 	}
+	.ratio {
+		display: flex;
+		align-items: center;
+		height: 30px;
+		padding: 0 3px;
+		border-radius: 9px;
+		background: rgb(255 255 255 / 0.055);
+		color: var(--ink-2);
+	}
+	.ratio input {
+		width: 46px;
+		height: 24px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		text-align: center;
+		color: var(--ink-2);
+		font-variant-numeric: tabular-nums;
+		outline: none;
+	}
+	.ratio input:hover {
+		background: rgb(255 255 255 / 0.06);
+	}
+	.ratio input:focus {
+		background: rgb(255 255 255 / 0.1);
+		color: var(--ink);
+	}
+	.ratio.on input {
+		color: var(--ink);
+	}
 	.done {
 		height: 30px;
 		padding: 0 14px;
@@ -2009,7 +2130,7 @@
 
 	.dock-body {
 		overflow: hidden;
-		transition: height 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+		transition: height 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 	.panels {
 		position: relative;
@@ -2024,22 +2145,11 @@
 		gap: 18px 32px;
 		align-content: start;
 		padding: 18px 24px 20px;
-		opacity: 0;
 		visibility: hidden;
-		transform: translateY(3px);
-		transition:
-			opacity 0.12s ease-out,
-			transform 0.12s ease-out,
-			visibility 0s linear 0.12s;
 	}
 	.panel.on {
 		position: relative;
-		opacity: 1;
 		visibility: visible;
-		transform: none;
-		transition:
-			opacity 0.14s ease-out 0.03s,
-			transform 0.14s ease-out 0.03s;
 	}
 	.cell-action {
 		display: flex;

@@ -8,8 +8,7 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { fade, scale } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
+	import { fade } from 'svelte/transition';
 	import { motion } from '#lib/toast.svelte.ts';
 	interface Props {
 		title: string;
@@ -43,7 +42,7 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="scrim" role="presentation" transition:fade={{ duration: motion(110) }} onpointerdown={(e) => e.target === e.currentTarget && oncancel()}>
-	<div class="box" role="alertdialog" aria-modal="true" aria-labelledby="{id}-t" aria-describedby="{id}-b" bind:this={box} data-glass transition:scale={{ start: 0.97, duration: motion(130), easing: cubicOut }}>
+	<div class="box" role="alertdialog" aria-modal="true" aria-labelledby="{id}-t" aria-describedby="{id}-b" bind:this={box} data-glass>
 		<h2 id="{id}-t">{title}</h2>
 		<p id="{id}-b">{body}</p>
 		<div class="actions">

@@ -1,6 +1,6 @@
 {
-  "version": "0.4.9",
-  "notes": "Crop tool (C), app-style focus rings and selection, crisper lines, consistent text sizes, panel starts top-left and drags from any empty spot, centred icons.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2NPaDhvMmt6U2ZPd25PZnhZYzExWCtpb1E1UkFGUGc0SThHYjNYYUpEcGgrY2o2K3ltenBJYmRHTTJsVSsyNTdIR1lyWDR5Y2hUM09BK2NMZWUzTndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg3MTYwCWZpbGU6SHJhaW4uZXhlCk5PazNlcC9jR3haczdUdUNkMExHSHpyNDNYUmFXd2tsakVoTzdiaDBKSC84VS8wSDdjUGMyWCtScmxrMjN4YjNGSVhETXlhdU1laitFd21VOGJBUUNBPT0K",
+  "version": "0.4.10",
+  "notes": "Crop: custom ratios, portrait/landscape flip keeps its size. Grain 20% softer. Instant tab switching. Export and format buttons never change width. Panel drags only from real empty space. Centred icons. No black flashes when resizing. Open photos in the hrain menu. Calmer quit dialog.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1hiMHd0d0pWYXBOQ2c3SWlTTXFWVEt2UWlqSWE1ZnpyL2hJbWIzNHFxNEQ1aTVBd1gxRnUrUmxIeXMzYk5GMTJ4UEdERS9yL0VBa09FMVVvSnIwbndvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg4MDkxCWZpbGU6SHJhaW4uZXhlCmRGUDdzNXBmeVRWNjVsWWxQSUlVdEI3L2dFVG8zdXA1RmNwaitqNjBWSFVzN28vSFFHVndwaTZBT0tuQ1M3ZW1oWmRDY3ZFWmU5YUpoOGRzUytQTENnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

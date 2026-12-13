@@ -189,7 +189,7 @@ void main() {
 
 	L = dot(c, LUMA);
 	float w = dot(uResp, vec3((1.0 - L) * (1.0 - L), 2.0 * L * (1.0 - L), L * L));
-	c += g * (uAmount * 0.16 * w);
+	c += g * (uAmount * 0.128 * w);
 
 	outColor = vec4(clamp(c, 0.0, 1.0), src.a);
 }`;

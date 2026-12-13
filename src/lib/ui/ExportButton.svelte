@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { Download, ChevronDown, Check } from '@lucide/svelte';
+	import { Download, ChevronDown, Check, LoaderCircle } from '@lucide/svelte';
 	import { motion } from '#lib/toast.svelte.ts';
 
 	type Format = 'jpeg' | 'png';
@@ -30,11 +30,16 @@
 
 <div class="export" bind:this={root}>
 	<button class="go" {disabled} onclick={onexport} title="Export as {format === 'jpeg' ? 'JPG' : 'PNG'} (Ctrl+S)">
-		<Download size={16} strokeWidth={2} />
-		<span>{busy ? 'Exporting…' : done ? 'Exported' : 'Export'}</span>
+		<span class="glyph">
+			{#if busy}<LoaderCircle size={16} strokeWidth={2} class="spin" />{:else if done}<Check size={16} strokeWidth={2.2} />{:else}<Download size={16} strokeWidth={2} />{/if}
+		</span>
+		<span>Export</span>
 	</button>
 	<button class="fmt" aria-haspopup="true" aria-expanded={open} aria-label="Export format" title="Format" onclick={() => (open = !open)}>
-		<span>{format === 'jpeg' ? 'JPG' : 'PNG'}</span>
+		<span class="stack">
+			<span class:shown={format === 'jpeg'} aria-hidden={format !== 'jpeg'}>JPG</span>
+			<span class:shown={format === 'png'} aria-hidden={format !== 'png'}>PNG</span>
+		</span>
 		<ChevronDown size={14} strokeWidth={2} />
 	</button>
 	{#if open}
@@ -51,6 +56,30 @@
 </div>
 
 <style>
+	.glyph {
+		display: grid;
+		width: 16px;
+		height: 16px;
+	}
+	.glyph :global(.spin) {
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			rotate: 360deg;
+		}
+	}
+	.stack {
+		display: grid;
+		justify-items: center;
+	}
+	.stack > span {
+		grid-area: 1 / 1;
+		visibility: hidden;
+	}
+	.stack > .shown {
+		visibility: visible;
+	}
 	.export {
 		position: relative;
 		display: flex;
@@ -72,7 +101,6 @@
 		gap: 7px;
 		padding: 0 12px 0 11px;
 		border-radius: 9px 4px 4px 9px;
-		min-width: 100px;
 	}
 	.fmt {
 		gap: 4px;

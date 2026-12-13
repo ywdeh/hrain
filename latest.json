@@ -1,6 +1,6 @@
 {
-  "version": "0.6.0",
-  "notes": "Blend modes for grain (linear, overlay, soft light), light leak and glow (screen, add, soft light). Panels are more opaque. Save options sit in their own group in the hrain menu.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1pFMkpRR1ltb1o0ZkpjcXVvd1JaZGhtdmdUTDB1ajgycHZzOEd2ZEhVSFl5UGl1U2xhd0hLTyswWUF2V2RUcVZ0TjdDa1JlOXZwUEkvQW9KdHNlUVFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk1NzA3CWZpbGU6SHJhaW4uZXhlClg1dlp6RDc4a1B2K3NMQkdFVkpIV1JhSlVhVVNZalZtazM3QnJ6aDdXTlFQazR4YkJuTHJCeXhJWldOQUF5NXptZzFhVmIxQWd0S2pvY1hyejJEMkF3PT0K",
+  "version": "0.6.1",
+  "notes": "Simpler start screen: open photos or start a new canvas.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2VJVkVzRXlIcTFoY2plbUdLTjhuVDRBSmJlOCswS000dFQxS1BtQmJ4M1hlNElkeUV4bHdhQXF6QXhFMTB5NFNuOFowMlovaWtGdkxsMyt3bDVNb3dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTk1OTcyCWZpbGU6SHJhaW4uZXhlCmdSZTJsLzdRc2s1aWJDYjRWTGZ4bFEyNjBvNk1WY0tpMzc3SDRSMFJnMGNXVFNlZk56dGlob25rbzVqWlR0eitHRUJBVFRoUEplY1o0ZEQ3Mnh5UENBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

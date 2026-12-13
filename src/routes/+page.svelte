@@ -1381,36 +1381,16 @@
 			{#if loading}
 				<p>Opening…</p>
 			{:else}
-				<div class="frame" class:hot={dropping} role="presentation" ondblclick={openDialog}>
-					<h1>Drop photos to start</h1>
-					<button class="open" onclick={openDialog}>
-						Open photos
-						<kbd>Ctrl O</kbd>
+				<div class="starts">
+					<button class="tile" onclick={openDialog}>
+						<span class="swatch photo" style:background-image={recent[0]?.thumb ? `url(${recent[0].thumb})` : null}></span>
+						<span class="cap"><span>Open photos</span><kbd>Ctrl O</kbd></span>
 					</button>
-					<p class="formats">JPG, PNG, WebP, AVIF, GIF and BMP</p>
-					<button class="blank" onclick={(e) => { e.stopPropagation(); making = true; }}>Or start from an empty canvas</button>
+					<button class="tile" onclick={() => (making = true)}>
+						<span class="swatch canvas"></span>
+						<span class="cap"><span>New canvas</span><kbd>Ctrl N</kbd></span>
+					</button>
 				</div>
-				{#if recent.length}
-					<section class="recent" aria-label="Recent photos">
-						<div class="recent-head">
-							<h2>Recent</h2>
-							<button class="text" onclick={() => { recent = []; storeRecent([]); }}>Clear</button>
-						</div>
-						<ul>
-							{#each recent as r (r.path)}
-								<li>
-									<button class="thumb" data-keep-case title={r.path} onclick={() => openPaths([r.path])}>
-										{#if r.thumb}<img src={r.thumb} alt="" draggable="false" />{:else}<span class="ph"></span>{/if}
-										<span class="rname" data-keep-case>{r.name}</span>
-									</button>
-									<button class="rx" aria-label="Remove {r.name} from recent" onclick={() => forget(r.path)}>
-										<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" stroke-width="1.2" /></svg>
-									</button>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
 			{/if}
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</div>
@@ -1742,160 +1722,65 @@
 		margin: 0;
 		color: var(--ink-2);
 	}
-	.frame {
-		position: relative;
-		display: grid;
-		place-content: center;
-		justify-items: center;
-		gap: 14px;
-		width: min(640px, 86vw);
-		aspect-ratio: 3 / 2;
-		max-height: 52vh;
-		border-radius: 16px;
-		border: var(--stroke) solid var(--line);
-		background: rgb(255 255 255 / 0.02);
-	}
-	.frame.hot {
-		border-color: rgb(255 255 255 / 0.3);
-		background: rgb(255 255 255 / 0.04);
-	}
-	.frame h1 {
-		margin: 0 0 6px;
-		font-size: 20px;
-		font-weight: 560;
-		color: var(--ink);
-	}
-	.formats {
-		font-size: 13px;
-		color: var(--ink-3) !important;
-	}
-	.blank {
-		margin-top: 2px;
-		padding: 4px 8px;
-		border: 0;
-		border-radius: 8px;
-		background: none;
-		color: var(--ink-2);
-		font-size: 13px;
-		text-decoration: underline;
-		text-decoration-color: rgb(255 255 255 / 0.25);
-		text-underline-offset: 3px;
-	}
-	.blank:hover {
-		color: var(--ink);
-		text-decoration-color: currentColor;
-	}
-	.recent {
-		width: min(640px, 86vw);
-		text-align: left;
-	}
-	.recent-head {
+	.starts {
 		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		margin-bottom: 10px;
+		gap: 16px;
 	}
-	.recent h2 {
-		margin: 0;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--ink-2);
-	}
-	.recent ul {
+	.tile {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 12px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.recent li {
-		position: relative;
-		min-width: 0;
-	}
-	.thumb {
-		display: grid;
-		gap: 6px;
-		width: 100%;
-		padding: 0;
-		border: 0;
-		background: none;
+		gap: 0;
+		width: 248px;
+		padding: 8px;
+		border: var(--stroke) solid var(--line);
+		border-radius: 18px;
+		background: rgb(255 255 255 / 0.02);
 		color: var(--ink-2);
 		text-align: left;
 	}
-	.thumb img,
-	.ph {
+	.tile:hover {
+		border-color: rgb(255 255 255 / 0.16);
+		color: var(--ink);
+	}
+	.swatch {
+		position: relative;
 		display: block;
-		width: 100%;
 		aspect-ratio: 4 / 3;
-		object-fit: cover;
-		border-radius: 8px;
-		background: rgb(255 255 255 / 0.04);
-		box-shadow: inset 0 0 0 var(--stroke) var(--line);
-		opacity: 0.85;
-	}
-	.thumb:hover img {
-		opacity: 1;
-	}
-	.thumb:hover,
-	.thumb:focus-visible {
-		color: var(--ink);
-	}
-	.thumb:focus-visible {
-		outline: none;
-	}
-	.thumb:focus-visible img {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
-	}
-	.rname {
+		border-radius: 10px;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: 13px;
+		background-color: #262626;
+		background-size: cover;
+		background-position: center;
+		filter: brightness(0.8);
 	}
-	.rx {
+	.tile:hover .swatch {
+		filter: none;
+	}
+	.swatch::after {
+		content: '';
 		position: absolute;
-		top: 6px;
-		right: 6px;
-		display: grid;
-		place-items: center;
-		width: 22px;
-		height: 22px;
-		border: 0;
-		border-radius: 6px;
-		background: rgb(20 20 20 / 0.7);
-		color: var(--ink-2);
-		opacity: 0;
+		inset: 0;
+		background-image: var(--noise);
+		background-size: 160px 160px;
+		mix-blend-mode: overlay;
+		opacity: 0.55;
 	}
-	.recent li:hover .rx,
-	.rx:focus-visible {
-		opacity: 1;
+	.swatch.canvas {
+		background-color: #2b2b2b;
+		background-image: conic-gradient(#333 25%, #262626 0 50%, #333 0 75%, #262626 0);
+		background-size: 16px 16px;
 	}
-	.rx:hover {
-		color: var(--ink);
-	}
-	.open {
-		display: inline-flex;
+	.cap {
+		display: flex;
 		align-items: center;
-		gap: 9px;
-		height: 40px;
-		padding: 0 12px 0 14px;
-		border: 0;
-		border-radius: 12px;
-		background: var(--ink);
-		color: #161616;
-		font-weight: 600;
+		justify-content: space-between;
+		padding: 12px 6px 4px;
+		font-weight: 520;
 	}
-	.open:hover {
-		background: #fff;
-	}
-	.open kbd {
-		margin-left: 4px;
+	.cap kbd {
 		padding: 2px 6px;
 		border-radius: 6px;
-		background: rgb(0 0 0 / 0.08);
-		color: #555;
+		background: rgb(255 255 255 / 0.06);
+		color: var(--ink-3);
 		font: inherit;
 		font-size: 12px;
 		font-weight: 500;
@@ -2473,22 +2358,7 @@
 		grid-column: 1 / -1;
 		margin-top: -2px;
 	}
-	.text {
-		border: 0;
-		background: none;
-		padding: 5px 4px;
-		color: var(--ink-3);
-		white-space: nowrap;
-	}
-	.text:hover {
-		color: var(--ink);
-	}
 
-	@media (max-height: 760px) {
-		.recent li:nth-child(n + 5) {
-			display: none;
-		}
-	}
 	@container dock (max-width: 1110px) {
 		.tabs button span {
 			display: none;

@@ -203,6 +203,8 @@ uniform vec2  uOffset;
 uniform float uZoom;
 uniform vec2  uImgSize;
 uniform vec4  uBg;
+uniform float uClip;
+uniform float uMono;
 
 out vec4 outColor;
 
@@ -214,8 +216,13 @@ void main() {
 		outColor = uBg;
 		return;
 	}
-	vec4 c = texture(uTex, img / uImgSize);
-	outColor = vec4(c.rgb, 1.0);
+	vec3 c = texture(uTex, img / uImgSize).rgb;
+	if (uMono > 0.5) c = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));
+	if (uClip > 0.5) {
+		if (max(c.r, max(c.g, c.b)) >= 0.996) c = vec3(1.0, 0.16, 0.12);
+		else if (min(c.r, min(c.g, c.b)) <= 0.004) c = vec3(0.1, 0.35, 1.0);
+	}
+	outColor = vec4(c, 1.0);
 }`;
 
 
@@ -255,7 +262,8 @@ void main() {
 	vec2 p = gl_FragCoord.xy;
 	vec2 half_ = uRect.zw * 0.5;
 	vec2 q = abs(p - (uRect.xy + half_)) - (half_ - vec2(uRadius));
-	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;
-	if (d > 0.0) discard;
+	vec2 m = max(q, 0.0) / max(uRadius, 0.001);
+	float corner = pow(pow(m.x, 4.0) + pow(m.y, 4.0), 0.25);
+	if (q.x > 0.0 && q.y > 0.0 ? corner > 1.0 : max(q.x, q.y) > uRadius) discard;
 	outColor = vec4(texture(uTex, p / uCanvas).rgb, 1.0);
 }`;

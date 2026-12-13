@@ -6,6 +6,7 @@ use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{Emitter, Manager};
 
 mod updater;
 
@@ -59,6 +60,37 @@ async fn save_image(request: Request<'_>) -> Result<(), String> {
 
 const IMAGE_EXTENSIONS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp"];
 
+fn is_image(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .map(|e| IMAGE_EXTENSIONS.contains(&e.to_string_lossy().to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+fn image_args(args: impl IntoIterator<Item = String>) -> Vec<String> {
+    args.into_iter().skip(1).filter(|a| is_image(a) && Path::new(a).is_file()).collect()
+}
+
+#[tauri::command]
+fn startup_paths() -> Vec<String> {
+    image_args(std::env::args())
+}
+
+#[cfg(windows)]
+fn wait_for_previous_exit() {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
+    let name: Vec<u16> = "app.hrain.editor-sim".encode_utf16().chain(Some(0)).collect();
+    for _ in 0..8 {
+        let h = unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, 0, name.as_ptr()) };
+        if h.is_null() {
+            return;
+        }
+        unsafe { CloseHandle(h) };
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 #[tauri::command]
 async fn read_image(path: String) -> Result<Response, String> {
     let p = Path::new(&path);
@@ -83,13 +115,53 @@ async fn read_image(path: String) -> Result<Response, String> {
     Ok(Response::new(bytes))
 }
 
+const AUTHOR_URL: &str = "https://hedwy.art";
+
+#[tauri::command]
+fn open_author_site() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", AUTHOR_URL])
+            .creation_flags(0x0800_0000)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(AUTHOR_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    wait_for_previous_exit();
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            let paths = image_args(args);
+            if !paths.is_empty() {
+                let _ = app.emit("open-paths", paths);
+            }
+        }))
+        .plugin(tauri_plugin_window_state::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             save_image,
             read_image,
+            open_author_site,
+            startup_paths,
             updater::check_update,
             updater::install_update
         ])

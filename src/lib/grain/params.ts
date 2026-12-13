@@ -97,32 +97,33 @@ const grainBase: Look = {
 };
 
 export const BUILT_IN: { name: string; params: Look }[] = [
-	{
-		name: 'Night drive',
-		params: {
-			...grainBase, amount: 40, size: 1.4, roughness: 50, softness: 20, color: 15,
-			grainShadows: 110, grainHighlights: 95,
-			grainTintAmount: 35, shadowTintAmount: 40, highlightTintAmount: 30
-		}
-	},
+	{ name: 'Subtle', params: { ...grainBase, amount: 8, size: 1.1, roughness: 30, softness: 20, color: 10, grainShadows: 90, grainHighlights: 50 } },
+	{ name: 'Fine 35mm', params: { ...grainBase, amount: 12, size: 1.2, roughness: 35, softness: 15, color: 12, grainShadows: 90, grainHighlights: 55 } },
 	{
 		name: '35mm cinema',
 		params: {
-			...grainBase, amount: 38, size: 1.8, roughness: 40, softness: 60, color: 25,
-			grainShadows: 90, grainHighlights: 60,
-			shadowTint: '#28545a', shadowTintAmount: 25, highlightTint: '#e9b07a', highlightTintAmount: 18
+			...grainBase, amount: 16, size: 1.5, roughness: 40, softness: 45, color: 20,
+			grainShadows: 95, grainHighlights: 60,
+			shadowTint: '#28545a', shadowTintAmount: 14, highlightTint: '#e9b07a', highlightTintAmount: 10
+		}
+	},
+	{
+		name: 'Night drive',
+		params: {
+			...grainBase, amount: 22, size: 1.4, roughness: 48, softness: 20, color: 15,
+			grainShadows: 105, grainHighlights: 85,
+			grainTintAmount: 25, shadowTintAmount: 22, highlightTintAmount: 16
 		}
 	},
 	{
 		name: '16mm print',
 		params: {
-			...grainBase, amount: 60, size: 2.6, roughness: 60, softness: 55, color: 30,
-			grainShadows: 110, grainHighlights: 75,
-			shadowTint: '#2f5a4a', shadowTintAmount: 30, highlightTint: '#f0b46a', highlightTintAmount: 25
+			...grainBase, amount: 24, size: 1.8, roughness: 48, softness: 50, color: 22,
+			grainShadows: 100, grainHighlights: 70,
+			shadowTint: '#2f5a4a', shadowTintAmount: 16, highlightTint: '#f0b46a', highlightTintAmount: 12
 		}
 	},
-	{ name: 'Fine 35mm', params: { ...grainBase, amount: 30, size: 1.2, roughness: 35, softness: 10, color: 10, grainShadows: 80, grainHighlights: 50 } },
-	{ name: 'Pushed black and white', params: { ...grainBase, amount: 70, size: 1.9, roughness: 70, softness: 15, color: 0, grainShadows: 115, grainHighlights: 60 } },
+	{ name: 'Pushed mono', params: { ...grainBase, amount: 28, size: 1.6, roughness: 55, softness: 15, color: 0, grainShadows: 110, grainHighlights: 60 } },
 	{ name: 'No grain', params: { ...grainBase, amount: 0 } }
 ];
 

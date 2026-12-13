@@ -1,11 +1,16 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
 		Sun, Palette, Blend, Contrast, Aperture, Film, RotateCcw, Dices, Fullscreen, ZoomIn,
-		PictureInPicture2, SquareSplitHorizontal, Download, ChevronDown, ChevronUp
+		PictureInPicture2, SquareSplitHorizontal, Download, ChevronDown, ChevronUp, GripVertical, Undo2, Redo2
 	} from '@lucide/svelte';
+	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
+	import Toasts from '#lib/ui/Toasts.svelte';
+	import { toast, motion } from '#lib/toast.svelte.ts';
+	import { slide, fade } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
 	import {
 		DEFAULTS, BUILT_IN, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
 		type GrainParams, type Look, type UserPreset
@@ -22,12 +27,17 @@
 		id: number;
 		name: string;
 		path?: string;
+		size: number;
+		modified: number;
 		bitmap: ImageBitmap;
 		width: number;
 		height: number;
 		scaledFrom?: [number, number];
 		params: GrainParams;
 		baseline: string;
+		past: string[];
+		future: string[];
+		committed: string;
 		zoom: 'fit' | number;
 		center: { x: number; y: number };
 		loupe: { x: number; y: number };
@@ -73,18 +83,134 @@
 	let confirm = $state<{ title: string; body: string; actions: Action[] } | null>(null);
 	let quitting = false;
 
+	let showHisto = $state(false);
+	let clipWarn = $state(false);
+	let monoView = $state(false);
+	let guides = $state<Guides>('off');
+	let histCanvas = $state<HTMLCanvasElement>();
+	let guidesEl = $state<HTMLDivElement>();
+	let needHist = false;
+	let histVersion = $state(0);
+	const PREFS_KEY = 'hrain.prefs.v1';
+
 	let needProcess = false;
 	let frame = 0;
 
 	const TITLE_H = 42;
 	const dpr = () => window.devicePixelRatio || 1;
 
+	type Side = 'bottom' | 'top' | 'left' | 'right';
+	type Corner = 'tl' | 'tr' | 'bl' | 'br';
+	const LAYOUT_KEY = 'hrain.layout.v1';
+	const EDGE = 20;
+	let dockSide = $state<Side>('bottom');
+	let loupeCorner = $state<Corner>('tr');
+	let dockSize = $state({ w: 0, h: 0 });
+	let loupeFig = $state<HTMLElement>();
+	const vertical = $derived(dockSide === 'left' || dockSide === 'right');
+
 	function safeRect() {
 		const W = window.innerWidth;
+		const H = window.innerHeight;
 		const gap = 24;
-		const d = dockEl.getBoundingClientRect();
-		return { l: gap, t: TITLE_H + gap, r: W - gap, b: Math.max(TITLE_H + gap + 60, d.top - gap) };
+		const w = dockEl.offsetWidth;
+		const h = dockEl.offsetHeight;
+		const r = { l: gap, t: TITLE_H + gap, r: W - gap, b: H - gap };
+		if (dockSide === 'bottom') r.b = H - EDGE - h - gap;
+		if (dockSide === 'top') r.t = TITLE_H + EDGE + h + gap;
+		if (dockSide === 'left') r.l = EDGE + w + gap;
+		if (dockSide === 'right') r.r = W - EDGE - w - gap;
+		r.b = Math.max(r.t + 60, r.b);
+		r.r = Math.max(r.l + 60, r.r);
+		return r;
 	}
+
+	const loupeStyle = $derived.by(() => {
+		const { w, h } = dockSize;
+		const top = dockSide === 'top' ? TITLE_H + EDGE + h + 12 : TITLE_H + 16;
+		const bottom = dockSide === 'bottom' ? EDGE + h + 12 : 16;
+		const left = dockSide === 'left' ? EDGE + w + 12 : 16;
+		const right = dockSide === 'right' ? EDGE + w + 12 : 16;
+		const v = loupeCorner[0] === 't' ? `top: ${top}px` : `bottom: ${bottom}px`;
+		const hz = loupeCorner[1] === 'l' ? `left: ${left}px` : `right: ${right}px`;
+		return `${v}; ${hz}`;
+	});
+
+	function storeLayout() {
+		try {
+			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, loupe: loupeCorner }));
+		} catch {
+			return;
+		}
+	}
+	function loadLayout() {
+		try {
+			const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}');
+			if (['bottom', 'top', 'left', 'right'].includes(l.dock)) dockSide = l.dock;
+			if (['tl', 'tr', 'bl', 'br'].includes(l.loupe)) loupeCorner = l.loupe;
+		} catch {
+			return;
+		}
+	}
+
+	function animateFrames(ms: number) {
+		const t0 = performance.now();
+		const step = () => {
+			schedule();
+			if (performance.now() - t0 < ms) requestAnimationFrame(step);
+		};
+		requestAnimationFrame(step);
+	}
+
+	function dragPanel(e: PointerEvent, el: HTMLElement | undefined, drop: (x: number, y: number) => void) {
+		if (!el || e.button !== 0) return;
+		e.preventDefault();
+		const sx = e.clientX;
+		const sy = e.clientY;
+		let moved = false;
+		const move = (ev: PointerEvent) => {
+			const dx = ev.clientX - sx;
+			const dy = ev.clientY - sy;
+			if (!moved && Math.hypot(dx, dy) < 4) return;
+			moved = true;
+			el.style.transition = 'none';
+			el.style.transform = `translate(${dx}px, ${dy}px)`;
+			el.classList.add('moving');
+			schedule();
+		};
+		const up = async (ev: PointerEvent) => {
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', up);
+			if (!moved) return;
+			const first = el.getBoundingClientRect();
+			drop(ev.clientX, ev.clientY);
+			el.style.transform = '';
+			await tick();
+			const last = el.getBoundingClientRect();
+			el.style.transform = `translate(${first.left - last.left}px, ${first.top - last.top}px)`;
+			el.getBoundingClientRect();
+			const ms = motion(220);
+			el.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+			el.style.transform = '';
+			el.classList.remove('moving');
+			storeLayout();
+			animateFrames(ms + 40);
+			setTimeout(() => (el.style.transition = ''), ms + 20);
+		};
+		window.addEventListener('pointermove', move);
+		window.addEventListener('pointerup', up);
+	}
+
+	function dropDock(x: number, y: number) {
+		const W = window.innerWidth;
+		const H = window.innerHeight;
+		const d: [Side, number][] = [['left', x / W], ['right', 1 - x / W], ['top', (y - TITLE_H) / (H - TITLE_H)], ['bottom', 1 - y / H]];
+		dockSide = d.sort((a, b) => a[1] - b[1])[0][0];
+	}
+	function dropLoupe(x: number, y: number) {
+		loupeCorner = `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
+	}
+	const SIDES: Side[] = ['bottom', 'left', 'top', 'right'];
 
 	function fitZoom() {
 		if (!doc) return 1;
@@ -124,8 +250,15 @@
 		if (needProcess) {
 			renderer.process($state.snapshot(params));
 			needProcess = false;
+			needHist = true;
+		}
+		if (needHist && showHisto && histCanvas) {
+			needHist = false;
+			const bins = renderer.histogram();
+			if (bins) drawHistogram(histCanvas, bins);
 		}
 		syncFit();
+		placeGuides();
 		const views: View[] = [{ x: 0, y: 0, w: cw, h: ch, zoom: currentZoom(), cx: center.x, cy: center.y }];
 		const glass: Glass[] = [];
 		for (const el of document.querySelectorAll<HTMLElement>('[data-glass]')) {
@@ -138,7 +271,155 @@
 			const l = loupeEl.getBoundingClientRect();
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });
 		}
-		renderer.draw(views, comparing, glass);
+		renderer.draw(views, comparing, glass, { clip: clipWarn && !comparing, mono: monoView });
+	}
+
+	function placeGuides() {
+		if (!guidesEl || !doc) return;
+		const z = currentZoom() / dpr();
+		const left = window.innerWidth / 2 - center.x * z;
+		const top = window.innerHeight / 2 - center.y * z;
+		guidesEl.style.transform = `translate(${left}px, ${top}px)`;
+		guidesEl.style.width = `${doc.width * z}px`;
+		guidesEl.style.height = `${doc.height * z}px`;
+	}
+
+	function drawHistogram(c: HTMLCanvasElement, bins: Uint32Array) {
+		const d = dpr();
+		const W = Math.round(c.clientWidth * d);
+		const H = Math.round(c.clientHeight * d);
+		if (c.width !== W || c.height !== H) {
+			c.width = W;
+			c.height = H;
+		}
+		const ctx = c.getContext('2d');
+		if (!ctx) return;
+		ctx.clearRect(0, 0, W, H);
+		let total = 0;
+		for (let i = 0; i < 256; i++) total += bins[768 + i];
+		let peak = 1;
+		for (let k = 0; k < 3; k++) for (let i = 1; i < 255; i++) peak = Math.max(peak, bins[k * 256 + i]);
+		const colours = ['rgb(255 90 80 / 0.75)', 'rgb(90 220 110 / 0.75)', 'rgb(90 140 255 / 0.8)'];
+		ctx.globalCompositeOperation = 'lighter';
+		for (let k = 0; k < 3; k++) {
+			ctx.beginPath();
+			ctx.moveTo(0, H);
+			for (let i = 0; i < 256; i++) {
+				const v = Math.min(1, Math.sqrt(bins[k * 256 + i] / peak));
+				ctx.lineTo((i / 255) * W, H - v * (H - 2));
+			}
+			ctx.lineTo(W, H);
+			ctx.closePath();
+			ctx.fillStyle = colours[k];
+			ctx.fill();
+		}
+		ctx.globalCompositeOperation = 'source-over';
+		const lowClip = bins[768] / Math.max(1, total) > 0.002;
+		const highClip = bins[768 + 255] / Math.max(1, total) > 0.002;
+		const t = 7 * d;
+		ctx.fillStyle = 'rgb(90 140 255)';
+		if (lowClip) {
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
+			ctx.lineTo(t, 0);
+			ctx.lineTo(0, t);
+			ctx.fill();
+		}
+		ctx.fillStyle = 'rgb(255 90 80)';
+		if (highClip) {
+			ctx.beginPath();
+			ctx.moveTo(W, 0);
+			ctx.lineTo(W - t, 0);
+			ctx.lineTo(W, t);
+			ctx.fill();
+		}
+	}
+
+	const sameDoc = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+	function snapshotJSON() {
+		return JSON.stringify($state.snapshot(params));
+	}
+	let historyTimer = 0;
+	function commitHistory() {
+		clearTimeout(historyTimer);
+		const d = doc;
+		if (!d) return;
+		const now = snapshotJSON();
+		if (now === d.committed) return;
+		d.past.push(d.committed);
+		if (d.past.length > 200) d.past.shift();
+		d.committed = now;
+		d.future = [];
+		histVersion++;
+	}
+	function undo() {
+		const d = doc;
+		if (!d) return;
+		commitHistory();
+		const prev = d.past.pop();
+		if (prev === undefined) return;
+		d.future.push(d.committed);
+		d.committed = prev;
+		params = JSON.parse(prev);
+		histVersion++;
+	}
+	function redo() {
+		const d = doc;
+		if (!d) return;
+		commitHistory();
+		const next = d.future.pop();
+		if (next === undefined) return;
+		d.past.push(d.committed);
+		d.committed = next;
+		params = JSON.parse(next);
+		histVersion++;
+	}
+	const canUndo = $derived.by(() => {
+		void histVersion;
+		JSON.stringify(params);
+		return !!doc && (doc.past.length > 0 || snapshotJSON() !== doc.committed);
+	});
+	const canRedo = $derived.by(() => {
+		void histVersion;
+		return !!doc && doc.future.length > 0;
+	});
+
+	$effect(() => {
+		JSON.stringify(params);
+		clearTimeout(historyTimer);
+		historyTimer = window.setTimeout(commitHistory, 400);
+	});
+
+	$effect(() => {
+		void showHisto, histCanvas;
+		needHist = true;
+		schedule();
+	});
+	$effect(() => {
+		void clipWarn, monoView, guides, guidesEl;
+		schedule();
+	});
+	$effect(() => {
+		const prefs = { format, collapsed, showLoupe, showHisto, clipWarn, guides };
+		try {
+			localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+		} catch {
+			return;
+		}
+	});
+	function loadPrefs() {
+		try {
+			const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
+			if (p.format === 'jpeg' || p.format === 'png') format = p.format;
+			if (typeof p.collapsed === 'boolean') collapsed = p.collapsed;
+			if (typeof p.showLoupe === 'boolean') showLoupe = p.showLoupe;
+			if (typeof p.showHisto === 'boolean') showHisto = p.showHisto;
+			if (typeof p.clipWarn === 'boolean') clipWarn = p.clipWarn;
+			if (GUIDES.some((g) => g.id === p.guides)) guides = p.guides;
+		} catch {
+			return;
+		}
 	}
 
 	$effect(() => {
@@ -146,7 +427,7 @@
 		schedule(true);
 	});
 	$effect(() => {
-		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl;
+		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, loupeCorner;
 		schedule();
 	});
 
@@ -161,6 +442,7 @@
 
 	function activate(id: number) {
 		if (id === activeId) return;
+		commitHistory();
 		stash();
 		const d = docs.find((x) => x.id === id);
 		if (!d || !renderer) return;
@@ -247,11 +529,20 @@
 
 	async function openSources(list: Source[]) {
 		if (!renderer || !list.length) return;
-		error = '';
 		const problems: string[] = [];
 		const skipped: string[] = [];
 		let lastId: number | null = null;
 		for (const src of list) {
+			const f = src.file;
+			const p = src.path;
+			const dup = f
+				? docs.find((x) => !x.path && x.name === f.name && x.size === f.size && x.modified === f.lastModified)
+				: docs.find((x) => x.path && p && sameDoc(x.path, p));
+			if (dup) {
+				lastId = dup.id;
+				toast(`${dup.name} is already open.`);
+				continue;
+			}
 			loading++;
 			try {
 				let file: File;
@@ -278,6 +569,11 @@
 					scaledFrom: dec.width !== dec.originalWidth ? [dec.originalWidth, dec.originalHeight] : undefined,
 					params: fresh(),
 					baseline: JSON.stringify(fresh()),
+					past: [],
+					future: [],
+					committed: JSON.stringify(fresh()),
+					size: file.size,
+					modified: file.lastModified,
 					zoom: 'fit',
 					center: { x: dec.width / 2, y: dec.height / 2 },
 					loupe: { x: dec.width / 2, y: dec.height / 2 }
@@ -285,6 +581,7 @@
 				docs = [...docs, d];
 				lastId = d.id;
 				if (src.path) remember(src.path, dec.bitmap);
+				if (d.scaledFrom) toast(`${d.name} was reduced from ${d.scaledFrom[0]} × ${d.scaledFrom[1]} to fit this GPU.`, 'info', 5000);
 			} catch (err) {
 				problems.push(`Could not open ${src.file?.name ?? fileName(src.path!)}. ${err instanceof Error ? err.message : ''}`.trim());
 			} finally {
@@ -292,7 +589,7 @@
 			}
 		}
 		if (skipped.length) problems.push(`${skipped.join(', ')} ${skipped.length > 1 ? 'are not images' : 'is not an image'} this app can open.`);
-		error = problems.join(' ');
+		if (problems.length) toast(problems.join(' '), 'error');
 		if (lastId !== null) activate(lastId);
 	}
 
@@ -305,7 +602,7 @@
 			const paths = await pickPaths();
 			if (paths.length) await openPaths(paths);
 		} catch (err) {
-			error = err instanceof Error ? err.message : String(err);
+			toast(err instanceof Error ? err.message : String(err), 'error');
 		}
 	}
 
@@ -388,7 +685,7 @@
 			const snap = $state.snapshot(params) as GrainParams;
 			renderer.process(snap);
 			const px = renderer.readPixels();
-			const ok = await save(px, d.width, d.height, d.name, format, quality);
+			const ok = await save(px, d.width, d.height, d.name, format, quality, d.path);
 			if (ok) {
 				d.baseline = JSON.stringify(snap);
 				docs = [...docs];
@@ -397,7 +694,8 @@
 			}
 			return ok;
 		} catch (err) {
-			exportNote = `Export failed. ${err instanceof Error ? err.message : String(err)}`;
+			exportNote = '';
+			toast(`Export failed. ${err instanceof Error ? err.message : String(err)}`, 'error');
 			return false;
 		} finally {
 			exporting = false;
@@ -471,9 +769,25 @@
 			e.preventDefault();
 			const i = docs.findIndex((d) => d.id === activeId);
 			activate(docs[(i + (e.shiftKey ? docs.length - 1 : 1)) % docs.length].id);
-		} else if (mod && ['r', 'p', 'f', 'g', 'u'].includes(key)) {
+		} else if (mod && !typing && key === 'z') {
+			e.preventDefault();
+			if (e.shiftKey) redo();
+			else undo();
+		} else if (mod && !typing && key === 'y') {
+			e.preventDefault();
+			redo();
+		} else if (mod && ['r', 'p', 'f', 'g', 'u', 'j', 's', '+', '=', '-', '0'].includes(key)) {
+			e.preventDefault();
+		} else if (['f5', 'f7', 'f3'].includes(key) || (e.key === 'F12' && !import.meta.env.DEV)) {
 			e.preventDefault();
 		} else if (!typing && !mod && doc) {
+			if (key === 'i') showHisto = !showHisto;
+			if (key === 'j') clipWarn = !clipWarn;
+			if (key === 'm') monoView = !monoView;
+			if (key === 'g') {
+				const i = GUIDES.findIndex((g) => g.id === guides);
+				guides = GUIDES[(i + 1) % GUIDES.length].id;
+			}
 			if (e.key === '0') zoomTo('fit');
 			if (e.key === '1') zoomTo(1);
 			if (e.key === '2') zoomTo(2);
@@ -484,9 +798,25 @@
 
 	onMount(() => {
 		userPresets = loadUserPresets();
+		loadPrefs();
+		const noZoom = (e: WheelEvent) => {
+			if (e.ctrlKey) e.preventDefault();
+		};
+		window.addEventListener('wheel', noZoom, { passive: false });
+		let unopen: (() => void) | undefined;
 		recent = isTauri() ? loadRecent() : [];
 		let undrop: (() => void) | undefined;
 		if (isTauri()) {
+			import('@tauri-apps/api/core').then(async ({ invoke }) => {
+				const paths = await invoke<string[]>('startup_paths').catch(() => []);
+				if (paths.length) {
+					const wait = () => (renderer ? openPaths(paths) : setTimeout(wait, 50));
+					wait();
+				}
+			});
+			import('@tauri-apps/api/event').then(async ({ listen }) => {
+				unopen = await listen<string[]>('open-paths', (e) => openPaths(e.payload));
+			});
 			import('@tauri-apps/api/webview').then(async ({ getCurrentWebview }) => {
 				undrop = await getCurrentWebview().onDragDropEvent((e) => {
 					const p = e.payload;
@@ -504,7 +834,11 @@
 		} catch (err) {
 			error = err instanceof Error ? err.message : String(err);
 		}
-		const ro = new ResizeObserver(() => schedule());
+		loadLayout();
+		const ro = new ResizeObserver(() => {
+			dockSize = { w: dockEl.offsetWidth, h: dockEl.offsetHeight };
+			schedule();
+		});
 		ro.observe(document.body);
 		ro.observe(dockEl);
 		const mo = new MutationObserver(() => schedule());
@@ -529,6 +863,8 @@
 		return () => {
 			undrop?.();
 			unclose?.();
+			unopen?.();
+			window.removeEventListener('wheel', noZoom);
 			mo.disconnect();
 			window.removeEventListener('beforeunload', beforeUnload);
 			ro.disconnect();
@@ -600,7 +936,7 @@
 	ondblclick={onDoubleClick}
 >
 	{#if !doc}
-		<div class="empty">
+		<div class="empty side-{dockSide}">
 			{#if loading}
 				<p>Opening…</p>
 			{:else}
@@ -641,50 +977,104 @@
 	onopen={openDialog}
 >
 	{#if doc}
+		<ViewMenu bind:histogram={showHisto} bind:clip={clipWarn} bind:mono={monoView} bind:guides />
+		<span class="sep" aria-hidden="true"></span>
 		{#if zoom !== 'fit' && zoom !== 1}<span class="dim">{zoomLabel}</span>{/if}
-		<button class="icon" aria-pressed={zoom === 'fit'} aria-label="Fit to window" title="Fit to window (0)" onclick={() => zoomTo('fit')}>
-			<Fullscreen size={17} strokeWidth={1.6} />
+		<button class="labelled" aria-pressed={zoom === 'fit'} title="Fit to window (0)" onclick={() => zoomTo('fit')}>
+			<Fullscreen size={17} strokeWidth={1.9} />
+			<span>Fit</span>
 		</button>
-		<button class="icon" aria-pressed={zoom === 1} aria-label="Actual pixels" title="Actual pixels, 100% (1)" onclick={() => zoomTo(1)}>
-			<ZoomIn size={17} strokeWidth={1.6} />
+		<button class="labelled" aria-pressed={zoom === 1} title="Actual pixels (1)" onclick={() => zoomTo(1)}>
+			<ZoomIn size={17} strokeWidth={1.9} />
+			<span>100%</span>
 		</button>
 		<span class="sep" aria-hidden="true"></span>
-		<button class="icon" aria-pressed={showLoupe} aria-label="Loupe" title="Loupe: grain detail under the cursor (D)" onclick={() => (showLoupe = !showLoupe)}>
-			<PictureInPicture2 size={17} strokeWidth={1.6} />
+		<button class="labelled" aria-pressed={showLoupe} title="Grain detail under the cursor (D)" onclick={() => (showLoupe = !showLoupe)}>
+			<PictureInPicture2 size={17} strokeWidth={1.9} />
+			<span>Loupe</span>
 		</button>
 		<button
-			class="icon"
+			class="labelled"
 			aria-pressed={comparing}
-			aria-label="Compare with original"
 			title="Hold to see the original (or hold \)"
 			onpointerdown={() => (comparing = true)}
 			onpointerup={() => (comparing = false)}
 			onpointerleave={() => (comparing = false)}
 		>
-			<SquareSplitHorizontal size={17} strokeWidth={1.6} />
+			<SquareSplitHorizontal size={17} strokeWidth={1.9} />
+			<span>Compare</span>
 		</button>
 	{/if}
 </TitleBar>
 
-{#if showLoupe && doc}
-	<figure class="loupe">
-		<div class="lens" bind:this={loupeEl}></div>
-		<figcaption>
-			{#each [1, 2, 4] as z}
-				<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
-			{/each}
-		</figcaption>
-	</figure>
+{#if doc && guides !== 'off'}
+	<div class="guides" bind:this={guidesEl} aria-hidden="true">
+		<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+			{#if guides === 'thirds'}
+				<path d="M33.333 0V100M66.667 0V100M0 33.333H100M0 66.667H100" />
+			{:else if guides === 'golden'}
+				<path d="M38.2 0V100M61.8 0V100M0 38.2H100M0 61.8H100" />
+			{:else if guides === 'grid'}
+				<path d="M16.667 0V100M33.333 0V100M50 0V100M66.667 0V100M83.333 0V100M0 16.667H100M0 33.333H100M0 50H100M0 66.667H100M0 83.333H100" />
+			{:else}
+				<path d="M50 0V100M0 50H100" />
+			{/if}
+		</svg>
+	</div>
 {/if}
 
-{#if doc && (error || doc.scaledFrom)}
-	<p class="toast" role="status" data-glass>
-		{error || `Reduced from ${doc.scaledFrom?.[0]} × ${doc.scaledFrom?.[1]} to fit this GPU`}
-	</p>
+{#if doc && (showLoupe || showHisto)}
+	<div
+		class="inspector corner-{loupeCorner}"
+		bind:this={loupeFig}
+		style={loupeStyle}
+		role="presentation"
+		title="Drag to move to another corner"
+		onpointerdown={(e) => !(e.target as HTMLElement).closest('button') && dragPanel(e, loupeFig, dropLoupe)}
+	>
+		{#if showHisto}
+			<div class="histo" data-glass>
+				<canvas bind:this={histCanvas}></canvas>
+			</div>
+		{/if}
+		{#if showLoupe}
+			<figure class="loupe">
+				<div class="lens" bind:this={loupeEl}></div>
+				<figcaption>
+					{#each [1, 2, 4] as z}
+						<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
+					{/each}
+				</figcaption>
+			</figure>
+		{/if}
+	</div>
 {/if}
 
-<section class="dock" class:collapsed bind:this={dockEl} aria-label="Adjustments" data-glass>
-	<div class="dock-head">
+<Toasts />
+
+<section
+	class="dock side-{dockSide}"
+	class:vertical
+	class:collapsed
+	bind:this={dockEl}
+	aria-label="Adjustments"
+	data-glass
+>
+	<div class="dock-head" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && dragPanel(e, dockEl, dropDock)}>
+		<button
+			class="grip"
+			aria-label="Move panel"
+			title="Drag to move the panel to another side"
+			onpointerdown={(e) => dragPanel(e, dockEl, dropDock)}
+			onclick={(e) => {
+				if (e.detail === 0) {
+					dockSide = SIDES[(SIDES.indexOf(dockSide) + 1) % SIDES.length];
+					storeLayout();
+				}
+			}}
+		>
+			<GripVertical size={17} strokeWidth={1.9} />
+		</button>
 		<Presets
 			user={userPresets}
 			current={currentPreset}
@@ -710,16 +1100,26 @@
 						}
 					}}
 				>
-					<t.icon size={17} strokeWidth={1.6} />
-					{#if tab === t.id && !collapsed}<span>{t.label}</span>{/if}
+					<t.icon size={18} strokeWidth={1.9} />
+					<span>{t.label}</span>
 				</button>
 			{/each}
 		</div>
 		{#if !collapsed && changedTabs.has(tab)}
-			<button class="icon" aria-label="Reset {tabs.find((t) => t.id === tab)?.label}" title="Reset {tabs.find((t) => t.id === tab)?.label.toLowerCase()}" onclick={resetTab}>
-				<RotateCcw size={16} strokeWidth={1.6} />
+			<button class="labelled reset-tab" title="Reset {tabs.find((t) => t.id === tab)?.label.toLowerCase()}" onclick={resetTab} transition:fade={{ duration: motion(110) }}>
+				<RotateCcw size={16} strokeWidth={1.9} />
+				<span>Reset</span>
 			</button>
 		{/if}
+
+		<div class="history">
+			<button class="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onclick={undo}>
+				<Undo2 size={17} strokeWidth={1.9} />
+			</button>
+			<button class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onclick={redo}>
+				<Redo2 size={17} strokeWidth={1.9} />
+			</button>
+		</div>
 
 		<div class="out">
 			<div class="seg" role="group" aria-label="Format">
@@ -727,68 +1127,72 @@
 				<button aria-pressed={format === 'png'} onclick={() => (format = 'png')} title="Export as PNG, lossless">PNG</button>
 			</div>
 			<button class="primary" disabled={!doc || exporting} onclick={exportImage} title="Export (Ctrl+E)">
-				<Download size={16} strokeWidth={1.9} />
+				<Download size={17} strokeWidth={2} />
 				{exporting ? 'Exporting…' : exportNote === 'Exported' ? 'Exported' : 'Export'}
 			</button>
-			<button class="icon" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
-				{#if collapsed}<ChevronUp size={17} strokeWidth={1.6} />{:else}<ChevronDown size={17} strokeWidth={1.6} />{/if}
+			<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
+				{#if collapsed}<ChevronUp size={17} strokeWidth={1.9} />{:else}<ChevronDown size={17} strokeWidth={1.9} />{/if}
 			</button>
 		</div>
 	</div>
 
 	{#if !collapsed}
-		<div class="dock-body" role="tabpanel">
-			{#if tab === 'light'}
-				<Slider label="Exposure" bind:value={params.exposure} min={-3} max={3} step={0.05} digits={2} reset={0} />
-				<Slider label="Contrast" bind:value={params.contrast} min={-100} max={100} reset={0} />
-				<Slider label="Highlights" bind:value={params.highlights} min={-100} max={100} reset={0} />
-				<Slider label="Shadows" bind:value={params.shadows} min={-100} max={100} reset={0} />
-				<Slider label="Whites" bind:value={params.whites} min={-100} max={100} reset={0} />
-				<Slider label="Blacks" bind:value={params.blacks} min={-100} max={100} reset={0} />
-			{:else if tab === 'colour'}
-				<Slider label="Temperature" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
-				<Slider label="Tint" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
-				<Slider label="Vibrance" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Saturation that spares already-strong colours" />
-				<Slider label="Saturation" bind:value={params.saturation} min={-100} max={100} reset={0} />
-			{:else if tab === 'mixer'}
-				<Mixer bind:mixer={params.mixer} />
-			{:else if tab === 'detail'}
-				<Slider label="Clarity" bind:value={params.clarity} min={-100} max={100} reset={0} hint="Local contrast in midtones" />
-				<Slider label="Sharpen" bind:value={params.sharpen} min={0} max={100} reset={0} />
-				<Slider label="Vignette" bind:value={params.vignette} min={-100} max={100} reset={0} hint="Darkens or lightens the corners" />
-				<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
-			{:else if tab === 'grain'}
-				<Slider label="Amount" bind:value={params.amount} min={0} max={100} reset={DEFAULTS.amount} />
-				<Slider label="Size" bind:value={params.size} min={0.5} max={12} step={0.1} digits={1} unit=" px" reset={DEFAULTS.size}
-					hint="Approximate size of one grain clump, in image pixels" />
-				<Slider label="Roughness" bind:value={params.roughness} min={0} max={100} reset={DEFAULTS.roughness}
-					hint="Low is even and fine; high is clumpy and irregular" />
-				<Slider label="Softness" bind:value={params.softness} min={0} max={100} reset={DEFAULTS.softness}
-					hint="Larger, blurrier clumps, closer to motion-picture film" />
-				<Slider label="Colour" bind:value={params.color} min={0} max={100} reset={DEFAULTS.color}
-					hint="0 is monochrome grain; 100 gives each channel its own grain" />
-				<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} />
-				<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
-				<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
-			{:else}
-				<Tint label="Grain colour" bind:color={params.grainTint} bind:amount={params.grainTintAmount}
-					resetColor={DEFAULTS.grainTint} hint="Gives the grain itself a colour" />
-				<Tint label="Shadows" bind:color={params.shadowTint} bind:amount={params.shadowTintAmount}
-					resetColor={DEFAULTS.shadowTint} hint="Tints the dark parts of the photo" />
-				<Tint label="Highlights" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
-					resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
-			{/if}
-			{#if tab === 'grain'}
-				<div class="cell-action">
-					<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, a different random grain">
-						<Dices size={15} strokeWidth={1.6} />
-						New pattern
-					</button>
+		<div class="dock-body" transition:slide={{ duration: motion(160), easing: cubicOut }}>
+			<div class="panels">
+				<div class="panel" class:on={tab === 'light'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
+					<Slider label="Exposure" bind:value={params.exposure} min={-3} max={3} step={0.05} digits={2} reset={0} />
+					<Slider label="Contrast" bind:value={params.contrast} min={-100} max={100} reset={0} />
+					<Slider label="Highlights" bind:value={params.highlights} min={-100} max={100} reset={0} />
+					<Slider label="Shadows" bind:value={params.shadows} min={-100} max={100} reset={0} />
+					<Slider label="Whites" bind:value={params.whites} min={-100} max={100} reset={0} />
+					<Slider label="Blacks" bind:value={params.blacks} min={-100} max={100} reset={0} />
 				</div>
-			{/if}
+				<div class="panel" class:on={tab === 'colour'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'colour')?.label} inert={tab !== 'colour'}>
+					<Slider label="Temperature" bind:value={params.temperature} min={-100} max={100} reset={0} hint="Cooler to warmer" />
+					<Slider label="Tint" bind:value={params.tint} min={-100} max={100} reset={0} hint="Greener to more magenta" />
+					<Slider label="Vibrance" bind:value={params.vibrance} min={-100} max={100} reset={0} hint="Saturation that spares already-strong colours" />
+					<Slider label="Saturation" bind:value={params.saturation} min={-100} max={100} reset={0} />
+				</div>
+				<div class="panel" class:on={tab === 'mixer'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'mixer')?.label} inert={tab !== 'mixer'}>
+					<Mixer bind:mixer={params.mixer} />
+				</div>
+				<div class="panel" class:on={tab === 'toning'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'toning')?.label} inert={tab !== 'toning'}>
+					<Tint label="Grain colour" bind:color={params.grainTint} bind:amount={params.grainTintAmount}
+						resetColor={DEFAULTS.grainTint} hint="Gives the grain itself a colour" />
+					<Tint label="Shadows" bind:color={params.shadowTint} bind:amount={params.shadowTintAmount}
+						resetColor={DEFAULTS.shadowTint} hint="Tints the dark parts of the photo" />
+					<Tint label="Highlights" bind:color={params.highlightTint} bind:amount={params.highlightTintAmount}
+						resetColor={DEFAULTS.highlightTint} hint="Tints the bright parts of the photo" />
+				</div>
+				<div class="panel" class:on={tab === 'detail'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'detail')?.label} inert={tab !== 'detail'}>
+					<Slider label="Clarity" bind:value={params.clarity} min={-100} max={100} reset={0} hint="Local contrast in midtones" />
+					<Slider label="Sharpen" bind:value={params.sharpen} min={0} max={100} reset={0} />
+					<Slider label="Vignette" bind:value={params.vignette} min={-100} max={100} reset={0} hint="Darkens or lightens the corners" />
+					<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
+				</div>
+				<div class="panel" class:on={tab === 'grain'} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
+					<Slider label="Amount" bind:value={params.amount} min={0} max={100} reset={DEFAULTS.amount} />
+					<Slider label="Size" bind:value={params.size} min={0.5} max={12} step={0.1} digits={1} unit=" px" reset={DEFAULTS.size}
+						hint="Approximate size of one grain clump, in image pixels" />
+					<Slider label="Roughness" bind:value={params.roughness} min={0} max={100} reset={DEFAULTS.roughness}
+						hint="Low is even and fine; high is clumpy and irregular" />
+					<Slider label="Softness" bind:value={params.softness} min={0} max={100} reset={DEFAULTS.softness}
+						hint="Larger, blurrier clumps, closer to motion-picture film" />
+					<Slider label="Colour" bind:value={params.color} min={0} max={100} reset={DEFAULTS.color}
+						hint="0 is monochrome grain; 100 gives each channel its own grain" />
+					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} />
+					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
+					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
+					<div class="cell-action">
+						<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)} title="Same settings, a different random grain">
+							<Dices size={17} strokeWidth={1.9} />
+							New pattern
+						</button>
+					</div>
+				</div>
+			</div>
 		</div>
 	{/if}
-	{#if exportNote && exportNote !== 'Exported'}<p class="error note" role="alert">{exportNote}</p>{/if}
 </section>
 
 {#if confirm}
@@ -822,10 +1226,20 @@
 		position: absolute;
 		inset: 42px 0 200px 0;
 		display: grid;
+		transition: inset 0.2s ease-out;
 		place-content: center;
 		justify-items: center;
 		gap: 14px;
 		text-align: center;
+	}
+	.empty.side-top {
+		inset: 260px 0 0 0;
+	}
+	.empty.side-left {
+		inset: 42px 0 0 376px;
+	}
+	.empty.side-right {
+		inset: 42px 376px 0 0;
 	}
 	.empty p {
 		margin: 0;
@@ -899,7 +1313,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 12.5px;
+		font-size: 13.5px;
 	}
 	.rx {
 		position: absolute;
@@ -955,27 +1369,59 @@
 		backdrop-filter: blur(20px);
 		-webkit-backdrop-filter: blur(20px);
 	}
-	.toast {
-		position: fixed;
-		left: 50%;
-		top: 56px;
-		transform: translateX(-50%);
-		margin: 0;
-		padding: 8px 16px;
-		border-radius: 999px;
-		background: var(--glass);
-		backdrop-filter: blur(18px);
-		-webkit-backdrop-filter: blur(18px);
-		color: var(--ink-2);
-		font-size: 12.5px;
-	}
 
-	.loupe {
+	.inspector {
 		position: fixed;
-		top: 58px;
-		right: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		cursor: grab;
+		z-index: 5;
+	}
+	.inspector.corner-bl,
+	.inspector.corner-br {
+		flex-direction: column-reverse;
+	}
+	.histo {
+		position: relative;
+		width: 220px;
+		height: 96px;
+		padding: 8px;
+		border-radius: 16px;
+		background: var(--glass);
+		border: 1px solid var(--line);
+		box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
+	}
+	.histo canvas {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: 8px;
+	}
+	.guides {
+		position: fixed;
+		left: 0;
+		top: 0;
+		pointer-events: none;
+		z-index: 1;
+	}
+	.guides svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.guides path {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.55);
+		stroke-width: 1;
+		vector-effect: non-scaling-stroke;
+		filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+	}
+	.loupe {
+		position: relative;
 		margin: 0;
-		border-radius: 14px;
+		border-radius: 16px;
 		overflow: hidden;
 		box-shadow: 0 0 0 1px var(--line), 0 18px 50px rgb(0 0 0 / 0.35);
 	}
@@ -990,7 +1436,7 @@
 		display: flex;
 		gap: 2px;
 		padding: 3px;
-		border-radius: 9px;
+		border-radius: 8px;
 		background: rgb(20 20 20 / 0.6);
 		backdrop-filter: blur(12px);
 		-webkit-backdrop-filter: blur(12px);
@@ -1001,7 +1447,7 @@
 		color: var(--ink-2);
 		font-size: 12px;
 		padding: 2px 7px;
-		border-radius: 6px;
+		border-radius: 5px;
 		font-variant-numeric: tabular-nums;
 	}
 	.loupe figcaption button[aria-pressed='true'] {
@@ -1016,20 +1462,133 @@
 		bottom: 20px;
 		max-width: 1140px;
 		margin: 0 auto;
-		border-radius: 18px;
+		border-radius: 20px;
 		background: var(--glass);
 		backdrop-filter: blur(20px) saturate(1.35);
 		-webkit-backdrop-filter: blur(20px) saturate(1.35);
 		border: 1px solid var(--line);
 		box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
 	}
+	.dock.side-top {
+		top: 62px;
+		bottom: auto;
+	}
+	.dock :global(.moving),
+	:global(.moving) {
+		cursor: grabbing;
+		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+	}
 	.dock-head {
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 10px 12px;
+		padding: 10px 12px 10px 6px;
 	}
-	.dock:not(.collapsed) .dock-head {
+	.grip {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 22px;
+		height: 36px;
+		padding: 0;
+		border: 0;
+		border-radius: 10px;
+		background: none;
+		color: var(--ink-3);
+		cursor: grab;
+	}
+	.grip:hover {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.05);
+	}
+	.grip:focus-visible {
+		outline: 2px solid var(--focus);
+	}
+
+	.dock.vertical {
+		top: 62px;
+		bottom: 20px;
+		width: 340px;
+		max-width: none;
+		margin: 0;
+		display: grid;
+		grid-template-columns: auto 1fr auto auto auto;
+		grid-template-rows: auto auto 1fr auto;
+		gap: 10px 8px;
+		padding: 10px 12px 12px 6px;
+	}
+	.dock.side-left {
+		right: auto;
+	}
+	.dock.side-right {
+		left: auto;
+	}
+	.dock.vertical.collapsed {
+		bottom: auto;
+		grid-template-rows: auto auto auto;
+	}
+	.vertical .dock-head,
+	.vertical .out {
+		display: contents;
+	}
+	.vertical .grip {
+		grid-area: 1 / 1;
+	}
+	.vertical .dock-head > :global(.presets) {
+		grid-area: 1 / 2;
+	}
+	.vertical .history {
+		grid-area: 1 / 3;
+		margin: 0;
+	}
+	.vertical .reset-tab {
+		grid-area: 1 / 4;
+	}
+	.vertical .chev-btn {
+		grid-area: 1 / 5;
+	}
+	.vertical .sep {
+		display: none;
+	}
+	.vertical .tabs {
+		grid-area: 2 / 1 / 3 / 6;
+		justify-content: space-between;
+		padding-left: 6px;
+	}
+	.vertical .tabs button span,
+	.vertical .reset-tab span {
+		display: none;
+	}
+	.vertical .tabs button,
+	.vertical .reset-tab {
+		padding: 0 9px;
+	}
+	.vertical .dock-body {
+		grid-area: 3 / 1 / 4 / 6;
+		max-height: none;
+		min-height: 0;
+		margin: 0 -12px 0 -6px;
+		border-top: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
+	}
+	.vertical .panels {
+		padding: 18px 20px;
+	}
+	.vertical .out > .seg {
+		grid-area: 4 / 1 / 5 / 3;
+		justify-self: start;
+		margin-left: 6px;
+	}
+	.vertical .primary {
+		grid-area: 4 / 3 / 5 / 6;
+	}
+	.vertical.collapsed .out > .seg {
+		grid-area: 3 / 1 / 4 / 3;
+	}
+	.vertical.collapsed .primary {
+		grid-area: 3 / 3 / 4 / 6;
+	}
+	.dock:not(.collapsed):not(.vertical) .dock-head {
 		border-bottom: 1px solid var(--line);
 	}
 	.sep {
@@ -1041,22 +1600,23 @@
 	}
 	.tabs {
 		display: flex;
-		gap: 4px;
+		gap: 2px;
 	}
 	.tabs button {
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		height: 34px;
-		min-width: 34px;
+		height: 36px;
+		min-width: 36px;
 		justify-content: center;
 		border: 0;
 		background: none;
 		color: var(--ink-2);
-		padding: 0 9px;
+		padding: 0 13px 0 10px;
 		border-radius: 10px;
 		white-space: nowrap;
+		font-weight: 520;
 	}
 	.tabs button:hover {
 		color: var(--ink);
@@ -1064,12 +1624,10 @@
 	}
 	.tabs button[aria-selected='true'] {
 		color: var(--ink);
-		background: rgb(255 255 255 / 0.09);
-		padding: 0 14px 0 11px;
+		background: rgb(255 255 255 / 0.1);
 	}
 	.collapsed .tabs button[aria-selected='true'] {
 		background: none;
-		padding: 0 9px;
 	}
 	.tabs button.changed::after {
 		content: '';
@@ -1085,7 +1643,6 @@
 		background: var(--ink);
 	}
 	.out {
-		margin-left: auto;
 		display: flex;
 		align-items: center;
 		gap: 10px;
@@ -1105,7 +1662,7 @@
 		padding: 0 10px;
 		border-radius: 8px;
 		color: var(--ink-2);
-		font-size: 12.5px;
+		font-size: 13.5px;
 		font-weight: 500;
 		letter-spacing: 0.02em;
 	}
@@ -1120,7 +1677,37 @@
 		color: var(--ink-2);
 		padding: 0 8px;
 		font-variant-numeric: tabular-nums;
-		font-size: 12.5px;
+		font-size: 13.5px;
+	}
+	.labelled {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		height: 34px;
+		padding: 0 12px 0 10px;
+		border: 0;
+		border-radius: 10px;
+		background: none;
+		color: var(--ink-2);
+		font-weight: 520;
+		white-space: nowrap;
+	}
+	:global(.titlebar) .labelled {
+		height: 30px;
+		border-radius: 8px;
+		padding: 0 10px 0 8px;
+	}
+	.labelled:hover {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.06);
+	}
+	.labelled[aria-pressed='true'] {
+		color: var(--ink);
+		background: rgb(255 255 255 / 0.1);
+	}
+	.labelled:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: 1px;
 	}
 	.icon {
 		display: grid;
@@ -1139,13 +1726,17 @@
 		height: 30px;
 		border-radius: 8px;
 	}
-	.icon:hover {
+	.icon:disabled {
+		opacity: 0.35;
+	}
+	.history {
+		display: flex;
+		gap: 2px;
+		margin-left: auto;
+	}
+	.icon:hover:not(:disabled) {
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.06);
-	}
-	.icon[aria-pressed='true'] {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.1);
 	}
 	.icon:focus-visible,
 	.tabs button:focus-visible,
@@ -1183,7 +1774,7 @@
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
-		min-width: 112px;
+		width: 122px;
 	}
 	.primary:hover:not(:disabled) {
 		background: #fff;
@@ -1193,16 +1784,36 @@
 	}
 
 	.dock-body {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-		gap: 18px 40px;
-		align-items: start;
-		padding: 22px 28px 24px;
-		min-height: 148px;
-		max-height: 40vh;
+		max-height: 42vh;
 		overflow-y: auto;
 		scrollbar-width: thin;
 		scrollbar-color: rgb(255 255 255 / 0.15) transparent;
+	}
+	.panels {
+		display: grid;
+		padding: 22px 28px 24px;
+	}
+	.panel {
+		grid-area: 1 / 1;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+		gap: 20px 36px;
+		align-content: start;
+		opacity: 0;
+		visibility: hidden;
+		transform: translateY(3px);
+		transition:
+			opacity 0.12s ease-out,
+			transform 0.12s ease-out,
+			visibility 0s linear 0.12s;
+	}
+	.panel.on {
+		opacity: 1;
+		visibility: visible;
+		transform: none;
+		transition:
+			opacity 0.14s ease-out 0.03s,
+			transform 0.14s ease-out 0.03s;
 	}
 	.cell-action {
 		display: flex;
@@ -1219,27 +1830,25 @@
 	.text:hover {
 		color: var(--ink);
 	}
-	.note {
-		position: absolute;
-		right: 20px;
-		bottom: calc(100% + 10px);
-		margin: 0;
-		padding: 8px 14px;
-		border-radius: 10px;
-		background: var(--glass);
-	}
 
 	@media (max-height: 760px) {
 		.recent li:nth-child(n + 5) {
 			display: none;
 		}
 	}
-	@media (max-width: 1000px) {
-		.tabs button[aria-selected='true'] span {
+	@media (max-width: 1220px) {
+		.tabs button span,
+		.reset-tab span {
 			display: none;
 		}
-		.tabs button[aria-selected='true'] {
+		.tabs button,
+		.reset-tab {
 			padding: 0 9px;
+		}
+	}
+	@media (max-width: 980px) {
+		:global(.titlebar) .labelled:not([title^='Hold']) span {
+			display: none;
 		}
 	}
 	@media (max-width: 900px) {
@@ -1247,7 +1856,7 @@
 			flex-wrap: wrap;
 			row-gap: 6px;
 		}
-		.loupe {
+		.inspector {
 			display: none;
 		}
 	}

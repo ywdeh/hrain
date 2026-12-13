@@ -44,19 +44,23 @@
 		display: contents;
 	}
 	.bands {
+		grid-column: span 2;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 38px;
+		min-height: 55px;
+	}
+	:global(.dock.vertical) .bands {
+		grid-column: 1 / -1;
 	}
 	.bands button {
 		position: relative;
 		flex: none;
-		width: 18px;
-		height: 18px;
+		width: 20px;
+		height: 20px;
 		aspect-ratio: 1;
 		padding: 0;
-		border-radius: 50%;
+		border-radius: 7px;
 		border: 0;
 		background: var(--c);
 		box-shadow: 0 0 0 2px transparent;

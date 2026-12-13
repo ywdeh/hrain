@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
-	import { Plus, X, RefreshCw } from '@lucide/svelte';
+	import { scale } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import { Plus, X, RefreshCw, ArrowUpRight } from '@lucide/svelte';
 	import { isTauri } from '#lib/io.ts';
+	import { toast, wait, motion } from '#lib/toast.svelte.ts';
 
 	interface Tab {
 		id: number;
@@ -27,21 +30,34 @@
 	let updateError = $state('');
 	let menuOpen = $state(false);
 	let checking = $state(false);
-	let checkResult = $state('');
 	let menuRoot = $state<HTMLDivElement>();
 
 	async function check(manual: boolean) {
 		if (checking) return;
 		checking = manual;
-		if (manual) checkResult = '';
 		try {
 			const { invoke } = await import('@tauri-apps/api/core');
-			update = await invoke<Info | null>('check_update');
-			if (manual) checkResult = update ? '' : 'You have the latest version.';
+			const [found] = await Promise.all([invoke<Info | null>('check_update'), wait(manual ? 1100 : 0)]);
+			update = found;
+			if (manual && !found) {
+				menuOpen = false;
+				toast(`You have the latest version${version ? ` (${version})` : ''}.`);
+			}
 		} catch (e) {
-			if (manual) checkResult = `Could not check for updates. ${String(e)}`;
+			if (manual) toast(`Could not check for updates. ${String(e)}`, 'error');
 		} finally {
 			checking = false;
+		}
+	}
+
+	async function openSite() {
+		menuOpen = false;
+		if (!desktop) return void window.open('https://hedwy.art', '_blank', 'noopener');
+		try {
+			const { invoke } = await import('@tauri-apps/api/core');
+			await invoke('open_author_site');
+		} catch (e) {
+			toast(`Could not open hedwy.art. ${String(e)}`, 'error');
 		}
 	}
 
@@ -55,6 +71,7 @@
 		} catch (e) {
 			updateError = String(e);
 			updating = false;
+			toast(`Update failed. ${updateError}`, 'error');
 		}
 	}
 	let win: import('@tauri-apps/api/window').Window | null = null;
@@ -83,28 +100,28 @@
 
 <header class="titlebar" data-tauri-drag-region data-glass>
 	<div class="appmenu" bind:this={menuRoot}>
-		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} title="About Hrain" onclick={() => (menuOpen = !menuOpen)}>Hrain</button>
+		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} title="About hrain" onclick={() => (menuOpen = !menuOpen)}>hrain</button>
 		{#if menuOpen}
-			<div class="menu" role="menu" data-glass>
-				<p class="ver">Hrain {version || ''}</p>
+			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
+				<p class="ver">hrain {version}</p>
 				{#if desktop}
 					{#if update}
-						<button role="menuitem" class="item strong" disabled={updating} onclick={installUpdate}>
-							<RefreshCw size={15} strokeWidth={1.6} />
-							{updating ? 'Updating…' : `Update to ${update.version} and restart`}
+						<button role="menuitem" class="item strong" disabled={updating} title={update.notes} onclick={installUpdate}>
+							<RefreshCw size={16} strokeWidth={1.9} class={updating ? 'spin' : ''} />
+							<span>{updating ? 'Updating…' : `Update to ${update.version} and restart`}</span>
 						</button>
-						{#if update.notes}<p class="note">{update.notes}</p>{/if}
-						{#if updateError}<p class="note err">{updateError}</p>{/if}
 					{:else}
 						<button role="menuitem" class="item" disabled={checking} onclick={() => check(true)}>
-							<RefreshCw size={15} strokeWidth={1.6} class={checking ? 'spin' : ''} />
-							{checking ? 'Checking…' : 'Check for updates'}
+							<RefreshCw size={16} strokeWidth={1.9} class={checking ? 'spin' : ''} />
+							<span>{checking ? 'Checking…' : 'Check for updates'}</span>
 						</button>
-						{#if checkResult}<p class="note">{checkResult}</p>{/if}
 					{/if}
-				{:else}
-					<p class="note">Updates are available in the desktop app.</p>
 				{/if}
+				<button role="menuitem" class="item" onclick={openSite}>
+					<ArrowUpRight size={16} strokeWidth={1.9} />
+					<span>by hedwy</span>
+					<span class="host">hedwy.art</span>
+				</button>
 			</div>
 		{/if}
 	</div>
@@ -201,6 +218,7 @@
 		top: calc(100% + 4px);
 		left: 6px;
 		width: 270px;
+		transform-origin: top left;
 		padding: 6px;
 		border-radius: 12px;
 		background: var(--glass-strong);
@@ -213,7 +231,7 @@
 	.ver {
 		margin: 6px 10px 8px;
 		color: var(--ink-3);
-		font-size: 12px;
+		font-size: 13px;
 	}
 	.item {
 		display: flex;
@@ -236,13 +254,10 @@
 	.item.strong {
 		font-weight: 600;
 	}
-	.note {
-		margin: 2px 10px 8px 35px;
-		color: var(--ink-2);
-		font-size: 12.5px;
-	}
-	.note.err {
-		color: #f2a99a;
+	.host {
+		margin-left: auto;
+		color: var(--ink-3);
+		font-size: 13px;
 	}
 	.item :global(.spin) {
 		animation: spin 0.9s linear infinite;
@@ -363,7 +378,7 @@
 		padding: 5px 14px;
 		background: var(--ink);
 		color: #161616;
-		font-size: 12.5px;
+		font-size: 13.5px;
 		font-weight: 600;
 		white-space: nowrap;
 	}

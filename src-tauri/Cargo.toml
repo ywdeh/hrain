@@ -1,6 +1,6 @@
 [package]
 name = "hrain"
-version = "0.4.2"
+version = "0.4.4"
 description = "Add film grain to photos"
 edition = "2024"
 rust-version = "1.92"
@@ -22,6 +22,11 @@ minisign-verify = "0.2"
 self-replace = "1"
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 [profile.release]
 strip = true

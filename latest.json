@@ -1,6 +1,6 @@
 {
-  "version": "0.4.2",
-  "notes": "Recent photos, frosted grainy panels on Windows, warning before closing unexported edits, icon toolbar, check for updates",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1lNdzJ5cWhvK21FSVdGSVUrVTByOVJHUGlyWXZzaklxdGRWNk01LzgrVHZYSUhOTDQzdVpxVUN2cjVTUFJxUmJnc3FZek8wQk9wRGlJcGRLbGJ3dXdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTc2ODMzCWZpbGU6SHJhaW4uZXhlClhzRTJHV0I4a04vZCs4OHFxR1JnTnF6UFNPMWljcmlhSUUrZnJ4clRmSFgyeXlTZisrRkhaa1dyQTZObk5Dd01ManhoQXlDTCs1ZkZVQk5UTWZhR0JBPT0K",
+  "version": "0.4.4",
+  "notes": "Histogram, clipping warning, black and white preview, composition guides, undo and redo, one window, squircle corners",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JnbUZsSTZFZXpiemhnV2Q3WVJnelNacElFUFNQZkwvMmwxejhTbXNSYnhMRUkvaU12TXU4QjFoZkdocXE4cHU4Wko4b210aDJLSXR4NHZNTTJ1ckFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTc4NzM5CWZpbGU6SHJhaW4uZXhlCk44NHdvV0k0ZjE5K1gySVJPSHB4RndPcjYyK1VUbUpoWjY4VzZQUTNzTWpVb3JIUDdBMTc4ODRLT0FQSlI3aFpZeXM0WEQ5cU1hWW9pMm5idUptY0J3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

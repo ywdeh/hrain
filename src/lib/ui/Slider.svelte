@@ -37,9 +37,9 @@
 	const id = $props.id();
 	const pct = $derived(((value - min) / (max - min)) * 100);
 
-	const zero = $derived(min < 0 ? ((0 - min) / (max - min)) * 100 : 0);
-	const from = $derived(Math.min(zero, pct));
-	const to = $derived(Math.max(zero, pct));
+	const zero = $derived(min < 0 ? (0 - min) / (max - min) : 0);
+	const from = $derived(Math.min(zero, pct / 100));
+	const to = $derived(Math.max(zero, pct / 100));
 
 	function commit(e: Event) {
 		const n = parseFloat((e.currentTarget as HTMLInputElement).value);
@@ -73,7 +73,7 @@
 		{max}
 		{step}
 		bind:value
-		style="--a: {from}%; --b: {to}%"
+		style="--a: {from}; --b: {to}"
 		ondblclick={restore}
 	/>
 </div>
@@ -87,6 +87,7 @@
 	}
 	label {
 		color: var(--ink);
+		font-weight: 520;
 		user-select: none;
 		cursor: default;
 	}
@@ -132,45 +133,67 @@
 		color: var(--ink);
 	}
 	.range {
+		--h: 30px;
+		--t: 28px;
+		--fa: calc(var(--t) / 2 + (100% - var(--t)) * var(--a));
+		--fb: calc(var(--t) / 2 + (100% - var(--t)) * var(--b));
 		grid-column: 1 / -1;
 		appearance: none;
 		width: 100%;
-		height: 18px;
-		margin: 0;
+		height: var(--h);
+		margin: 4px 0 0;
+		padding: 0;
 		background: transparent;
 		cursor: default;
 	}
 	.range::-webkit-slider-runnable-track {
-		height: 2px;
-		background: linear-gradient(to right, var(--rule) var(--a), var(--ink-2) var(--a), var(--ink-2) var(--b), var(--rule) var(--b));
+		height: var(--h);
+		border-radius: 11px;
+		border: 1px solid rgb(255 255 255 / 0.07);
+		background:
+			linear-gradient(to right, transparent var(--fa), rgb(255 255 255 / 0.1) var(--fa), rgb(255 255 255 / 0.1) var(--fb), transparent var(--fb)),
+			rgb(255 255 255 / 0.035);
+		transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
 	}
-	.range::-moz-range-track {
-		height: 2px;
-		background: linear-gradient(to right, var(--rule) var(--a), var(--ink-2) var(--a), var(--ink-2) var(--b), var(--rule) var(--b));
+	.range:hover::-webkit-slider-runnable-track {
+		border-color: rgb(255 255 255 / 0.11);
 	}
 	.range::-webkit-slider-thumb {
 		appearance: none;
-		width: 12px;
-		height: 12px;
-		margin-top: -5px;
-		border-radius: 50%;
-		background: var(--ink);
-		border: 0;
+		width: var(--t);
+		height: var(--t);
+		margin-top: 0;
+		border: 3px solid transparent;
+		border-radius: 10px;
+		background: #dcdcdc;
+		background-clip: padding-box;
+		box-shadow: none;
+		transition: background-color 0.12s ease-out;
+	}
+	.range:hover::-webkit-slider-thumb,
+	.range:active::-webkit-slider-thumb {
+		background-color: #f4f4f4;
+	}
+	.range::-moz-range-track {
+		height: calc(var(--h) - 2px);
+		border-radius: 11px;
+		border: 1px solid rgb(255 255 255 / 0.07);
+		background: rgb(255 255 255 / 0.035);
 	}
 	.range::-moz-range-thumb {
-		width: 12px;
-		height: 12px;
-		border-radius: 50%;
-		background: var(--ink);
+		width: 22px;
+		height: 22px;
 		border: 0;
+		border-radius: 7px;
+		background: #dcdcdc;
 	}
 	.range:focus-visible {
 		outline: none;
 	}
-	.range:focus-visible::-webkit-slider-thumb {
-		box-shadow: 0 0 0 3px var(--focus);
+	.range:focus-visible::-webkit-slider-runnable-track {
+		border-color: var(--focus);
 	}
-	.range:focus-visible::-moz-range-thumb {
-		box-shadow: 0 0 0 3px var(--focus);
+	.range:focus-visible::-moz-range-track {
+		border-color: var(--focus);
 	}
 </style>

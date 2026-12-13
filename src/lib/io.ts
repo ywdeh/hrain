@@ -45,16 +45,37 @@ const MIME: Record<string, string> = {
 };
 
 export const fileName = (path: string) => path.split(/[\\/]/).pop() || 'photo';
+export const folderOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')));
+const sep = (dir: string) => (dir.includes('\\') ? '\\' : '/');
+
+const DIRS_KEY = 'hrain.dirs.v1';
+function dirs(): { open?: string; save?: string } {
+	try {
+		return JSON.parse(localStorage.getItem(DIRS_KEY) ?? '{}');
+	} catch {
+		return {};
+	}
+}
+function rememberDir(kind: 'open' | 'save', path: string) {
+	try {
+		localStorage.setItem(DIRS_KEY, JSON.stringify({ ...dirs(), [kind]: folderOf(path) }));
+	} catch {
+		return;
+	}
+}
 
 export async function pickPaths(): Promise<string[]> {
 	const { open } = await import('@tauri-apps/plugin-dialog');
 	const picked = await open({
 		multiple: true,
 		directory: false,
+		defaultPath: dirs().open,
 		filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS }]
 	});
 	if (!picked) return [];
-	return Array.isArray(picked) ? picked : [picked];
+	const list = Array.isArray(picked) ? picked : [picked];
+	if (list.length) rememberDir('open', list[0]);
+	return list;
 }
 
 export async function readPath(path: string): Promise<File> {
@@ -86,15 +107,17 @@ export async function save(
 	h: number,
 	name: string,
 	format: Format,
-	quality: number
+	quality: number,
+	sourcePath?: string
 ): Promise<boolean> {
 	const filename = exportName(name, format);
 
 	if (isTauri()) {
 		const { save: saveDialog } = await import('@tauri-apps/plugin-dialog');
 		const { invoke } = await import('@tauri-apps/api/core');
+		const dir = dirs().save ?? (sourcePath ? folderOf(sourcePath) : undefined);
 		const path = await saveDialog({
-			defaultPath: filename,
+			defaultPath: dir ? `${dir}${sep(dir)}${filename}` : filename,
 			filters: [
 				format === 'jpeg'
 					? { name: 'JPEG image', extensions: ['jpg', 'jpeg'] }
@@ -102,6 +125,7 @@ export async function save(
 			]
 		});
 		if (!path) return false;
+		rememberDir('save', path);
 		await invoke('save_image', px, {
 			headers: {
 				'x-path': encodeURIComponent(path),

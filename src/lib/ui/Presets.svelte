@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { BUILT_IN, type UserPreset, type Look } from '#lib/grain/params.ts';
 	import { SwatchBook, Check, X } from '@lucide/svelte';
+	import { scale } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import { motion, toast } from '#lib/toast.svelte.ts';
 
 	interface Props {
 		user: UserPreset[];
@@ -21,8 +24,10 @@
 		e.preventDefault();
 		const n = name.trim();
 		if (!n) return input?.focus();
+		const replaced = exists;
 		onsave(n);
 		name = '';
+		toast(replaced ? `Replaced “${n}”` : `Saved “${n}”`);
 	}
 	const exists = $derived(user.some((p) => p.name.toLowerCase() === name.trim().toLowerCase()));
 </script>
@@ -39,19 +44,19 @@
 	</button>
 
 	{#if open}
-		<div class="menu" role="menu" data-glass>
+		<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 			<form class="save" onsubmit={save}>
 				<input bind:this={input} bind:value={name} placeholder="Name this look" aria-label="Preset name" maxlength="40" />
 				<button type="submit">{exists ? 'Replace' : 'Save'}</button>
 			</form>
 
 			<div class="item" class:on={current === 'Original'}>
-				<button role="menuitem" onclick={() => { onreset(); open = false; }}>Original<span>Every setting back to zero</span></button>
+				<button role="menuitem" title="Every setting back to zero" onclick={() => { onreset(); open = false; }}>Original</button>
 				{#if current === 'Original'}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 			</div>
 
 			{#if user.length}
-				<p class="head">Yours</p>
+				<hr />
 				{#each user as p (p.name)}
 					<div class="item" class:on={current === p.name}>
 						<button role="menuitem" onclick={() => { onapply(p.params, true); open = false; }}>{p.name}</button>
@@ -63,10 +68,10 @@
 				{/each}
 			{/if}
 
-			<p class="head">Grain looks <span>Change grain and toning only</span></p>
+			<hr />
 			{#each BUILT_IN as p}
 				<div class="item" class:on={current === p.name}>
-					<button role="menuitem" onclick={() => { onapply(p.params, false); open = false; }}>{p.name}</button>
+					<button role="menuitem" title="Changes grain and toning only" onclick={() => { onapply(p.params, false); open = false; }}>{p.name}</button>
 					{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 				</div>
 			{/each}
@@ -88,7 +93,7 @@
 		color: var(--ink);
 		border-radius: 10px;
 		padding: 0 12px 0 10px;
-		max-width: 190px;
+		width: 158px;
 	}
 	.trigger span {
 		overflow: hidden;
@@ -107,6 +112,7 @@
 		position: absolute;
 		left: -6px;
 		bottom: calc(100% + 14px);
+		transform-origin: bottom left;
 		width: 280px;
 		max-height: min(70vh, 520px);
 		overflow-y: auto;
@@ -118,6 +124,11 @@
 		border: 1px solid var(--line);
 		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
 		z-index: 20;
+	}
+	:global(.dock:is(.side-top, .vertical)) .menu {
+		bottom: auto;
+		top: calc(100% + 14px);
+		transform-origin: top left;
 	}
 	.save {
 		display: flex;
@@ -133,7 +144,7 @@
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.06);
 		border: 1px solid transparent;
-		border-radius: 8px;
+		border-radius: 6px;
 		padding: 7px 10px;
 		user-select: text;
 		-webkit-user-select: text;
@@ -144,25 +155,21 @@
 	}
 	.save button {
 		border: 0;
-		border-radius: 8px;
+		border-radius: 6px;
 		padding: 0 12px;
 		background: var(--ink);
 		color: #161616;
 		font-weight: 600;
 	}
-	.head {
-		margin: 12px 10px 4px;
-		color: var(--ink-3);
-		font-size: 12px;
-	}
-	.head span {
-		display: block;
-		margin-top: 1px;
+	hr {
+		margin: 6px 4px;
+		border: 0;
+		border-top: 1px solid var(--line);
 	}
 	.item {
 		display: flex;
 		align-items: center;
-		border-radius: 8px;
+		border-radius: 6px;
 	}
 	.item:hover {
 		background: rgb(255 255 255 / 0.07);
@@ -174,11 +181,6 @@
 		flex: none;
 		margin-right: 8px;
 		color: var(--ink);
-	}
-	.item button[role='menuitem'] span {
-		display: block;
-		color: var(--ink-3);
-		font-size: 12px;
 	}
 	.item button[role='menuitem'] {
 		flex: 1;

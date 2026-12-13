@@ -26,7 +26,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>Hrain</title>
+	<title>hrain</title>
 </svelte:head>
 
 {@render children()}
@@ -39,8 +39,8 @@
 		--bg-solid: #1e1e1e;
 		--line: rgb(255 255 255 / 0.07);
 		--ink: #ececec;
-		--ink-2: #8f8f8f;
-		--ink-3: #5c5c5c;
+		--ink-2: #a8a8a8;
+		--ink-3: #767676;
 		--rule: rgb(255 255 255 / 0.12);
 		--panel: #ececec;
 		--focus: #7ea6e0;
@@ -53,17 +53,29 @@
 		overflow: hidden;
 		background: var(--bg);
 		color: var(--ink);
-		font: 400 13.5px/1.45 var(--font);
-		font-stretch: 96%;
+		font: 460 14.5px/1.45 var(--font);
+		font-stretch: 100%;
 		-webkit-font-smoothing: antialiased;
 	}
 	:global(*, *::before, *::after) {
 		box-sizing: border-box;
+		corner-shape: squircle;
 	}
 	:global(button) {
 		font: inherit;
 		color: inherit;
 		cursor: default;
+		transition:
+			background-color 0.12s ease-out,
+			color 0.12s ease-out,
+			opacity 0.12s ease-out,
+			box-shadow 0.12s ease-out;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(*, *::before, *::after) {
+			transition-duration: 0s !important;
+			animation-duration: 0s !important;
+		}
 	}
 
 	:global(html) {

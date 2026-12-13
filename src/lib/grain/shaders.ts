@@ -46,6 +46,10 @@ uniform float uShAmt;
 uniform vec3  uHiTint;
 uniform float uHiAmt;
 
+uniform sampler2D uGlow;
+uniform float uBloom;
+uniform float uHal;
+
 out vec4 outColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -171,6 +175,16 @@ void main() {
 	c *= 1.0 + uVignette * 0.75 * vmask;
 	c = clamp(c, 0.0, 1.0);
 
+	if (uBloom + uHal > 0.0) {
+		vec3 near = textureLod(uGlow, uv, 0.0).rgb;
+		vec3 far = textureLod(uGlow, uv, 2.0).rgb;
+		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
+		float h = dot(near * 0.6 + far * 0.4, LUMA);
+		vec3 add = (near * 0.5 + far * 1.1) * uBloom + vec3(1.0, 0.24, 0.06) * h * uHal * 2.0;
+		lg += (1.0 - exp(-add)) * (1.0 - lg);
+		c = clamp(toSrgb(lg), 0.0, 1.0);
+	}
+
 	vec2 p = gl_FragCoord.xy + 1024.0;
 	float cell = uSize * 2.0;
 	float r = uRough;
@@ -227,6 +241,30 @@ void main() {
 	outColor = vec4(c, 1.0);
 }`;
 
+
+export const GLOW_FRAG = `#version 300 es
+precision highp float;
+
+uniform sampler2D uSrc;
+uniform float uLod;
+uniform float uExposure;
+uniform float uThr;
+uniform vec2 uOut;
+
+out vec4 outColor;
+
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+
+void main() {
+	vec2 uv = gl_FragCoord.xy / uOut;
+	vec3 s = textureLod(uSrc, uv, uLod).rgb;
+	vec3 lin = toLinear(s) * exp2(uExposure);
+	float L = pow(max(dot(lin, LUMA), 0.0), 1.0 / 2.2);
+	float w = smoothstep(uThr, uThr + 0.22, L);
+	outColor = vec4(lin * w, 1.0);
+}`;
 
 export const BLUR_FRAG = `#version 300 es
 precision highp float;

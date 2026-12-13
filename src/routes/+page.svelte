@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
-		Sun, Palette, Blend, Contrast, Aperture, Film, RotateCcw, Dices,
+		Sun, Palette, Blend, Contrast, Aperture, Sparkles, Film, RotateCcw, Dices,
 		SquareSplitHorizontal, Crop as CropIcon, RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
@@ -65,7 +65,7 @@
 	let error = $state('');
 	let loading = $state(0);
 
-	type Tab = 'light' | 'colour' | 'mixer' | 'detail' | 'grain' | 'toning';
+	type Tab = 'light' | 'colour' | 'mixer' | 'detail' | 'glow' | 'grain' | 'toning';
 	let tab = $state<Tab>('light');
 	let collapsed = $state(false);
 
@@ -982,6 +982,7 @@
 		colour: ['temperature', 'tint', 'vibrance', 'saturation'],
 		mixer: ['mixer'],
 		detail: ['clarity', 'sharpen', 'vignette', 'fade'],
+		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold'],
 		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainShadows', 'grainMidtones', 'grainHighlights'],
 		toning: ['grainTint', 'grainTintAmount', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount']
 	};
@@ -1170,6 +1171,7 @@
 		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: Blend },
 		{ id: 'toning', label: 'Toning', hint: 'Tint the shadows, highlights and grain', icon: Contrast },
 		{ id: 'detail', label: 'Detail', hint: 'Clarity, sharpening, vignette and fade', icon: Aperture },
+		{ id: 'glow', label: 'Glow', hint: 'Bloom and halation around bright light', icon: Sparkles },
 		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: Film }
 	];
 </script>
@@ -1473,6 +1475,13 @@
 					<Slider label="Fade" bind:value={params.fade} min={0} max={100} reset={0} hint="Lifts the blacks, like a faded print" />
 					<div class="cell-action" data-drag>{@render resetButton('detail')}</div>
 				</div>
+				<div class="panel" data-drag class:on={tab === 'glow'} bind:offsetHeight={panelH.glow} role="tabpanel" aria-label={tabs.find((t) => t.id === 'glow')?.label} inert={tab !== 'glow'}>
+					<Slider label="Bloom" bind:value={params.bloom} min={0} max={100} reset={0} hint="Soft light spilling from bright areas" />
+					<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
+					<Slider label="Size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far the glow spreads" />
+					<Slider label="Threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
+					<div class="cell-action" data-drag>{@render resetButton('glow')}</div>
+				</div>
 				<div class="panel" data-drag class:on={tab === 'grain'} bind:offsetHeight={panelH.grain} role="tabpanel" aria-label={tabs.find((t) => t.id === 'grain')?.label} inert={tab !== 'grain'}>
 					<Slider label="Amount" bind:value={params.amount} min={0} max={100} reset={DEFAULTS.amount} />
 					<Slider label="Size" bind:value={params.size} min={0.5} max={12} step={0.1} digits={1} unit=" px" reset={DEFAULTS.size}
@@ -1586,7 +1595,7 @@
 		object-fit: cover;
 		border-radius: 8px;
 		background: rgb(255 255 255 / 0.04);
-		box-shadow: inset 0 0 0 1px var(--line);
+		box-shadow: inset 0 0 0 var(--stroke) var(--line);
 		opacity: 0.85;
 	}
 	.thumb:hover img {
@@ -1631,7 +1640,7 @@
 		color: var(--ink);
 	}
 	.open {
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		background: rgb(255 255 255 / 0.05);
 		color: var(--ink);
 		padding: 13px 28px;
@@ -1683,7 +1692,7 @@
 		padding: 8px;
 		border-radius: 16px;
 		background: var(--glass);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
 	}
 	.histo canvas {
@@ -1717,7 +1726,7 @@
 		margin: 0;
 		border-radius: 16px;
 		overflow: hidden;
-		box-shadow: 0 0 0 1px var(--line), 0 18px 50px rgb(0 0 0 / 0.35);
+		box-shadow: 0 0 0 var(--stroke) var(--line), 0 18px 50px rgb(0 0 0 / 0.35);
 	}
 	.lens {
 		width: 220px;
@@ -1760,7 +1769,7 @@
 		background: var(--glass);
 		backdrop-filter: blur(20px) saturate(1.35);
 		-webkit-backdrop-filter: blur(20px) saturate(1.35);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
 		container: dock / inline-size;
 	}
@@ -1881,7 +1890,7 @@
 		min-height: 0;
 		overflow-y: auto;
 		scrollbar-width: none;
-		border-top: 1px solid var(--line);
+		border-top: var(--stroke) solid var(--line);
 	}
 	.vertical .panel {
 		grid-template-columns: 1fr;
@@ -1889,14 +1898,14 @@
 		gap: 16px;
 	}
 	.dock:not(.collapsed):not(.vertical) .dock-head {
-		border-bottom: 1px solid var(--line);
+		border-bottom: var(--stroke) solid var(--line);
 	}
 	.dock.side-top:not(.collapsed) .dock-head {
-		border-bottom: 1px solid var(--line);
+		border-bottom: var(--stroke) solid var(--line);
 	}
 	.sep {
 		flex: none;
-		width: 1px;
+		width: 2px;
 		height: 20px;
 		margin: 0 2px;
 		background: var(--rule);
@@ -2047,7 +2056,7 @@
 		background: var(--glass);
 		backdrop-filter: blur(20px) saturate(1.35);
 		-webkit-backdrop-filter: blur(20px) saturate(1.35);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 20px 50px rgb(0 0 0 / 0.4);
 		white-space: nowrap;
 	}

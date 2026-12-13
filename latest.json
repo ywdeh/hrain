@@ -1,6 +1,6 @@
 {
-  "version": "0.4.10",
-  "notes": "Crop: custom ratios, portrait/landscape flip keeps its size. Grain 20% softer. Instant tab switching. Export and format buttons never change width. Panel drags only from real empty space. Centred icons. No black flashes when resizing. Open photos in the hrain menu. Calmer quit dialog.",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1hiMHd0d0pWYXBOQ2c3SWlTTXFWVEt2UWlqSWE1ZnpyL2hJbWIzNHFxNEQ1aTVBd1gxRnUrUmxIeXMzYk5GMTJ4UEdERS9yL0VBa09FMVVvSnIwbndvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg4MDkxCWZpbGU6SHJhaW4uZXhlCmRGUDdzNXBmeVRWNjVsWWxQSUlVdEI3L2dFVG8zdXA1RmNwaitqNjBWSFVzN28vSFFHVndwaTZBT0tuQ1M3ZW1oWmRDY3ZFWmU5YUpoOGRzUytQTENnPT0K",
+  "version": "0.4.11",
+  "notes": "New Glow tab with bloom and halation. Slider fills fade in from where they start. 2px outlines.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1ZtcFlOZ1NXZ3Q2TkxERXM5NlJqMEp2akExQkhjWXllVXVOenJHYXJSblAzVHpadzZzdTdlYnpReHFYdE1hQ25WeXFtaFBmZlJ6aWRDTlVObXhpUndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg4ODExCWZpbGU6SHJhaW4uZXhlClg2RFVEaEQrL1Y3Yi9MVjJXRldSRXh5Tmx5NUNIUE5ScnBiN1FKOEUyR3d0ZE5OWkpwWWhBdUVnYjdvTlZBangwWnRRUjZVMjNWVFB4b3Z0T0pacEJ3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

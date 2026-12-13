@@ -203,14 +203,13 @@
 		position: fixed;
 		inset: 0 0 auto 0;
 		height: 42px;
-		padding-bottom: 1px;
 		display: flex;
 		align-items: stretch;
 		z-index: 10;
 		background: rgb(18 18 18 / 0.72);
 		backdrop-filter: blur(20px) saturate(1.3);
 		-webkit-backdrop-filter: blur(20px) saturate(1.3);
-		border-bottom: 1px solid var(--line);
+		border-bottom: var(--stroke) solid var(--line);
 	}
 	.appmenu {
 		position: relative;
@@ -250,7 +249,7 @@
 		background: var(--glass-strong);
 		backdrop-filter: blur(20px) saturate(1.3);
 		-webkit-backdrop-filter: blur(20px) saturate(1.3);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
 		z-index: 30;
 	}
@@ -289,7 +288,7 @@
 		box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
 	}
 	.rule {
-		height: 1px;
+		height: 2px;
 		margin: 6px 4px;
 		background: var(--line);
 	}

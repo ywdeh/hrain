@@ -37,7 +37,8 @@
 		--glass: rgb(26 26 26 / 0.62);
 		--glass-strong: rgb(30 30 30 / 0.86);
 		--bg-solid: #1e1e1e;
-		--line: rgb(255 255 255 / 0.09);
+		--line: rgb(255 255 255 / 0.08);
+		--stroke: 2px;
 		--ink: #ececec;
 		--ink-2: #a8a8a8;
 		--ink-3: #767676;

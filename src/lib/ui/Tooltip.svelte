@@ -98,7 +98,7 @@
 		padding: 5px 8px 5px 9px;
 		border-radius: 9px;
 		background: rgb(30 30 30 / 0.96);
-		border: 1px solid rgb(255 255 255 / 0.09);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
 		color: var(--ink);
 		font-size: 13px;

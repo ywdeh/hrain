@@ -101,7 +101,7 @@
 		background: var(--glass-strong);
 		backdrop-filter: blur(20px) saturate(1.3);
 		-webkit-backdrop-filter: blur(20px) saturate(1.3);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
 		transform-origin: top right;
 		z-index: 30;
@@ -138,7 +138,7 @@
 	hr {
 		margin: 6px 4px;
 		border: 0;
-		border-top: 1px solid var(--line);
+		border-top: var(--stroke) solid var(--line);
 	}
 	@media (max-width: 980px) {
 		.labelled span {

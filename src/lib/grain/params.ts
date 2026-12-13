@@ -29,6 +29,11 @@ export interface GrainParams {
 	vignette: number;
 	fade: number;
 
+	bloom: number;
+	halation: number;
+	glowSize: number;
+	glowThreshold: number;
+
 	amount: number;
 	size: number;
 	roughness: number;
@@ -65,6 +70,11 @@ export const DEFAULTS: GrainParams = {
 	sharpen: 0,
 	vignette: 0,
 	fade: 0,
+
+	bloom: 0,
+	halation: 0,
+	glowSize: 50,
+	glowThreshold: 55,
 
 	amount: 0,
 	size: 1.6,

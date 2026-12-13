@@ -127,7 +127,7 @@
 		background: var(--glass-strong);
 		backdrop-filter: blur(20px) saturate(1.3);
 		-webkit-backdrop-filter: blur(20px) saturate(1.3);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
 		z-index: 20;
 	}
@@ -140,7 +140,7 @@
 		display: flex;
 		gap: 6px;
 		padding: 4px 4px 8px;
-		border-bottom: 1px solid var(--line);
+		border-bottom: var(--stroke) solid var(--line);
 		margin-bottom: 4px;
 	}
 	.save input {
@@ -170,7 +170,7 @@
 	hr {
 		margin: 6px 4px;
 		border: 0;
-		border-top: 1px solid var(--line);
+		border-top: var(--stroke) solid var(--line);
 	}
 	.item {
 		display: flex;

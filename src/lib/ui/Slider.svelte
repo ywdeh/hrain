@@ -44,6 +44,10 @@
 	const SNAP = 6;
 	const fa = $derived(from <= 0 ? '0px' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${from})`);
 	const fb = $derived(to >= 1 ? '100%' : `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${to})`);
+	const rising = $derived(pct / 100 >= zero);
+	const fill = $derived(
+		`linear-gradient(to right, transparent ${fa}, rgb(255 255 255 / ${rising ? 0 : 0.16}) ${fa}, rgb(255 255 255 / ${rising ? 0.16 : 0}) ${fb}, transparent ${fb})`
+	);
 
 	const quantize = (n: number) => {
 		const q = Math.round((n - min) / step) * step + min;
@@ -118,7 +122,7 @@
 		{max}
 		{step}
 		bind:value
-		style="--fa: {fa}; --fb: {fb}"
+		style="--fill: {fill}"
 		onpointerdown={press}
 		onmousedown={(e) => e.preventDefault()}
 		ondblclick={restore}
@@ -224,13 +228,13 @@
 		border-radius: 8px;
 		border: 0;
 		background:
-			linear-gradient(to right, transparent var(--fa), rgb(255 255 255 / 0.11) var(--fa), rgb(255 255 255 / 0.11) var(--fb), transparent var(--fb)),
+			var(--fill),
 			rgb(255 255 255 / 0.055);
-		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
+		box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.035);
 		transition: box-shadow 0.12s ease-out;
 	}
 	.range:hover::-webkit-slider-runnable-track {
-		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+		box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.07);
 	}
 	.range::-webkit-slider-thumb {
 		appearance: none;

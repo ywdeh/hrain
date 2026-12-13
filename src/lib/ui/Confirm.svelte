@@ -71,7 +71,7 @@
 		background: var(--glass-strong);
 		backdrop-filter: blur(20px) saturate(1.3);
 		-webkit-backdrop-filter: blur(20px) saturate(1.3);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
 	}
 	h2 {

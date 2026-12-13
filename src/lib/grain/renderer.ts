@@ -1,4 +1,4 @@
-import { VERT, PROCESS_FRAG, DISPLAY_FRAG, BLUR_FRAG, GLASS_FRAG } from './shaders';
+import { VERT, PROCESS_FRAG, DISPLAY_FRAG, BLUR_FRAG, GLASS_FRAG, GLOW_FRAG } from './shaders';
 import { hexToRgb, type GrainParams } from './params';
 
 export interface View {
@@ -21,6 +21,7 @@ export interface Glass {
 }
 
 const BLUR_SCALE = 4;
+const GLOW_RES = 360;
 const BG = [20 / 255, 20 / 255, 20 / 255, 1];
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
@@ -61,6 +62,12 @@ export class GrainRenderer {
 	private disp;
 	private blur;
 	private glass;
+	private glowProg;
+	private glowTex: WebGLTexture[] = [];
+	private glowFbo: WebGLFramebuffer[] = [];
+	private glowW = 0;
+	private glowH = 0;
+	private glowFloat = false;
 	private blurTex: WebGLTexture[] = [];
 	private blurFbo: WebGLFramebuffer[] = [];
 	private blurW = 0;
@@ -88,13 +95,15 @@ export class GrainRenderer {
 			'uSrc', 'uImg', 'uExposure', 'uContrast', 'uHigh', 'uShad', 'uWhites', 'uBlacks',
 			'uTemp', 'uTintWB', 'uVibrance', 'uSat', 'uMix', 'uClarity', 'uSharpen', 'uClarityLod',
 			'uVignette', 'uFrame', 'uFade', 'uSize', 'uAmount', 'uRough', 'uSoft', 'uColor', 'uResp', 'uSeed',
-			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt'
+			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
 			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop'
 		]);
 		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
 		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius', 'uAlpha']);
+		this.glowProg = program(gl, GLOW_FRAG, ['uSrc', 'uLod', 'uExposure', 'uThr', 'uOut']);
+		this.glowFloat = !!gl.getExtension('EXT_color_buffer_float');
 		this.vao = gl.createVertexArray()!;
 	}
 
@@ -134,9 +143,82 @@ export class GrainRenderer {
 		}
 	}
 
+	private ensureGlow() {
+		const gl = this.gl;
+		const long = Math.max(this.width, this.height);
+		const k = Math.min(1, GLOW_RES / long);
+		const w = Math.max(1, Math.round(this.width * k));
+		const h = Math.max(1, Math.round(this.height * k));
+		if (w === this.glowW && h === this.glowH && this.glowTex.length) return;
+		this.dropGlow();
+		for (let i = 0; i < 2; i++) {
+			const t = gl.createTexture()!;
+			gl.bindTexture(gl.TEXTURE_2D, t);
+			gl.texStorage2D(gl.TEXTURE_2D, i ? 1 : levels(w, h), this.glowFloat ? gl.RGBA16F : gl.RGBA8, w, h);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, i ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			const f = gl.createFramebuffer()!;
+			gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+			this.glowTex.push(t);
+			this.glowFbo.push(f);
+		}
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		this.glowW = w;
+		this.glowH = h;
+	}
+
+	private dropGlow() {
+		for (const t of this.glowTex) this.gl.deleteTexture(t);
+		for (const f of this.glowFbo) this.gl.deleteFramebuffer(f);
+		this.glowTex = [];
+		this.glowFbo = [];
+		this.glowW = this.glowH = 0;
+	}
+
+	private makeGlow(p: GrainParams) {
+		const gl = this.gl;
+		this.ensureGlow();
+		const w = this.glowW;
+		const h = this.glowH;
+		gl.bindVertexArray(this.vao);
+		gl.disable(gl.SCISSOR_TEST);
+		gl.viewport(0, 0, w, h);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, this.glowFbo[0]);
+		gl.useProgram(this.glowProg.p);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, this.src);
+		gl.uniform1i(this.glowProg.u.uSrc, 0);
+		gl.uniform1f(this.glowProg.u.uLod, Math.max(0, Math.log2(this.width / w)));
+		gl.uniform1f(this.glowProg.u.uExposure, p.exposure);
+		gl.uniform1f(this.glowProg.u.uThr, 0.35 + (p.glowThreshold / 100) * 0.55);
+		gl.uniform2f(this.glowProg.u.uOut, w, h);
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.useProgram(this.blur.p);
+		gl.uniform1i(this.blur.u.uTex, 0);
+		const spread = 0.4 + (p.glowSize / 100) * 2.1;
+		for (const s of [spread * 0.5, spread]) {
+			gl.bindFramebuffer(gl.FRAMEBUFFER, this.glowFbo[1]);
+			gl.bindTexture(gl.TEXTURE_2D, this.glowTex[0]);
+			gl.uniform2f(this.blur.u.uStep, s, 0);
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, this.glowFbo[0]);
+			gl.bindTexture(gl.TEXTURE_2D, this.glowTex[1]);
+			gl.uniform2f(this.blur.u.uStep, 0, s);
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
+		}
+		gl.bindTexture(gl.TEXTURE_2D, this.glowTex[0]);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	}
+
 	process(p: GrainParams) {
 		const gl = this.gl;
 		if (!this.src || !this.fbo) return;
+		const glow = p.bloom > 0 || p.halation > 0;
+		if (glow) this.makeGlow(p);
 		const { p: prog, u } = this.proc;
 		gl.useProgram(prog);
 		gl.bindVertexArray(this.vao);
@@ -180,6 +262,12 @@ export class GrainRenderer {
 		gl.uniform1f(u.uShAmt, v(p.shadowTintAmount));
 		gl.uniform3fv(u.uHiTint, hexToRgb(p.highlightTint));
 		gl.uniform1f(u.uHiAmt, v(p.highlightTintAmount));
+		gl.uniform1f(u.uBloom, glow ? v(p.bloom) : 0);
+		gl.uniform1f(u.uHal, glow ? v(p.halation) : 0);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, glow ? this.glowTex[0] : this.src);
+		gl.uniform1i(u.uGlow, 1);
+		gl.activeTexture(gl.TEXTURE0);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		gl.bindTexture(gl.TEXTURE_2D, this.out);
@@ -386,6 +474,7 @@ export class GrainRenderer {
 		if (this.out) gl.deleteTexture(this.out);
 		if (this.fbo) gl.deleteFramebuffer(this.fbo);
 		this.src = this.out = this.fbo = null;
+		this.dropGlow();
 	}
 
 	destroy() {

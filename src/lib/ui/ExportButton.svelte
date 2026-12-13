@@ -132,7 +132,7 @@
 		background: var(--glass-strong);
 		backdrop-filter: blur(20px) saturate(1.3);
 		-webkit-backdrop-filter: blur(20px) saturate(1.3);
-		border: 1px solid var(--line);
+		border: var(--stroke) solid var(--line);
 		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
 		z-index: 30;
 	}

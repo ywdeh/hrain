@@ -1,0 +1,218 @@
+export const VERT = `#version 300 es
+void main() {
+	vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+	gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const PROCESS_FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+
+uniform sampler2D uSrc;
+uniform vec2  uImg;
+
+uniform float uExposure;
+uniform float uContrast;
+uniform float uHigh;
+uniform float uShad;
+uniform float uWhites;
+uniform float uBlacks;
+
+uniform float uTemp;
+uniform float uTintWB;
+uniform float uVibrance;
+uniform float uSat;
+uniform vec3  uMix[8];
+
+uniform float uClarity;
+uniform float uSharpen;
+uniform float uClarityLod;
+uniform float uVignette;
+uniform float uFade;
+
+uniform float uSize;
+uniform float uAmount;
+uniform float uRough;
+uniform float uSoft;
+uniform float uColor;
+uniform vec3  uResp;
+uniform uint  uSeed;
+
+uniform vec3  uGrainTint;
+uniform float uGrainTintAmt;
+uniform vec3  uShTint;
+uniform float uShAmt;
+uniform vec3  uHiTint;
+uniform float uHiAmt;
+
+out vec4 outColor;
+
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+const float BAND_HUE[8] = float[8](0.0, 30.0, 60.0, 120.0, 180.0, 225.0, 270.0, 315.0);
+
+vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 toSrgb(vec3 c) {
+	c = max(c, 0.0);
+	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+vec3 rgb2hsv(vec3 c) {
+	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+}
+vec3 hsv2rgb(vec3 c) {
+	vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+	return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+
+uvec4 pcg4d(uvec4 v) {
+	v = v * 1664525u + 1013904223u;
+	v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+	v ^= v >> 16u;
+	v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+	return v;
+}
+
+vec4 gdot(ivec2 c, vec2 f, uint octave) {
+	uvec4 h = pcg4d(uvec4(uvec2(c), uSeed, octave));
+	vec4 gx = vec4(h & 0xFFFFu) / 32767.5 - 1.0;
+	vec4 gy = vec4(h >> 16u) / 32767.5 - 1.0;
+	return gx * f.x + gy * f.y;
+}
+
+vec4 gnoise(vec2 p, uint octave) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	ivec2 ii = ivec2(i);
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	vec4 a = gdot(ii,               f,                  octave);
+	vec4 b = gdot(ii + ivec2(1, 0), f - vec2(1.0, 0.0), octave);
+	vec4 c = gdot(ii + ivec2(0, 1), f - vec2(0.0, 1.0), octave);
+	vec4 d = gdot(ii + ivec2(1, 1), f - vec2(1.0, 1.0), octave);
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 5.69;
+}
+
+vec3 setLuma(vec3 c, float L, float L2) {
+	return mix(c + (L2 - L), c * (L2 / max(L, 1e-4)), smoothstep(0.0, 0.08, L));
+}
+
+void main() {
+	ivec2 px = ivec2(gl_FragCoord.xy);
+	vec2 uv = gl_FragCoord.xy / uImg;
+	vec4 src = texelFetch(uSrc, px, 0);
+	vec3 c = src.rgb;
+
+	vec3 fine = c - textureLod(uSrc, uv, 1.2).rgb;
+	vec3 coarse = c - textureLod(uSrc, uv, uClarityLod).rgb;
+
+	vec3 lin = toLinear(c) * exp2(uExposure);
+	lin *= vec3(1.0 + uTemp * 0.3, 1.0 - uTintWB * 0.25, 1.0 - uTemp * 0.3);
+	c = toSrgb(lin);
+
+	float L = dot(c, LUMA);
+	c += fine * (uSharpen * 1.6);
+	c += coarse * (uClarity * 0.9 * (1.0 - abs(2.0 * clamp(L, 0.0, 1.0) - 1.0)));
+
+	L = dot(c, LUMA);
+	float Lc = clamp(L, 0.0, 1.0);
+	float L2 = Lc;
+	L2 += 0.3 * uShad * 6.75 * Lc * (1.0 - Lc) * (1.0 - Lc);
+	L2 += 0.3 * uHigh * 6.75 * Lc * Lc * (1.0 - Lc);
+	L2 += 0.15 * uBlacks * pow(1.0 - Lc, 4.0);
+	L2 += 0.15 * uWhites * pow(Lc, 4.0);
+	L2 = clamp(L2, 0.0, 1.2);
+	float sCurve = L2 * L2 * (3.0 - 2.0 * min(L2, 1.0));
+	L2 = uContrast >= 0.0 ? mix(L2, sCurve, uContrast) : mix(L2, 0.5 + (L2 - 0.5) * 0.4, -uContrast);
+	c = setLuma(c, L, L2);
+	c = clamp(c, 0.0, 1.0);
+
+	L = dot(c, LUMA);
+	float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+	c = L + (c - L) * (1.0 + uSat) * (1.0 + uVibrance * (1.0 - sat));
+	c = clamp(c, 0.0, 1.0);
+
+	vec3 hsv = rgb2hsv(c);
+	float hue = hsv.x * 360.0;
+	vec3 adj = vec3(0.0);
+	float wsum = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float d = abs(hue - BAND_HUE[i]);
+		d = min(d, 360.0 - d);
+		float width = (i == 0 || i == 1 || i == 2) ? 30.0 : 45.0;
+		float w = max(0.0, 1.0 - d / width);
+		w = w * w * (3.0 - 2.0 * w);
+		adj += uMix[i] * w;
+		wsum += w;
+	}
+	adj /= max(wsum, 1.0);
+	float chroma = smoothstep(0.0, 0.25, hsv.y);
+	hsv.x = fract(hsv.x + adj.x * (30.0 / 360.0) * chroma);
+	hsv.y = clamp(hsv.y * (1.0 + adj.y), 0.0, 1.0);
+	vec3 mixed = hsv2rgb(hsv);
+	float Lm = dot(mixed, LUMA);
+	mixed = setLuma(mixed, Lm, clamp(Lm * (1.0 + adj.z * 0.5 * chroma), 0.0, 1.0));
+	c = clamp(mixed, 0.0, 1.0);
+
+	L = dot(c, LUMA);
+	float ws = 1.0 - smoothstep(0.0, 0.6, L);
+	float wh = smoothstep(0.4, 1.0, L);
+	c += (uShTint - dot(uShTint, LUMA)) * (uShAmt * ws * 0.5);
+	c += (uHiTint - dot(uHiTint, LUMA)) * (uHiAmt * wh * 0.5);
+
+	c = mix(c, 0.06 + c * 0.9, uFade);
+
+	vec2 q = (uv - 0.5) * 2.0;
+	float vr = length(q * vec2(1.0, uImg.y / uImg.x) * vec2(0.85, 1.15));
+	float vmask = smoothstep(0.35, 1.35, vr);
+	c *= 1.0 + uVignette * 0.75 * vmask;
+	c = clamp(c, 0.0, 1.0);
+
+	vec2 p = gl_FragCoord.xy + 1024.0;
+	float cell = uSize * 2.0;
+	float r = uRough;
+	const mat2 ROT = mat2(0.7986, 0.6018, -0.6018, 0.7986);
+	vec4 n = (gnoise(p / cell, 0u) + gnoise(ROT * p / cell + 5.1, 3u)) * 0.7071;
+	n += (r * 0.8) * gnoise(p / (cell * 2.4) + 17.3, 1u);
+	n += (r * 0.3) * gnoise(p / (cell * 0.5) + 41.7, 2u);
+	n /= sqrt(1.0 + r * r * 0.73);
+	vec4 soft = gnoise(p / (cell * 1.9) + 63.1, 4u);
+	n = mix(n, soft, uSoft) / sqrt((1.0 - uSoft) * (1.0 - uSoft) + uSoft * uSoft);
+
+	float k = uColor;
+	vec3 g = mix(vec3(n.w), n.xyz, k) / sqrt((1.0 - k) * (1.0 - k) + k * k);
+	vec3 tint = uGrainTint / max(dot(uGrainTint, LUMA), 0.05);
+	g *= mix(vec3(1.0), min(tint, vec3(3.0)), uGrainTintAmt);
+
+	L = dot(c, LUMA);
+	float w = dot(uResp, vec3((1.0 - L) * (1.0 - L), 2.0 * L * (1.0 - L), L * L));
+	c += g * (uAmount * 0.16 * w);
+
+	outColor = vec4(clamp(c, 0.0, 1.0), src.a);
+}`;
+
+export const DISPLAY_FRAG = `#version 300 es
+precision highp float;
+
+uniform sampler2D uTex;
+uniform vec2  uOrigin;
+uniform vec2  uViewSize;
+uniform vec2  uOffset;
+uniform float uZoom;
+uniform vec2  uImgSize;
+
+out vec4 outColor;
+
+void main() {
+	vec2 local = gl_FragCoord.xy - uOrigin;
+	local.y = uViewSize.y - local.y;
+	vec2 img = (local + uOffset) / uZoom;
+	if (img.x < 0.0 || img.y < 0.0 || img.x >= uImgSize.x || img.y >= uImgSize.y) {
+		outColor = vec4(0.0);
+		return;
+	}
+	vec4 c = texture(uTex, img / uImgSize);
+	outColor = vec4(c.rgb, 1.0);
+}`;

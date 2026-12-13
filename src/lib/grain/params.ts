@@ -1,0 +1,170 @@
+export const BANDS = [
+	{ name: 'Red', hue: 0, swatch: '#e0453a' },
+	{ name: 'Orange', hue: 30, swatch: '#ea8a2e' },
+	{ name: 'Yellow', hue: 60, swatch: '#e3c93a' },
+	{ name: 'Green', hue: 120, swatch: '#4cae4f' },
+	{ name: 'Aqua', hue: 180, swatch: '#3cb8b2' },
+	{ name: 'Blue', hue: 225, swatch: '#3d6fd9' },
+	{ name: 'Purple', hue: 270, swatch: '#8a56d6' },
+	{ name: 'Magenta', hue: 315, swatch: '#d24ab0' }
+] as const;
+
+export interface GrainParams {
+
+	exposure: number;
+	contrast: number;
+	highlights: number;
+	shadows: number;
+	whites: number;
+	blacks: number;
+
+	temperature: number;
+	tint: number;
+	vibrance: number;
+	saturation: number;
+
+	mixer: number[];
+
+	clarity: number;
+	sharpen: number;
+	vignette: number;
+	fade: number;
+
+	amount: number;
+	size: number;
+	roughness: number;
+	softness: number;
+	color: number;
+	grainShadows: number;
+	grainMidtones: number;
+	grainHighlights: number;
+
+	grainTint: string;
+	grainTintAmount: number;
+	shadowTint: string;
+	shadowTintAmount: number;
+	highlightTint: string;
+	highlightTintAmount: number;
+
+	seed: number;
+}
+
+export const DEFAULTS: GrainParams = {
+	exposure: 0,
+	contrast: 0,
+	highlights: 0,
+	shadows: 0,
+	whites: 0,
+	blacks: 0,
+	temperature: 0,
+	tint: 0,
+	vibrance: 0,
+	saturation: 0,
+	mixer: new Array(24).fill(0),
+	clarity: 0,
+	sharpen: 0,
+	vignette: 0,
+	fade: 0,
+
+	amount: 45,
+	size: 1.6,
+	roughness: 45,
+	softness: 30,
+	color: 20,
+	grainShadows: 100,
+	grainMidtones: 100,
+	grainHighlights: 80,
+
+	grainTint: '#7fa38a',
+	grainTintAmount: 0,
+	shadowTint: '#2f6b6a',
+	shadowTintAmount: 0,
+	highlightTint: '#e8a350',
+	highlightTintAmount: 0,
+
+	seed: 1
+};
+
+export const fresh = (): GrainParams => ({ ...DEFAULTS, mixer: [...DEFAULTS.mixer] });
+
+export type Look = Partial<Omit<GrainParams, 'seed'>>;
+
+const grainBase: Look = {
+	amount: DEFAULTS.amount, size: DEFAULTS.size, roughness: DEFAULTS.roughness, softness: DEFAULTS.softness,
+	color: DEFAULTS.color, grainShadows: 100, grainMidtones: 100, grainHighlights: 80,
+	grainTint: DEFAULTS.grainTint, grainTintAmount: 0,
+	shadowTint: DEFAULTS.shadowTint, shadowTintAmount: 0,
+	highlightTint: DEFAULTS.highlightTint, highlightTintAmount: 0
+};
+
+export const BUILT_IN: { name: string; params: Look }[] = [
+	{
+		name: 'Night drive',
+		params: {
+			...grainBase, amount: 40, size: 1.4, roughness: 50, softness: 20, color: 15,
+			grainShadows: 110, grainHighlights: 95,
+			grainTintAmount: 35, shadowTintAmount: 40, highlightTintAmount: 30
+		}
+	},
+	{
+		name: '35mm cinema',
+		params: {
+			...grainBase, amount: 38, size: 1.8, roughness: 40, softness: 60, color: 25,
+			grainShadows: 90, grainHighlights: 60,
+			shadowTint: '#28545a', shadowTintAmount: 25, highlightTint: '#e9b07a', highlightTintAmount: 18
+		}
+	},
+	{
+		name: '16mm print',
+		params: {
+			...grainBase, amount: 60, size: 2.6, roughness: 60, softness: 55, color: 30,
+			grainShadows: 110, grainHighlights: 75,
+			shadowTint: '#2f5a4a', shadowTintAmount: 30, highlightTint: '#f0b46a', highlightTintAmount: 25
+		}
+	},
+	{ name: 'Fine 35mm', params: { ...grainBase, amount: 30, size: 1.2, roughness: 35, softness: 10, color: 10, grainShadows: 80, grainHighlights: 50 } },
+	{ name: 'Pushed black and white', params: { ...grainBase, amount: 70, size: 1.9, roughness: 70, softness: 15, color: 0, grainShadows: 115, grainHighlights: 60 } },
+	{ name: 'No grain', params: { amount: 0 } }
+];
+
+const KEY = 'grain.presets.v1';
+
+export interface UserPreset {
+	name: string;
+	params: Look;
+}
+
+export function loadUserPresets(): UserPreset[] {
+	try {
+		const raw = localStorage.getItem(KEY);
+		const list = raw ? JSON.parse(raw) : [];
+		return Array.isArray(list) ? list.filter((p) => p && typeof p.name === 'string' && p.params) : [];
+	} catch {
+		return [];
+	}
+}
+
+export function storeUserPresets(list: UserPreset[]) {
+	try {
+		localStorage.setItem(KEY, JSON.stringify(list));
+	} catch {
+
+	}
+}
+
+export function toLook(p: GrainParams): Look {
+	const { seed: _, ...rest } = p;
+	return { ...rest, mixer: [...p.mixer] };
+}
+
+export function applyLook(target: GrainParams, look: Look, full: boolean) {
+	if (full) Object.assign(target, toLook(fresh()));
+	for (const [k, v] of Object.entries(look)) {
+		if (k in DEFAULTS && k !== 'seed') (target as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? [...v] : v;
+	}
+}
+
+export function hexToRgb(hex: string): [number, number, number] {
+	const n = parseInt(hex.replace('#', ''), 16);
+	return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}

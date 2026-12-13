@@ -1,0 +1,11 @@
+node_modules
+/.svelte-kit
+/build
+dist/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+vite.config.ts.timestamp-*
+src-tauri/*.key
+*.key

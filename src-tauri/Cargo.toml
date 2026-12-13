@@ -1,0 +1,31 @@
+[package]
+name = "hrain"
+version = "0.4.0"
+description = "Add film grain to photos"
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "hrain_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-dialog = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+percent-encoding = "2"
+ureq = { version = "3", features = ["json"] }
+minisign-verify = "0.2"
+self-replace = "1"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "s"
+panic = "abort"

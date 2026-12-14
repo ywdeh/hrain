@@ -3,6 +3,7 @@
 # what is Hrain?
 as a designer and a photographer, I often edit pictures and add grainy and other effects to them.
 To avoid heavy software I used to use online services, but I kept forgetting their names and links. With some AI assistance I basically built an all-in-one alternative for most of them.
+<small>yeah, the name is silly and might be reviewed later. Hedwy + grain is so original!</small>
 
 ## features
 - no install; no file goes beyond app's folder; auto update feature

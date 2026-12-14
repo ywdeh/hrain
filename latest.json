@@ -1,6 +1,6 @@
 {
-  "version": "0.8.8",
-  "notes": "presets change only the selected layer, undo toast on layer delete, layers start collapsed, panels and preview move with you while dragging",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1g4cG1EZlBubUZIbkhxbUlCTTZrS0pkTW1MWGNmWDhPS3NIUDB3ajRpQUxCcldZYnR0U3U4TFIveEpKTzdYeWJTMWJzRjBIcWZ1M01uZlYxbHdpZGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjczMDEwCWZpbGU6aHJhaW4uZXhlCmFaanlObzZIVFF0czVOQ1NTeVZXaE5uWGNaY3V1eWNLUE1lSEl3eFFvNjl3UzhkdFNNdU1ZNlJMaDdHTEJQSXQ4Q1huZ1B1OC9BWkxIbkxjRUlhNUJBPT0K",
+  "version": "0.8.9",
+  "notes": "drag settings and layers by their grip to either side, top, bottom or full height; the preview floats anywhere on top",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1EzWGFOS2RtbjVxQ1ExRVg1UGJFMStndU5ITDI0MzRkdWR1WlRtb3pvVU54Nm0vZTZaZ0tnK1pDWlB0eGVvZllQdTNaOXo0S24rajJFSmkxS0J3ZndJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjc0NDg1CWZpbGU6aHJhaW4uZXhlClE5bkNHc2RJb1ZoZHpMcXgyckl3VEU5MFNsSmxFdktnK1Frakh1c05OUlN5RVM5M2NQR21vK3NoQkJvWUNscDlkbEcwSHh6eHBoSGRYYmJRRGgxL0RnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

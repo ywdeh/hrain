@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
-	import { Eye, EyeOff, Plus, Lock, ChevronUp, ChevronDown } from '@lucide/svelte';
+	import { Eye, EyeOff, Plus, Lock, GripVertical } from '@lucide/svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { motion } from '#lib/toast.svelte.ts';
@@ -12,6 +12,7 @@
 		layers: Layer[];
 		selected: number;
 		collapsed: boolean;
+		ongrip: (e: PointerEvent) => void;
 		head: Snippet;
 		controls: Snippet;
 		onselect: (id: number) => void;
@@ -22,7 +23,7 @@
 		ontoggle: (id: number) => void;
 		onmove: (id: number, to: number) => void;
 	}
-	let { layers, selected, collapsed = $bindable(), head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onmove }: Props = $props();
+	let { layers, selected, collapsed = $bindable(), ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onmove }: Props = $props();
 
 	const ROW = 36;
 	const shown = $derived([...layers].reverse());
@@ -137,8 +138,8 @@
 		<button class="icon" aria-label="Add layer" title="Add layer" onclick={onadd}>
 			<Plus size={18} strokeWidth={1.9} />
 		</button>
-		<button class="icon chev" aria-label={collapsed ? 'Show layers' : 'Hide layers'} title="{collapsed ? 'Show' : 'Hide'} layers" onclick={() => (collapsed = !collapsed)}>
-			{#if collapsed}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
+		<button class="icon chev" aria-label={collapsed ? 'Show layers' : 'Hide layers'} title="Drag to move, click to {collapsed ? 'show' : 'hide'}" onpointerdown={ongrip} onclick={(e) => e.detail === 0 && (collapsed = !collapsed)}>
+			<GripVertical size={18} strokeWidth={1.9} />
 		</button>
 	</div>
 	{#if !collapsed}
@@ -209,6 +210,8 @@
 	.icon.chev {
 		background: none;
 		margin-left: -4px;
+		cursor: grab;
+		touch-action: none;
 	}
 	.icon {
 		display: grid;

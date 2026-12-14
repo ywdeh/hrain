@@ -88,6 +88,8 @@
 
 	let wheelAcc = 0;
 	function wheel(e: WheelEvent) {
+		const sc = (e.currentTarget as HTMLElement).closest('[data-scroll]');
+		if (sc && sc.scrollHeight > sc.clientHeight + 1) return;
 		e.preventDefault();
 		wheelAcc += e.deltaY;
 		const notches = Math.trunc(wheelAcc / 50);
@@ -235,6 +237,15 @@
 		transition:
 			background-color 0.12s ease-out,
 			color 0.12s ease-out;
+	}
+	.reset {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.row:hover .reset,
+	.row:focus-within .reset {
+		opacity: 1;
+		pointer-events: auto;
 	}
 	.reset:hover {
 		color: var(--ink);

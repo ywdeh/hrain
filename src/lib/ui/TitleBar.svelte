@@ -8,6 +8,7 @@
 	import { isTauri } from '#lib/io.ts';
 	import { toast, wait, motion } from '#lib/toast.svelte.ts';
 	import { native, systemMenu, snapFlyout } from '#lib/native.svelte.ts';
+	import { keys } from '#lib/keys.svelte.ts';
 
 	interface Tab {
 		id: number;
@@ -30,9 +31,11 @@
 		onexportall?: (format: 'png' | 'jpeg') => void;
 		exportFormat?: 'png' | 'jpeg';
 		onbeforeupdate?: (go: () => void) => void;
+		onkeys?: () => void;
+		menuOpen?: boolean;
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, onbeforeupdate, oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, onbeforeupdate, oncopy, onpaste, onpasteall, onexportall, onkeys, menuOpen = $bindable(false), children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -41,7 +44,6 @@
 	let update = $state<Info | null>(null);
 	let updating = $state(false);
 	let updateError = $state('');
-	let menuOpen = $state(false);
 	let checking = $state(false);
 	let menuRoot = $state<HTMLDivElement>();
 	let snapTimer = 0;
@@ -130,7 +132,7 @@
 
 <svelte:window
 	onpointerdown={(e) => menuOpen && menuRoot && !menuRoot.contains(e.target as Node) && (menuOpen = false)}
-	onkeydown={(e) => { if (e.key === 'Escape' && menuOpen) menuOpen = false; else if (e.key === 'F1') { e.preventDefault(); menuOpen = !menuOpen; } }}
+	onkeydown={(e) => menuOpen && e.key === 'Escape' && (menuOpen = false)}
 	oncontextmenu={(e) => {
 		const t = e.target as HTMLElement;
 		if (t.hasAttribute?.('data-tauri-drag-region') && t.closest('.titlebar')) systemMenu(e.clientX, e.clientY);
@@ -143,17 +145,17 @@
 	data-glass={native.mica ? undefined : ''}
 >
 	<div class="appmenu" bind:this={menuRoot}>
-		<button class="app" title="Menu (F1)" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain{#if update}<i class="upd" aria-label="Update available"></i>{/if}</button>
+		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain{#if update}<i class="upd" aria-label="Update available"></i>{/if}</button>
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
 				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onopen(); }}>
 					<span>Open photos</span>
-					<kbd class="host">Ctrl O</kbd>
+					{#if keys.open}<kbd class="host">{keys.open}</kbd>{/if}
 				</button>
 				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onnew(); }}>
 					<span>New canvas</span>
-					<kbd class="host">Ctrl N</kbd>
+					{#if keys.newCanvas}<kbd class="host">{keys.newCanvas}</kbd>{/if}
 				</button>
 				<div class="rule" role="separator"></div>
 				<div class="item inline" role="group" aria-label="Save as">
@@ -162,7 +164,7 @@
 						<button disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('png'); }}>PNG</button>
 						<button disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('jpeg'); }}>JPG</button>
 					</span>
-					<kbd class="host">Ctrl S</kbd>
+					<kbd class="host" class:spacer={!keys.save}>{keys.save || 'Ctrl S'}</kbd>
 				</div>
 				{#if onexportall}
 					<div class="item inline" role="group" aria-label="Save all as">
@@ -171,16 +173,17 @@
 							<button onclick={() => { menuOpen = false; onexportall?.('png'); }}>PNG</button>
 							<button onclick={() => { menuOpen = false; onexportall?.('jpeg'); }}>JPG</button>
 						</span>
+						<kbd class="host spacer" aria-hidden="true">{keys.save || 'Ctrl S'}</kbd>
 					</div>
 				{/if}
 				<div class="rule" role="separator"></div>
 				<button role="menuitem" class="item" disabled={!oncopy} onclick={() => { menuOpen = false; oncopy?.(); }}>
 					<span>Copy settings</span>
-					<kbd class="host">Ctrl Shift C</kbd>
+					{#if keys.copySettings}<kbd class="host">{keys.copySettings}</kbd>{/if}
 				</button>
 				<button role="menuitem" class="item" disabled={!onpaste} onclick={() => { menuOpen = false; onpaste?.(); }}>
 					<span>Paste settings</span>
-					<kbd class="host">Ctrl Shift V</kbd>
+					{#if keys.pasteSettings}<kbd class="host">{keys.pasteSettings}</kbd>{/if}
 				</button>
 				{#if onpasteall}
 					<button role="menuitem" class="item" onclick={() => { menuOpen = false; onpasteall?.(); }}>
@@ -188,6 +191,9 @@
 					</button>
 				{/if}
 				<div class="rule" role="separator"></div>
+				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onkeys?.(); }}>
+					<span>Keyboard shortcuts</span>
+				</button>
 				{#if desktop}
 					{#if update}
 						<button role="menuitem" class="item strong" disabled={updating} title={update.notes} onclick={() => (onbeforeupdate ? onbeforeupdate(installUpdate) : installUpdate())}>
@@ -223,13 +229,13 @@
 					onclick={() => onselect(t.id)}
 					onauxclick={(e) => e.button === 1 && onclose(t.id)}
 				>{t.name}</button>
-				<button class="x" class:dirty={t.dirty} aria-label="Close {t.name}" title="Close (Ctrl+W)" onclick={() => onclose(t.id)}>
+				<button class="x" class:dirty={t.dirty} aria-label="Close {t.name}" title="Close" onclick={() => onclose(t.id)}>
 					<span class="dot" aria-hidden="true"></span>
 					<X size={14} strokeWidth={1.8} />
 				</button>
 			</div>
 		{/each}
-		<button class="add" aria-label="Open photos" title="Open photos (Ctrl+O)" onclick={onopen}>
+		<button class="add" aria-label="Open photos" title="Open photos" onclick={onopen}>
 			<Plus size={16} strokeWidth={1.7} />
 		</button>
 	</div>
@@ -390,6 +396,9 @@
 	}
 	kbd {
 		font: inherit;
+	}
+	.spacer {
+		visibility: hidden;
 	}
 	.host {
 		margin-left: auto;

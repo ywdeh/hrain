@@ -1,6 +1,6 @@
 {
-  "version": "0.8.4",
-  "notes": "leaner data folder, nothing hidden, lowercase file names",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1pMYVJnWExvd1lFMWUwaUpXSjNWVmpMVHVYNmtrMlQ2TnhDajZvbFU0T1BLZmw5WTlJWWRYbHQ5RjFzWjdMT21yS0dmUDdCVG9GK25DNVlKYm5keWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ5ODM2CWZpbGU6aHJhaW4uZXhlCkQzNlI3cHBXUzNVSFhXUEZMcUJxOXM5cFdnOU5YQXFCQlVFaWFmTFFldC9vdk83d0g5WEYyMW42UWNXMmJLd1Q4TUhSL1Jlb0UwTCtUMXArazlEVkRRPT0K",
+  "version": "0.8.5",
+  "notes": "rebindable shortcuts, scroll fades, middle-drag pan, tidier tooltips and footer",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1l4eWN3K3luTXQ3c2pkcnk5RWRCejNMYlhMTmsxNlpwbDU2c0grMzdQYzE0cU5GSFFwMkxxaDlFV3kzWDFHdFRhRnZLZ2FKTk1oSWRNa0JuTVZjQnd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjU2MDI4CWZpbGU6aHJhaW4uZXhlCk5lZldIZE4wSy9iZkh2YVBrU1lXTUp3dC82Rk42eVB2OUdTa1pndlM5ckZtd3Y3bDhhWnpJWDQ1MzgvQVFrQXRrcTkrNWNSaFdVY05kaW80d1c5ekNnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

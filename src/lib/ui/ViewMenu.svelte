@@ -14,6 +14,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { Check, Info } from '@lucide/svelte';
 	import { motion } from '#lib/toast.svelte.ts';
+	import { keys } from '#lib/keys.svelte.ts';
 
 	interface Props {
 		loupe: boolean;
@@ -28,11 +29,11 @@
 	let open = $state(false);
 	let root: HTMLDivElement;
 	const toggles = $derived([
-		{ label: 'Before and after', key: 'S', on: split, flip: () => (split = !split), tip: 'Drag the divider across the photo. The left side is the original, the right side has your edits. Hold \\ to see the whole original.' },
-		{ label: 'Loupe', key: 'L', on: loupe, flip: () => (loupe = !loupe), tip: 'Shows the grain up close while the photo fits the window. Judge grain here, not in the zoomed-out view. Drag it to any corner.' },
-		{ label: 'Histogram', key: 'I', on: histogram, flip: () => (histogram = !histogram), tip: 'Tones from black on the left to white on the right. A tall spike pressed against either edge means detail is being lost there.' },
-		{ label: 'Clipping warning', key: 'J', on: clip, flip: () => (clip = !clip), tip: 'Red marks blown-out highlights, blue marks crushed blacks. Pull Whites or Highlights down until the red goes away.' },
-		{ label: 'Black and white preview', key: 'M', on: mono, flip: () => (mono = !mono), tip: 'Hides colour so you can judge contrast and grain on their own. It does not change the export.' }
+		{ label: 'Before and after', key: keys.split, on: split, flip: () => (split = !split), tip: `Drag the divider across the photo. The left side is the original, the right side has your edits. Hold ${keys.compare || '\\'} to see the whole original.` },
+		{ label: 'Loupe', key: keys.loupe, on: loupe, flip: () => (loupe = !loupe), tip: 'Shows the grain up close while the photo fits the window. Judge grain here, not in the zoomed-out view. Drag it into the panel or to any corner.' },
+		{ label: 'Histogram', key: keys.histogram, on: histogram, flip: () => (histogram = !histogram), tip: 'Tones from black on the left to white on the right. A tall spike pressed against either edge means detail is being lost there.' },
+		{ label: 'Clipping warning', key: keys.clipping, on: clip, flip: () => (clip = !clip), tip: 'Red marks blown-out highlights, blue marks crushed blacks. Pull Whites or Highlights down until the red goes away.' },
+		{ label: 'Black and white preview', key: keys.mono, on: mono, flip: () => (mono = !mono), tip: 'Hides colour so you can judge contrast and grain on their own. It does not change the export.' }
 	]);
 	const active = $derived(split || histogram || clip || mono || guides !== 'off');
 </script>
@@ -62,7 +63,7 @@
 					<span class="tick">{#if guides === g.id}<Check size={15} strokeWidth={2} />{/if}</span>
 					<span class="name">{g.label}</span>
 					{#if g.tip}<span class="help" data-tip={g.tip} aria-label={g.tip}><Info size={14} strokeWidth={1.9} /></span>{/if}
-					<kbd class:blank={g.id !== 'thirds'}>{g.id === 'thirds' ? 'G' : ''}</kbd>
+					<kbd class:blank={g.id !== 'thirds'}>{g.id === 'thirds' ? keys.guides : ''}</kbd>
 				</button>
 			{/each}
 		</div>

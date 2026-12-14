@@ -219,6 +219,10 @@
 		padding-top: 0;
 		margin-bottom: 4px;
 	}
+	.save:not(.code) {
+		border-bottom: 0;
+		margin-bottom: 0;
+	}
 	.save.code button:disabled {
 		opacity: 0.4;
 	}

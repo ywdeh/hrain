@@ -25,6 +25,8 @@
 	import Mixer from '#lib/ui/Mixer.svelte';
 	import Presets from '#lib/ui/Presets.svelte';
 	import TitleBar from '#lib/ui/TitleBar.svelte';
+	import Keys from '#lib/ui/Keys.svelte';
+	import { ACTIONS, keys, comboOf, hitKey, needsMod, type Action as KeyAction } from '#lib/keys.svelte.ts';
 	import NewCanvas from '#lib/ui/NewCanvas.svelte';
 	import Blend, { BLEND_MODES } from '#lib/ui/Blend.svelte';
 	import { handleBridge, type BridgeApi } from '#lib/bridge.ts';
@@ -175,6 +177,26 @@
 		return { mode: 'float', side: cx > viewW / 2 ? 'right' : 'left', v: cy > (viewH + TITLE_H) / 2 ? 'bottom' : 'top' };
 	}
 	let inspH = $state(0);
+	let menuOpen = $state(false);
+	let editingKeys = $state(false);
+	let bodyEl = $state<HTMLElement>();
+	let fadeTop = $state(false);
+	let fadeBottom = $state(false);
+	function updateFade() {
+		if (!bodyEl) return;
+		const t = bodyEl.scrollTop > 1;
+		const b = bodyEl.scrollTop + bodyEl.clientHeight < bodyEl.scrollHeight - 1;
+		if (t !== fadeTop) fadeTop = t;
+		if (b !== fadeBottom) fadeBottom = b;
+	}
+	$effect(() => {
+		if (!bodyEl) return;
+		const ro = new ResizeObserver(updateFade);
+		ro.observe(bodyEl);
+		const panels = bodyEl.firstElementChild;
+		if (panels) ro.observe(panels);
+		return () => ro.disconnect();
+	});
 	let loupeIn = $state(true);
 	type Corner = 'tl' | 'tr' | 'bl' | 'br';
 	let loupeCorner = $state<Corner>('br');
@@ -1113,8 +1135,9 @@
 
 	let last = { x: 0, y: 0 };
 	function onPointerDown(e: PointerEvent) {
-		if (!doc || cropping || e.button !== 0) return;
-		if (mixPicking) {
+		if (!doc || cropping || (e.button !== 0 && e.button !== 1)) return;
+		if (e.button === 1) e.preventDefault();
+		if (e.button === 0 && mixPicking) {
 			const p = toImage(e.clientX, e.clientY);
 			const b = bandAt(p.x, p.y);
 			if (b !== null) mixBand = b;
@@ -1123,7 +1146,7 @@
 			schedule();
 			return;
 		}
-		if (lockMode === 'placing') {
+		if (e.button === 0 && lockMode === 'placing') {
 			const p = toImage(e.clientX, e.clientY);
 			const r = region();
 			if (p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h) {
@@ -1470,39 +1493,28 @@
 			return;
 		}
 		if (e.code === 'Space' && !typing) spaceDown = down;
-		if (making || confirm) return;
-		if (down && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n' && !e.shiftKey) {
-			e.preventDefault();
-			making = true;
-			return;
-		}
-		if (down && isBrowserKey(e)) {
-			e.preventDefault();
-			return;
-		}
-		if (e.key === '\\' && !typing) {
+		if (making || confirm || editingKeys) return;
+		if (!typing && hitKey(e, 'compare') && !e.ctrlKey && !e.metaKey) {
 			comparing = down;
 			e.preventDefault();
 			return;
 		}
 		if (!down) return;
 		const mod = e.metaKey || e.ctrlKey;
-		const key = e.key.toLowerCase();
-		const zoomBy = (f: number) => doc && setZoomAt(currentZoom() * f, window.innerWidth / 2, window.innerHeight / 2);
-		if (mod && key === 'o') {
+		const combo = comboOf(e);
+		const act = combo ? ACTIONS.find((a) => keys[a.id] === combo)?.id : undefined;
+		const plain = !!combo && !needsMod(combo);
+		if (act && !(plain && typing) && !(typing && ['undo', 'redo', 'copySettings', 'pasteSettings'].includes(act))) {
+			if (runAction(act, e)) {
+				e.preventDefault();
+				return;
+			}
+		}
+		if (isBrowserKey(e)) {
 			e.preventDefault();
-			openDialog();
-		} else if (mod && (key === 'e' || key === 's')) {
-			e.preventDefault();
-			exportImage();
-		} else if (mod && key === 'w') {
-			e.preventDefault();
-			if (activeId !== null) requestClose(activeId);
-		} else if (mod && e.shiftKey && !typing && (key === 'c' || key === 'v')) {
-			e.preventDefault();
-			if (key === 'c') copySettings();
-			else pasteSettings();
-		} else if (mod && (e.key === 'Tab' || e.key === 'PageDown' || e.key === 'PageUp')) {
+			return;
+		}
+		if (mod && (e.key === 'Tab' || e.key === 'PageDown' || e.key === 'PageUp')) {
 			e.preventDefault();
 			if (docs.length < 2) return;
 			const back = e.key === 'PageUp' || (e.key === 'Tab' && e.shiftKey);
@@ -1513,54 +1525,104 @@
 			const n = Number(e.code.slice(5));
 			const d = n === 9 ? docs[docs.length - 1] : docs[n - 1];
 			if (d) activate(d.id);
-		} else if (mod && e.code === 'Digit0') {
-			e.preventDefault();
-			if (doc) zoomTo('fit');
-		} else if (mod && (e.code === 'Equal' || e.code === 'NumpadAdd')) {
-			e.preventDefault();
-			zoomBy(1.25);
-		} else if (mod && (e.code === 'Minus' || e.code === 'NumpadSubtract')) {
-			e.preventDefault();
-			zoomBy(0.8);
-		} else if (mod && !typing && key === 'z') {
-			e.preventDefault();
-			if (e.shiftKey) redo();
-			else undo();
-		} else if (mod && !typing && key === 'y') {
+		} else if (mod && !typing && e.key.toLowerCase() === 'y') {
 			e.preventDefault();
 			redo();
-		} else if (mod && ['r', 'p', 'f', 'g', 'u', 'j'].includes(key)) {
+		} else if (mod && ['r', 'p', 'f', 'g', 'u', 'j'].includes(e.key.toLowerCase())) {
 			e.preventDefault();
-		} else if (['f1', 'f5', 'f7', 'f3'].includes(key) || (e.key === 'F12' && !import.meta.env.DEV)) {
+		} else if (['F1', 'F3', 'F5', 'F7'].includes(e.key) || (e.key === 'F12' && !import.meta.env.DEV)) {
 			e.preventDefault();
 		} else if (cropping && !typing && (e.key === 'Enter' || e.key === 'Escape')) {
 			e.preventDefault();
 			if (e.key === 'Enter') applyCrop();
 			else cancelCrop();
-		} else if (!typing && !mod && !e.altKey && doc) {
-			if (key === 'c') {
-				if (cropping) applyCrop();
-				else startCrop();
-			}
-			if (cropping) return;
-			if (key === 'z') {
-				if (zoom === 'fit') zoomTo(1);
-				else zoomTo('fit');
-			}
-			if (key === 'l') showLoupe = !showLoupe;
-			if (key === 'k' && showLoupe) toggleLock();
-			if (key === 'escape' && lockMode === 'placing') lockMode = 'follow';
-			if (key === 'escape' && mixPicking) mixPicking = false;
-			if (key === 'i') showHisto = !showHisto;
-			if (key === 'j') clipWarn = !clipWarn;
-			if (key === 'm') monoView = !monoView;
-			if (key === 's' && !mod) toggleSplit();
-			if (key === 'g') {
+		} else if (!typing && e.key === 'Escape') {
+			if (lockMode === 'placing') lockMode = 'follow';
+			if (mixPicking) mixPicking = false;
+		}
+	}
+
+	function runAction(a: KeyAction, e: KeyboardEvent): boolean {
+		const zoomBy = (f: number) => doc && setZoomAt(currentZoom() * f, window.innerWidth / 2, window.innerHeight / 2);
+		switch (a) {
+			case 'menu':
+				menuOpen = !menuOpen;
+				return true;
+			case 'open':
+				openDialog();
+				return true;
+			case 'newCanvas':
+				making = true;
+				return true;
+			case 'save':
+				exportImage();
+				return true;
+			case 'close':
+				if (activeId !== null) requestClose(activeId);
+				return true;
+			case 'copySettings':
+				copySettings();
+				return true;
+			case 'pasteSettings':
+				pasteSettings();
+				return true;
+			case 'undo':
+				undo();
+				return true;
+			case 'redo':
+				redo();
+				return true;
+			case 'fit':
+				if (doc) zoomTo('fit');
+				return true;
+			case 'zoomIn':
+				zoomBy(1.25);
+				return true;
+			case 'zoomOut':
+				zoomBy(0.8);
+				return true;
+			case 'compare':
+				return false;
+		}
+		if (!doc || e.repeat) return !!doc;
+		if (a === 'crop') {
+			if (cropping) applyCrop();
+			else startCrop();
+			return true;
+		}
+		if (cropping) return false;
+		switch (a) {
+			case 'actualSize':
+				zoomTo(zoom === 'fit' ? 1 : 'fit');
+				break;
+			case 'loupe':
+				showLoupe = !showLoupe;
+				break;
+			case 'pinLoupe':
+				if (showLoupe) toggleLock();
+				break;
+			case 'histogram':
+				showHisto = !showHisto;
+				break;
+			case 'clipping':
+				clipWarn = !clipWarn;
+				break;
+			case 'mono':
+				monoView = !monoView;
+				break;
+			case 'split':
+				toggleSplit();
+				break;
+			case 'guides': {
 				const i = GUIDES.findIndex((g) => g.id === guides);
 				guides = GUIDES[(i + 1) % GUIDES.length].id;
+				break;
 			}
-			if (key === 'h') collapsed = !collapsed;
+			case 'hidePanel':
+				collapsed = !collapsed;
+				break;
 		}
+		return true;
 	}
 
 	onMount(() => {
@@ -1770,21 +1832,23 @@
 	onexportall={docs.length > 1 && isTauri() ? exportAll : undefined}
 	exportFormat={format}
 	onbeforeupdate={requestUpdate}
+	bind:menuOpen
+	onkeys={() => (editingKeys = true)}
 	onexport={doc ? (f: Format) => { format = f; exportImage(); } : undefined}
 >
 	{#if doc}
 		<ViewMenu bind:loupe={showLoupe} bind:histogram={showHisto} bind:clip={clipWarn} bind:mono={monoView} bind:split={splitView} bind:guides />
 		<div class="seg" role="group" aria-label="Zoom">
-			<button aria-pressed={zoom === 'fit'} title="Fit to window (Ctrl+0)" onclick={() => zoomTo('fit')}>Fit</button>
-			<button aria-pressed={zoom !== 'fit'} title="Actual size (Z)" onclick={() => zoomTo(1)}>{zoom === 'fit' ? '100%' : zoomLabel}</button>
+			<button aria-pressed={zoom === 'fit'} onclick={() => zoomTo('fit')}>Fit</button>
+			<button aria-pressed={zoom !== 'fit'} onclick={() => zoomTo(1)}>{zoom === 'fit' ? '100%' : zoomLabel}</button>
 		</div>
-		<button class="labelled" aria-pressed={cropping} title="Crop (C)" onclick={() => (cropping ? applyCrop() : startCrop())}>
+		<button class="labelled" aria-pressed={cropping} onclick={() => (cropping ? applyCrop() : startCrop())}>
 			<span>Crop</span>
 		</button>
 		<button
 			class="labelled"
 			aria-pressed={comparing}
-			title="Hold to see the original (\)"
+			title="Hold to see the original"
 			onpointerdown={() => (comparing = true)}
 			onpointerup={() => (comparing = false)}
 			onpointerleave={() => (comparing = false)}
@@ -1859,8 +1923,8 @@
 		</div>
 		<span class="sep" aria-hidden="true"></span>
 		<button class="labelled" onclick={resetCrop} disabled={cropDraft.join() === '0,0,1,1'}>Reset</button>
-		<button class="labelled" title="Cancel (Esc)" onclick={cancelCrop}>Cancel</button>
-		<button class="done" title="Apply (Enter)" onclick={applyCrop}>Done</button>
+		<button class="labelled" onclick={cancelCrop}>Cancel</button>
+		<button class="done" onclick={applyCrop}>Done</button>
 	</div>
 {/if}
 
@@ -1886,7 +1950,7 @@
 					{#each [1, 2, 4] as z}
 						<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
 					{/each}
-					<button class="lock" aria-pressed={lockMode !== 'follow'} aria-label={lockMode === 'follow' ? 'Pin the loupe' : 'Unpin the loupe'} title="{lockMode === 'follow' ? 'Pin to a spot, then click the photo' : 'Follow the pointer again'} (K)" onclick={toggleLock}>
+					<button class="lock" aria-pressed={lockMode !== 'follow'} aria-label={lockMode === 'follow' ? 'Pin the loupe' : 'Unpin the loupe'} title={lockMode === 'follow' ? 'Pin to a spot, then click the photo' : 'Follow the pointer again'} onclick={toggleLock}>
 						{#if lockMode !== 'follow'}<Lock size={14} strokeWidth={2} />{:else}<LockOpen size={14} strokeWidth={2} />{/if}
 					</button>
 				</figcaption>
@@ -1972,20 +2036,20 @@
 			{/each}
 		</div>
 		<div class="tools" data-drag>
-			<button class="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onclick={undo}>
+			<button class="icon" aria-label="Undo" title="Undo" disabled={!canUndo} onclick={undo}>
 				<Undo2 size={18} strokeWidth={1.9} />
 			</button>
-			<button class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onclick={redo}>
+			<button class="icon" aria-label="Redo" title="Redo" disabled={!canRedo} onclick={redo}>
 				<Redo2 size={18} strokeWidth={1.9} />
 			</button>
 		</div>
-		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
+		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments" onclick={() => (collapsed = !collapsed)}>
 			{#if collapsed}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
 		</button>
 	</div>
 
 	{#if !collapsed}
-		<div class="dock-body" data-drag style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
+		<div class="dock-body" data-drag data-scroll class:fade-top={fadeTop} class:fade-bottom={fadeBottom} bind:this={bodyEl} onscroll={updateFade} style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
 			<div class="panels" data-drag>
 				<div class="panel" data-drag class:on={tab === 'light'} bind:offsetHeight={panelH.light} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
 					{@render subSeg('light')}
@@ -2065,13 +2129,17 @@
 
 		<div class="dock-foot" data-drag>
 			{@render resetButton(tab)}
+			<button class="ghost" disabled={!changedTabs.size} onclick={askResetAll}>Reset all</button>
 			{#if tab === 'grain'}
-				<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>New pattern</button>
+				<button class="ghost push" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>New pattern</button>
 			{/if}
-			<button class="ghost push" disabled={!changedTabs.size} onclick={askResetAll}>Reset all</button>
 		</div>
 	{/if}
 </section>
+
+{#if editingKeys}
+	<Keys onclose={() => (editingKeys = false)} />
+{/if}
 
 {#if making}
 	<NewCanvas max={renderer?.maxSize ?? 4096} oncreate={createCanvas} oncancel={() => (making = false)} />
@@ -2337,8 +2405,8 @@
 	}
 	.guides path {
 		fill: none;
-		stroke: rgb(255 255 255 / 0.55);
-		stroke-width: 1;
+		stroke: rgb(255 255 255 / 0.4);
+		stroke-width: 2;
 		vector-effect: non-scaling-stroke;
 		filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
 	}
@@ -2395,6 +2463,7 @@
 
 	.dock {
 		position: fixed;
+		z-index: 2;
 		left: 20px;
 		right: 20px;
 		bottom: 20px;
@@ -2618,6 +2687,19 @@
 		min-height: 0;
 		overflow-y: auto;
 		scrollbar-width: none;
+		overscroll-behavior: contain;
+		--ft: 0px;
+		--fb: 0px;
+		mask-image: linear-gradient(transparent, #000 var(--ft), #000 calc(100% - var(--fb)), transparent);
+	}
+	.vertical .dock-body::-webkit-scrollbar {
+		display: none;
+	}
+	.vertical .dock-body.fade-top {
+		--ft: 40px;
+	}
+	.vertical .dock-body.fade-bottom {
+		--fb: 40px;
 	}
 	.dock.vertical:not(.collapsed) .dock-head {
 		border-bottom: var(--stroke) solid var(--line);
@@ -2799,7 +2881,7 @@
 	}
 	.split {
 		position: fixed;
-		z-index: 3;
+		z-index: 1;
 		width: 28px;
 		margin-left: -14px;
 		cursor: ew-resize;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BUILT_IN, encodeLook, decodeLook, type UserPreset, type Look } from '#lib/grain/params.ts';
+	import { BUILT_IN, ORIGINAL, encodeLook, decodeLook, type UserPreset, type StackLook } from '#lib/grain/params.ts';
 	import { Check, X, ChevronsUpDown } from '@lucide/svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -7,13 +7,13 @@
 
 	interface Props {
 		user: UserPreset[];
-		onapply: (look: Look, full: boolean) => void;
+		onapply: (layers: StackLook) => void;
 		onsave: (name: string) => void;
-		onimport: (name: string, look: Look) => void;
+		onimport: (name: string, layers: StackLook) => void;
 		ondelete: (name: string) => void;
 		onreset: () => void;
 		current: string | null;
-		onpreview?: (p: { look: Look | null; full: boolean } | null) => void;
+		onpreview?: (layers: StackLook | null) => void;
 	}
 	let { user, onapply, onsave, onimport, ondelete, onreset, current, onpreview }: Props = $props();
 	$effect(() => {
@@ -21,6 +21,18 @@
 	});
 
 	let open = $state(false);
+	let up = $state(true);
+	let room = $state(600);
+	let trigger: HTMLButtonElement;
+	function toggle() {
+		if (open) return (open = false);
+		const r = trigger.getBoundingClientRect();
+		const above = r.top - 42 - 26;
+		const below = window.innerHeight - r.bottom - 26;
+		up = above >= below;
+		room = Math.max(200, Math.min(720, up ? above : below));
+		open = true;
+	}
 	let name = $state('');
 	let root: HTMLDivElement;
 	let input = $state<HTMLInputElement>();
@@ -37,7 +49,7 @@
 	let code = $state('');
 	async function copyCode(p: UserPreset) {
 		try {
-			await navigator.clipboard.writeText(await encodeLook(p.name, p.params));
+			await navigator.clipboard.writeText(await encodeLook(p.name, p.layers));
 			toast(`Code for “${p.name}” copied`);
 		} catch {
 			toast('Could not copy the code', 'error');
@@ -47,8 +59,8 @@
 		e.preventDefault();
 		if (!code.trim()) return;
 		try {
-			const { name: n, params } = await decodeLook(code);
-			onimport(n, params);
+			const { name: n, layers } = await decodeLook(code);
+			onimport(n, layers);
 			code = '';
 			toast(`Added “${n}”`);
 		} catch (err) {
@@ -64,13 +76,13 @@
 />
 
 <div class="presets" bind:this={root}>
-	<button class="trigger" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>
+	<button class="trigger" bind:this={trigger} aria-expanded={open} aria-haspopup="true" onclick={toggle}>
 		<span>{current ?? 'Custom'}</span>
 		<ChevronsUpDown size={14} strokeWidth={1.9} class="caret" />
 	</button>
 
 	{#if open}
-		<div class="menu" role="menu" tabindex="-1" onpointerleave={() => onpreview?.(null)} data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
+		<div class="menu" class:down={!up} style:max-height="{room}px" role="menu" tabindex="-1" onpointerleave={() => onpreview?.(null)} data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 			<form class="save" onsubmit={save}>
 				<input bind:this={input} bind:value={name} placeholder="Name this look" aria-label="Preset name" maxlength="40" />
 				<button type="submit">{exists ? 'Replace' : 'Save'}</button>
@@ -82,7 +94,7 @@
 			</form>
 
 			<div class="item" class:on={current === 'Original'}>
-				<button role="menuitem" onpointerenter={() => onpreview?.({ look: null, full: true })} onfocus={() => onpreview?.({ look: null, full: true })} onclick={() => { onpreview?.(null); onreset(); open = false; }}>Original</button>
+				<button role="menuitem" onpointerenter={() => onpreview?.(ORIGINAL)} onfocus={() => onpreview?.(ORIGINAL)} onclick={() => { onpreview?.(null); onreset(); open = false; }}>Original</button>
 				{#if current === 'Original'}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 			</div>
 
@@ -90,7 +102,8 @@
 				<hr />
 				{#each user as p (p.name)}
 					<div class="item" class:on={current === p.name}>
-						<button role="menuitem" onpointerenter={() => onpreview?.({ look: p.params, full: true })} onfocus={() => onpreview?.({ look: p.params, full: true })} onclick={() => { onpreview?.(null); onapply(p.params, true); open = false; }}>{p.name}</button>
+						<button role="menuitem" onpointerenter={() => onpreview?.(p.layers)} onfocus={() => onpreview?.(p.layers)} onclick={() => { onpreview?.(null); onapply(p.layers); open = false; }}>{p.name}</button>
+						{#if p.layers.length > 1}<span class="count" title="{p.layers.length} layers">{p.layers.length}</span>{/if}
 						{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
 						<button class="code-btn" aria-label="Copy code of {p.name}" onclick={() => copyCode(p)}>Code</button>
 						<button class="del" aria-label="Delete {p.name}" onclick={() => ondelete(p.name)}>
@@ -100,20 +113,14 @@
 				{/each}
 			{/if}
 
-			<hr />
-			{#each BUILT_IN.filter((b) => !b.stock) as p}
-				<div class="item" class:on={current === p.name}>
-					<button role="menuitem" title="Changes grain and toning only" onpointerenter={() => onpreview?.({ look: p.params, full: false })} onfocus={() => onpreview?.({ look: p.params, full: false })} onclick={() => { onpreview?.(null); onapply(p.params, false); open = false; }}>{p.name}</button>
-					{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
-				</div>
-			{/each}
-
-			<hr />
-			{#each BUILT_IN.filter((b) => b.stock) as p}
-				<div class="item" class:on={current === p.name}>
-					<button role="menuitem" title="Changes grain and colour" onpointerenter={() => onpreview?.({ look: p.params, full: false })} onfocus={() => onpreview?.({ look: p.params, full: false })} onclick={() => { onpreview?.(null); onapply(p.params, false); open = false; }}>{p.name}</button>
-					{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
-				</div>
+			{#each [BUILT_IN.filter((b) => !b.stock), BUILT_IN.filter((b) => b.stock)] as group}
+				<hr />
+				{#each group as p}
+					<div class="item" class:on={current === p.name}>
+						<button role="menuitem" onpointerenter={() => onpreview?.(p.layers)} onfocus={() => onpreview?.(p.layers)} onclick={() => { onpreview?.(null); onapply(p.layers); open = false; }}>{p.name}</button>
+						{#if current === p.name}<Check size={15} strokeWidth={1.8} class="tick" />{/if}
+					</div>
+				{/each}
 			{/each}
 		</div>
 	{/if}
@@ -172,7 +179,7 @@
 		box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
 		z-index: 20;
 	}
-	:global(.dock:is(.side-top, .vertical)) .menu {
+	.menu.down {
 		bottom: auto;
 		top: calc(100% + 14px);
 		transform-origin: top left;
@@ -237,6 +244,13 @@
 		color: var(--ink-2);
 		font: inherit;
 		font-size: 12px;
+	}
+	.count {
+		flex: none;
+		margin-right: 8px;
+		color: var(--ink-3);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
 	}
 	.code-btn:hover {
 		background: rgb(255 255 255 / 0.15);

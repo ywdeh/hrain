@@ -12,8 +12,9 @@
 	import { slide, fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import {
-		DEFAULTS, BUILT_IN, STOCK_KEYS, BANDS, fresh, applyLook, toLook, sameLook, loadUserPresets, storeUserPresets,
-		type GrainParams, type Look, type UserPreset
+		DEFAULTS, BUILT_IN, ORIGINAL, BANDS, fresh, sameLook, loadUserPresets, storeUserPresets, freshStack, newLayer,
+		buildLayers, stackLook, stackKey, sameStack, toRender, layerId,
+		type GrainParams, type UserPreset, type Stack, type StackLook, type Layer
 	} from '#lib/grain/params.ts';
 	import { decode, save, pickFolder, saveInto, exportName, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
 	import { prepareWindow, windowReady, systemMenu, isBrowserKey } from '#lib/native.svelte.ts';
@@ -29,6 +30,7 @@
 	import { ACTIONS, keys, comboOf, hitKey, needsMod, type Action as KeyAction } from '#lib/keys.svelte.ts';
 	import NewCanvas from '#lib/ui/NewCanvas.svelte';
 	import Blend, { BLEND_MODES } from '#lib/ui/Blend.svelte';
+	import Layers from '#lib/ui/Layers.svelte';
 	import { handleBridge, type BridgeApi } from '#lib/bridge.ts';
 
 	interface Doc {
@@ -42,7 +44,8 @@
 		height: number;
 		scaledFrom?: [number, number];
 		blank?: boolean;
-		params: GrainParams;
+		stack: Stack;
+		selId: number;
 		baseline: string;
 		past: string[];
 		future: string[];
@@ -64,7 +67,15 @@
 	let nextId = 1;
 	const doc = $derived(docs.find((d) => d.id === activeId) ?? null);
 
-	let params = $state<GrainParams>(fresh());
+	let stack = $state<Stack>(freshStack());
+	let selId = $state(0);
+	const layer = $derived(stack.layers.find((l) => l.id === selId) ?? stack.layers[stack.layers.length - 1]);
+	const params = $derived(layer.params);
+	const topId = () => stack.layers[stack.layers.length - 1].id;
+	function fixSel() {
+		if (!stack.layers.some((l) => l.id === selId)) selId = topId();
+	}
+	fixSel();
 	let userPresets = $state<UserPreset[]>([]);
 	let recent = $state<Recent[]>([]);
 
@@ -270,15 +281,16 @@
 	});
 	let dockSize = $state({ w: 0, h: 0 });
 	let headH = $state(0);
+	let layersH = $state(0);
 	let viewH = $state(900);
 	let viewW = $state(1440);
 	let panelH = $state<Record<string, number>>({});
 	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
 	const bodyH = $derived(panelH[tab] ?? 0);
-	const inspSpace = $derived(viewH - TITLE_H - EDGE * 2 - (headH + bodyH + FOOT_H + 2));
+	const inspSpace = $derived(viewH - TITLE_H - EDGE * 2 - (headH + bodyH + layersH + FOOT_H + 2));
 	const histoInDock = $derived(showHisto && (!showLoupe || inspSpace - 154 >= 110));
 	const lensH = $derived(Math.max(70, Math.min(200, inspSpace - 60 - (histoInDock ? 94 : 0))));
-	const floatH = $derived(Math.min((collapsed ? headH + 2 : headH + bodyH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2));
+	const floatH = $derived(Math.min((collapsed ? headH + 2 : headH + bodyH + layersH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2));
 	const reserve = $derived(dockSize);
 	const pinned = $derived(dockAlign === 'full');
 	let snap = $state<DockTarget | null>(null);
@@ -535,8 +547,8 @@
 	}
 	function startCrop() {
 		if (!doc) return;
-		cropDraft = [...params.crop];
-		cropArmed = !isFull(params.crop);
+		cropDraft = [...stack.crop];
+		cropArmed = !isFull(stack.crop);
 		cropChoice = 'Free';
 		cropRatio = null;
 		cropTall = doc.height > doc.width;
@@ -549,7 +561,7 @@
 	}
 	function applyCrop() {
 		const c = cropDraft.map((v) => Math.round(v * 1e5) / 1e5);
-		if (JSON.stringify(c) !== JSON.stringify(params.crop)) params.crop = c;
+		if (JSON.stringify(c) !== JSON.stringify(stack.crop)) stack.crop = c;
 		cropping = false;
 		zoom = 'fit';
 		schedule();
@@ -569,7 +581,7 @@
 	}
 	function region() {
 		if (!doc) return { x: 0, y: 0, w: 1, h: 1 };
-		const c = cropping ? [0, 0, 1, 1] : params.crop;
+		const c = cropping ? [0, 0, 1, 1] : stack.crop;
 		return { x: c[0] * doc.width, y: c[1] * doc.height, w: c[2] * doc.width, h: c[3] * doc.height };
 	}
 	function fitZoom() {
@@ -590,17 +602,15 @@
 		center = { x: r.x + r.w / 2 - dx / z, y: r.y + r.h / 2 - dy / z };
 	}
 
-	let lookPreview = $state<{ look: Look | null; full: boolean } | null>(null);
-	function effectiveParams() {
-		const p = $state.snapshot(params);
-		if (lookPreview) {
-			if (lookPreview.look) applyLook(p, lookPreview.look, lookPreview.full);
-			else Object.assign(p, { ...fresh(), crop: p.crop });
-		}
-		if (blendPreview) (p as unknown as Record<string, unknown>)[blendPreview.key] = blendPreview.v;
-		return p;
+	let lookPreview = $state.raw<StackLook | null>(null);
+	function effectiveLayers() {
+		let list = ($state.snapshot(stack) as Stack).layers;
+		if (lookPreview) list = buildLayers(lookPreview);
+		const bp = blendPreview;
+		if (bp) list = list.map((l) => (l.id === bp.id ? { ...l, mode: bp.v } : l));
+		return toRender(list);
 	}
-	let blendPreview = $state<{ key: 'grainMode' | 'leakMode' | 'glowMode'; v: number } | null>(null);
+	let blendPreview = $state<{ id: number; v: number } | null>(null);
 	$effect(() => {
 		void blendPreview, lookPreview;
 		schedule(true);
@@ -630,9 +640,9 @@
 			renderer.draw([]);
 			return;
 		}
-		renderer.crop = cropping ? null : [...params.crop];
+		renderer.crop = cropping ? null : [...stack.crop];
 		if (needProcess) {
-			renderer.process(effectiveParams());
+			renderer.process(effectiveLayers(), stack.crop);
 			needProcess = false;
 			needHist = true;
 		}
@@ -688,12 +698,41 @@
 			dockEl.style.setProperty('--hy', hole ? `${hole.top - dr.top}px` : '0px');
 			dockEl.style.setProperty('--hw', hole ? `${hole.width}px` : '0px');
 			dockEl.style.setProperty('--hh', hole ? `${hole.height}px` : '0px');
+			const shape = hole ? squircle(hole.width, hole.height, LENS_IN) : '';
+			if (shape !== holeShape) {
+				holeShape = shape;
+				dockEl.style.setProperty('--hole', shape ? `url("${shape}")` : 'linear-gradient(#000, #000)');
+			}
 		}
 		if (showLoupe && loupeEl && !loupeDragging) {
 			const l = loupeEl.getBoundingClientRect();
-			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });
+			const round: [number, number] = loupeIn ? [LENS_IN * d, LENS_IN * d] : [LENS_OUT * d, 0];
+			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y, round });
 		}
 		renderer.draw(views, comparing, glass, { clip: clipWarn && !comparing, mono: monoView, split: splitView && !cropping && !comparing ? splitAt : null, band: comparing ? null : mixPicking ? mixUnder : (mixHover ?? null) });
+	}
+
+	const LENS_IN = 12;
+	const LENS_OUT = 16;
+	let holeShape = '';
+	function squircle(w: number, h: number, r: number) {
+		const pts: string[] = [];
+		const corner = (cx: number, cy: number, sx: number, sy: number, from: number) => {
+			for (let i = 0; i <= 12; i++) {
+				const t = ((from + i / 12) * Math.PI) / 2;
+				const c = Math.cos(t);
+				const s = Math.sin(t);
+				const x = Math.sign(c) * Math.sqrt(Math.abs(c));
+				const y = Math.sign(s) * Math.sqrt(Math.abs(s));
+				pts.push(`${(cx + sx * Math.abs(x) * r).toFixed(2)} ${(cy + sy * Math.abs(y) * r).toFixed(2)}`);
+			}
+		};
+		corner(w - r, r, 1, -1, 0);
+		corner(r, r, -1, -1, 1);
+		corner(r, h - r, -1, 1, 2);
+		corner(w - r, h - r, 1, 1, 3);
+		const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><path d='M${pts.join('L')}Z'/></svg>`;
+		return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 	}
 
 	function placeGuides() {
@@ -778,7 +817,7 @@
 	const sameDoc = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 	function snapshotJSON() {
-		return JSON.stringify($state.snapshot(params));
+		return JSON.stringify($state.snapshot(stack));
 	}
 	let historyTimer = 0;
 	function commitHistory() {
@@ -801,7 +840,8 @@
 		if (prev === undefined) return;
 		d.future.push(d.committed);
 		d.committed = prev;
-		params = JSON.parse(prev);
+		stack = JSON.parse(prev);
+		fixSel();
 		histVersion++;
 	}
 	function redo() {
@@ -812,12 +852,13 @@
 		if (next === undefined) return;
 		d.past.push(d.committed);
 		d.committed = next;
-		params = JSON.parse(next);
+		stack = JSON.parse(next);
+		fixSel();
 		histVersion++;
 	}
 	const canUndo = $derived.by(() => {
 		void histVersion;
-		JSON.stringify(params);
+		JSON.stringify(stack);
 		return !!doc && (doc.past.length > 0 || snapshotJSON() !== doc.committed);
 	});
 	const canRedo = $derived.by(() => {
@@ -826,7 +867,7 @@
 	});
 
 	$effect(() => {
-		JSON.stringify(params);
+		JSON.stringify(stack);
 		clearTimeout(historyTimer);
 		historyTimer = window.setTimeout(commitHistory, 400);
 	});
@@ -868,7 +909,7 @@
 	}
 
 	$effect(() => {
-		JSON.stringify(params);
+		JSON.stringify(stack);
 		schedule(true);
 	});
 	$effect(() => {
@@ -883,7 +924,8 @@
 	function stash() {
 		const d = doc;
 		if (!d) return;
-		d.params = $state.snapshot(params) as GrainParams;
+		d.stack = $state.snapshot(stack) as Stack;
+		d.selId = selId;
 		d.zoom = zoom;
 		d.center = { ...center };
 		d.loupe = { ...loupe };
@@ -898,16 +940,18 @@
 		if (!d || !renderer) return;
 		renderer.load(d.bitmap, d.width, d.height, !!d.blank);
 		activeId = id;
-		params = structuredClone(d.params);
+		stack = structuredClone(d.stack);
+		selId = d.selId;
+		fixSel();
 		zoom = d.zoom;
 		center = { ...d.center };
 		loupe = { ...d.loupe };
 		schedule(true);
 	}
 
-	const isDirty = (d: Doc) => (d.id === activeId ? JSON.stringify(params) : JSON.stringify(d.params)) !== d.baseline;
+	const isDirty = (d: Doc) => stackKey(d.id === activeId ? stack : d.stack) !== d.baseline;
 	const dirtyIds = $derived.by(() => {
-		JSON.stringify(params);
+		JSON.stringify(stack);
 		return new Set(docs.filter(isDirty).map((d) => d.id));
 	});
 
@@ -964,7 +1008,8 @@
 			docs = rest;
 			if (next) activate(next.id);
 			else {
-				params = fresh();
+				stack = freshStack();
+				fixSel();
 				schedule();
 			}
 		} else {
@@ -1018,6 +1063,7 @@
 					continue;
 				}
 				const dec = await decode(file, renderer.maxSize);
+				const st = freshStack();
 				const d: Doc = {
 					id: nextId++,
 					name: file.name,
@@ -1026,11 +1072,12 @@
 					width: dec.width,
 					height: dec.height,
 					scaledFrom: dec.width !== dec.originalWidth ? [dec.originalWidth, dec.originalHeight] : undefined,
-					params: fresh(),
-					baseline: JSON.stringify(fresh()),
+					stack: st,
+					selId: st.layers[0].id,
+					baseline: stackKey(st),
 					past: [],
 					future: [],
-					committed: JSON.stringify(fresh()),
+					committed: JSON.stringify(st),
 					size: file.size,
 					modified: file.lastModified,
 					zoom: 'fit',
@@ -1058,7 +1105,8 @@
 		const c = new OffscreenCanvas(w, h);
 		c.getContext('2d')?.clearRect(0, 0, w, h);
 		const bitmap = await createImageBitmap(c);
-		const start = { ...fresh(), amount: 16 };
+		const start = freshStack();
+		start.layers[0].params.amount = 16;
 		const d: Doc = {
 			id: nextId++,
 			name: `canvas ${++canvasCount}.png`,
@@ -1066,8 +1114,9 @@
 			blank: true,
 			width: w,
 			height: h,
-			params: start,
-			baseline: JSON.stringify(fresh()),
+			stack: start,
+			selId: start.layers[0].id,
+			baseline: stackKey(freshStack()),
 			past: [],
 			future: [],
 			committed: JSON.stringify(start),
@@ -1239,9 +1288,9 @@
 		else zoomTo('fit');
 	}
 
-	async function grabPixels(d: Doc, snap: GrainParams) {
+	async function grabPixels(d: Doc, snap: Stack) {
 		const r = renderer!;
-		r.process(snap);
+		r.process(toRender(snap.layers), snap.crop);
 		const full = r.readPixels();
 		const c = snap.crop;
 		const x0 = Math.round(c[0] * d.width);
@@ -1279,13 +1328,13 @@
 		try {
 			for (const d of docs) {
 				renderer.load(d.bitmap, d.width, d.height, !!d.blank);
-				const snap = structuredClone($state.snapshot(d.params)) as GrainParams;
+				const snap = structuredClone($state.snapshot(d.stack)) as Stack;
 				const { px, w, h } = await grabPixels(d, snap);
 				let name = exportName(d.name, f);
 				for (let n = 2; used.has(name.toLowerCase()); n++) name = exportName(d.name, f).replace(/(\.[^.]+)$/, `-${n}$1`);
 				used.add(name.toLowerCase());
 				await saveInto(dir, px, w, h, name, f, quality);
-				d.baseline = JSON.stringify(snap);
+				d.baseline = stackKey(snap);
 				done++;
 			}
 			toast(`Saved ${done} photos`);
@@ -1300,10 +1349,10 @@
 		}
 	}
 
-	let clipLook = $state.raw<Look | null>(null);
+	let clipLook = $state.raw<StackLook | null>(null);
 	function copySettings() {
 		if (!doc) return;
-		clipLook = toLook($state.snapshot(params) as GrainParams);
+		clipLook = stackLook($state.snapshot(stack) as Stack);
 		toast('Settings copied');
 	}
 	function pasteSettings(all = false) {
@@ -1313,16 +1362,20 @@
 			const n = docs.length;
 			confirm = {
 				title: `Paste settings to ${n} photos?`,
-				body: `Every open photo gets the copied settings and loses its own. Each keeps its crop. Only the photo you're on can be undone.`,
+				body: `Every open photo gets the copied layers and loses its own. Each keeps its crop. Only the photo you're on can be undone.`,
 				actions: [
 					{
 						label: `Paste to ${n} photos`,
 						kind: 'danger',
 						run: () => {
 							confirm = null;
-							for (const d of docs) if (d.id !== activeId) applyLook(d.params, look, true);
+							for (const d of docs) {
+								if (d.id === activeId) continue;
+								d.stack = { ...d.stack, layers: buildLayers(look) };
+								d.selId = d.stack.layers[d.stack.layers.length - 1].id;
+							}
 							docs = [...docs];
-							applyLook(params, look, true);
+							setLayers(look);
 							toast(`Settings pasted to ${n} photos`);
 						}
 					}
@@ -1330,7 +1383,7 @@
 			};
 			return;
 		}
-		applyLook(params, look, true);
+		setLayers(look);
 		toast('Settings pasted');
 	}
 
@@ -1339,11 +1392,11 @@
 		if (!renderer || !d || exporting) return false;
 		exporting = true;
 		try {
-			const snap = $state.snapshot(params) as GrainParams;
+			const snap = $state.snapshot(stack) as Stack;
 			const { px, w, h } = await grabPixels(d, snap);
 			const ok = await save(px, w, h, d.name, format, quality, d.path);
 			if (ok) {
-				d.baseline = JSON.stringify(snap);
+				d.baseline = stackKey(snap);
 				docs = [...docs];
 				toast(`Saved as ${format === 'jpeg' ? 'JPG' : 'PNG'}`);
 			}
@@ -1358,31 +1411,91 @@
 	}
 
 	function savePreset(name: string) {
-		const look = toLook($state.snapshot(params) as GrainParams);
+		const layers = stackLook($state.snapshot(stack) as Stack);
 		const rest = userPresets.filter((p) => p.name.toLowerCase() !== name.toLowerCase());
-		userPresets = [{ name, params: look }, ...rest];
+		userPresets = [{ name, layers }, ...rest];
 		storeUserPresets($state.snapshot(userPresets));
 	}
-	function importPreset(name: string, look: Look) {
+	function importPreset(name: string, layers: StackLook) {
 		const rest = userPresets.filter((p) => p.name.toLowerCase() !== name.toLowerCase());
-		userPresets = [{ name, params: look }, ...rest];
+		userPresets = [{ name, layers }, ...rest];
 		storeUserPresets($state.snapshot(userPresets));
 	}
 	function deletePreset(name: string) {
 		userPresets = userPresets.filter((p) => p.name !== name);
 		storeUserPresets($state.snapshot(userPresets));
 	}
-	function applyPreset(look: Look, full: boolean) {
-		applyLook(params, look, full);
+	function setLayers(look: StackLook) {
+		stack.layers = buildLayers(look);
+		selId = topId();
+	}
+	function applyPreset(look: StackLook) {
+		setLayers(look);
 	}
 	function resetAll() {
-		params = fresh();
+		stack = freshStack();
+		fixSel();
 	}
+	function nextName() {
+		let n = 1;
+		for (const l of stack.layers) {
+			const m = /^layer (\d+)$/i.exec(l.name);
+			if (m) n = Math.max(n, Number(m[1]) + 1);
+		}
+		return `layer ${n}`;
+	}
+	const indexOf = (id: number) => stack.layers.findIndex((l) => l.id === id);
+	function selectLayer(id: number) {
+		if (indexOf(id) < 0) return false;
+		selId = id;
+		return true;
+	}
+	function addLayer(name?: string) {
+		const l = newLayer(name?.trim().slice(0, 40) || nextName());
+		stack.layers.splice(indexOf(layer.id) + 1, 0, l);
+		selId = l.id;
+		return l.id;
+	}
+	function duplicateLayer(id: number) {
+		const i = indexOf(id);
+		if (i < 0) return null;
+		const src = $state.snapshot(stack.layers[i]) as Layer;
+		const copy = { ...structuredClone(src), id: layerId(), name: `${src.name} copy`.slice(0, 40) };
+		stack.layers.splice(i + 1, 0, copy);
+		selId = copy.id;
+		return copy.id;
+	}
+	function deleteLayer(id: number) {
+		const i = indexOf(id);
+		if (i < 0 || stack.layers.length < 2) return false;
+		stack.layers.splice(i, 1);
+		if (selId === id) selId = stack.layers[Math.max(0, i - 1)].id;
+		return true;
+	}
+	function moveLayer(id: number, to: number) {
+		const i = indexOf(id);
+		if (i < 0) return;
+		const t = Math.max(0, Math.min(stack.layers.length - 1, to));
+		if (t === i) return;
+		const [l] = stack.layers.splice(i, 1);
+		stack.layers.splice(t, 0, l);
+	}
+	function updateLayer(id: number, patch: { name?: string; hidden?: boolean; opacity?: number; mode?: number; position?: number }) {
+		const l = stack.layers.find((x) => x.id === id);
+		if (!l) return false;
+		if (patch.name !== undefined && patch.name.trim()) l.name = patch.name.trim().slice(0, 40);
+		if (patch.hidden !== undefined) l.hidden = patch.hidden;
+		if (patch.opacity !== undefined) l.opacity = Math.round(Math.min(100, Math.max(0, patch.opacity)));
+		if (patch.mode !== undefined) l.mode = Math.round(Math.min(BLEND_MODES.length - 1, Math.max(0, patch.mode)));
+		if (patch.position !== undefined) moveLayer(id, stack.layers.length - 1 - Math.round(patch.position));
+		return true;
+	}
+	const pristine = $derived(stackKey(stack) === stackKey(freshStack()));
 	function askResetAll() {
-		const n = changedTabs.size;
+		const n = stack.layers.length;
 		confirm = {
 			title: 'Reset all settings?',
-			body: `${n} of ${tabs.length} tabs have changes on ${doc?.name ?? 'this photo'}. They all go back to the original. You can undo this.`,
+			body: `${n === 1 ? 'The layer' : `All ${n} layers`} on ${doc?.name ?? 'this photo'} go back to one empty layer and the crop is removed. You can undo this.`,
 			actions: [{ label: 'Reset all', kind: 'danger', run: () => { confirm = null; resetAll(); } }]
 		};
 	}
@@ -1391,8 +1504,8 @@
 		light: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'clarity', 'sharpen', 'fade'],
 		colour: ['temperature', 'tint', 'vibrance', 'saturation', 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount'],
 		mixer: ['mixer'],
-		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'vignette', 'leak', 'leakPosition', 'fisheye', 'glowMode', 'leakMode'],
-		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainTint', 'grainTintAmount', 'grainShadows', 'grainMidtones', 'grainHighlights', 'grainMode']
+		glow: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'aberration', 'edgeSoftness', 'vignette', 'leak', 'leakPosition', 'fisheye'],
+		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainTint', 'grainTintAmount', 'grainShadows', 'grainMidtones', 'grainHighlights']
 	};
 	function resetTab(id: Tab = tab) {
 		const f = fresh() as unknown as Record<string, unknown>;
@@ -1409,9 +1522,8 @@
 		applyPreset: (name) => {
 			const lower = name.toLowerCase();
 			const mine = userPresets.find((p) => p.name.toLowerCase() === lower);
-			if (mine) return applyPreset(mine.params, true), true;
-			const built = BUILT_IN.find((p) => p.name.toLowerCase() === lower);
-			if (built) return applyPreset(built.params, false), true;
+			const found = mine ?? BUILT_IN.find((p) => p.name.toLowerCase() === lower);
+			if (found) return applyPreset(found.layers), true;
 			return false;
 		},
 		savePreset,
@@ -1420,11 +1532,17 @@
 			else resetTab(id === 'effects' ? 'glow' : (id as Tab));
 		},
 		blendModes: BLEND_MODES,
+		layers: () => [...stack.layers].reverse().map((l) => ({ id: l.id, name: l.name, hidden: l.hidden, opacity: l.opacity, blend: l.mode, selected: l.id === layer.id })),
+		selectLayer: (id) => selectLayer(id),
+		addLayer: (name) => addLayer(name),
+		duplicateLayer: (id) => duplicateLayer(id),
+		deleteLayer: (id) => deleteLayer(id),
+		updateLayer: (id, patch) => updateLayer(id, patch),
 		preview: async (max) => {
 			const d = doc;
 			if (!renderer || !d) throw new Error('No photo is open in hrain. Open one first.');
-			const snap = $state.snapshot(params) as GrainParams;
-			renderer.process(snap);
+			const snap = $state.snapshot(stack) as Stack;
+			renderer.process(toRender(snap.layers), snap.crop);
 			const full = renderer.readPixels();
 			schedule(true);
 			const c = snap.crop;
@@ -1456,21 +1574,19 @@
 		}
 	};
 
-	const ALL_KEYS = Object.values(TAB_KEYS).flat();
-	const LOOK_KEYS: (keyof GrainParams)[] = [...TAB_KEYS.grain, 'shadowTint', 'shadowTintAmount', 'highlightTint', 'highlightTintAmount'];
 	const SUBS: Partial<Record<Tab, { id: string; label: string; keys: (keyof GrainParams)[] }[]>> = {
 		light: [
 			{ id: 'tone', label: 'Tone', keys: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks'] },
 			{ id: 'finish', label: 'Finish', keys: ['clarity', 'sharpen', 'fade'] }
 		],
 		glow: [
-			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold', 'glowMode'] },
-			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition', 'leakMode'] },
+			{ id: 'glow', label: 'Glow', keys: ['bloom', 'halation', 'glowSize', 'glowThreshold'] },
+			{ id: 'leak', label: 'Light leak', keys: ['leak', 'leakPosition'] },
 			{ id: 'lens', label: 'Lens', keys: ['aberration', 'edgeSoftness', 'fisheye', 'vignette'] }
 		],
 		grain: [
 			{ id: 'texture', label: 'Texture', keys: ['amount', 'size', 'roughness', 'softness', 'color', 'grainTint', 'grainTintAmount'] },
-			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights', 'grainMode'] }
+			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights'] }
 		]
 	};
 	let sub = $state<Record<string, string>>({ light: 'tone', glow: 'glow', grain: 'texture' });
@@ -1478,10 +1594,10 @@
 		new Set((Object.keys(TAB_KEYS) as Tab[]).filter((t) => !sameLook(params, {}, TAB_KEYS[t])))
 	);
 	const currentPreset = $derived.by(() => {
-		const mine = userPresets.find((u) => sameLook(params, u.params, ALL_KEYS));
+		const mine = userPresets.find((u) => sameStack(stack, u.layers));
 		if (mine) return mine.name;
-		if (!changedTabs.size) return 'Original';
-		return BUILT_IN.find((b) => b.params.amount && sameLook(params, b.params, b.stock ? [...LOOK_KEYS, ...STOCK_KEYS] : LOOK_KEYS))?.name ?? null;
+		if (sameStack(stack, ORIGINAL)) return 'Original';
+		return BUILT_IN.find((b) => sameStack(stack, b.layers))?.name ?? null;
 	});
 
 	function onKey(e: KeyboardEvent, down: boolean) {
@@ -1950,7 +2066,7 @@
 					{#each [1, 2, 4] as z}
 						<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
 					{/each}
-					<button class="lock" aria-pressed={lockMode !== 'follow'} aria-label={lockMode === 'follow' ? 'Pin the loupe' : 'Unpin the loupe'} title={lockMode === 'follow' ? 'Pin to a spot, then click the photo' : 'Follow the pointer again'} onclick={toggleLock}>
+					<button class="lock" aria-pressed={lockMode !== 'follow'} aria-label={lockMode === 'follow' ? 'Pin the preview' : 'Unpin the preview'} title={lockMode === 'follow' ? 'Pin to a spot, then click the photo' : 'Follow the pointer again'} onclick={toggleLock}>
 						{#if lockMode !== 'follow'}<Lock size={14} strokeWidth={2} />{:else}<LockOpen size={14} strokeWidth={2} />{/if}
 					</button>
 				</figcaption>
@@ -2006,17 +2122,6 @@
 	onpointerleave={() => (dockGrab = false)}
 >
 	<div class="dock-head" data-drag bind:offsetHeight={headH}>
-		<Presets
-			user={userPresets}
-			current={currentPreset}
-			onapply={applyPreset}
-			onsave={savePreset}
-			onimport={importPreset}
-			ondelete={deletePreset}
-			onreset={resetAll}
-			onpreview={(p) => (lookPreview = p)}
-		/>
-		<span class="sep" aria-hidden="true"></span>
 		<div class="tabs" role="tablist" aria-label="Adjustments" data-drag>
 			{#each tabs as t}
 				<button
@@ -2086,11 +2191,9 @@
 						<Slider label="Halation" bind:value={params.halation} min={0} max={100} reset={0} hint="Red-orange glow around highlights, like film" />
 						<Slider label="Size" bind:value={params.glowSize} min={0} max={100} reset={50} hint="How far bloom and halation spread" />
 						<Slider label="Threshold" bind:value={params.glowThreshold} min={0} max={100} reset={55} hint="How bright light must be to glow" />
-						<Blend bind:value={params.glowMode} onpreview={(v) => (blendPreview = v === null ? null : { key: 'glowMode', v })} />
 					{:else if sub.glow === 'leak'}
 						<Slider label="Amount" bind:value={params.leak} min={0} max={100} reset={0} hint="Warm light bleeding in from the edge" />
 						<Slider label="Position" bind:value={params.leakPosition} min={0} max={100} reset={12} hint="Where around the frame the leak comes from" />
-						<Blend bind:value={params.leakMode} onpreview={(v) => (blendPreview = v === null ? null : { key: 'leakMode', v })} />
 					{:else}
 						<Slider label="Chromatic aberration" bind:value={params.aberration} min={0} max={100} reset={0} hint="Red and blue fringes toward the edges" />
 						<Slider label="Edge softness" bind:value={params.edgeSoftness} min={0} max={100} reset={0} hint="Lens blur toward the corners" />
@@ -2116,10 +2219,40 @@
 					<Slider label="In shadows" bind:value={params.grainShadows} min={0} max={200} unit="%" reset={DEFAULTS.grainShadows} hint="How strong the grain is in dark areas" />
 					<Slider label="In midtones" bind:value={params.grainMidtones} min={0} max={200} unit="%" reset={DEFAULTS.grainMidtones} />
 					<Slider label="In highlights" bind:value={params.grainHighlights} min={0} max={200} unit="%" reset={DEFAULTS.grainHighlights} />
-					<Blend bind:value={params.grainMode} onpreview={(v) => (blendPreview = v === null ? null : { key: 'grainMode', v })} />
 					{/if}
 				</div>
 			</div>
+		</div>
+		<div class="layers-wrap" bind:offsetHeight={layersH}>
+			<Layers
+				layers={stack.layers}
+				selected={layer.id}
+				image={doc?.name ?? ""}
+				onselect={selectLayer}
+				onadd={() => addLayer()}
+				onduplicate={duplicateLayer}
+				ondelete={deleteLayer}
+				onrename={(id, name) => updateLayer(id, { name })}
+				ontoggle={(id) => updateLayer(id, { hidden: !stack.layers.find((l) => l.id === id)?.hidden })}
+				onmove={(id, to) => moveLayer(id, to)}
+			>
+				{#snippet head()}
+					<Presets
+						user={userPresets}
+						current={currentPreset}
+						onapply={applyPreset}
+						onsave={savePreset}
+						onimport={importPreset}
+						ondelete={deletePreset}
+						onreset={resetAll}
+						onpreview={(p) => (lookPreview = p)}
+					/>
+				{/snippet}
+				{#snippet controls()}
+					<Blend bind:value={layer.mode} onpreview={(v) => (blendPreview = v === null ? null : { id: layer.id, v })} />
+					<Slider label="Opacity" bind:value={layer.opacity} min={0} max={100} unit="%" reset={100} />
+				{/snippet}
+			</Layers>
 		</div>
 		{#if (showLoupe || histoInDock) && loupeIn}
 			<div class="inspector" bind:offsetHeight={inspH} data-drag>
@@ -2129,7 +2262,7 @@
 
 		<div class="dock-foot" data-drag>
 			{@render resetButton(tab)}
-			<button class="ghost" disabled={!changedTabs.size} onclick={askResetAll}>Reset all</button>
+			<button class="ghost" disabled={pristine} onclick={askResetAll}>Reset all</button>
 			{#if tab === 'grain'}
 				<button class="ghost push" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>New pattern</button>
 			{/if}
@@ -2480,7 +2613,8 @@
 		--hy: 0px;
 		--hw: 0px;
 		--hh: 0px;
-		mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+		--hole: linear-gradient(#000, #000);
+		mask-image: linear-gradient(#000, #000), var(--hole);
 		mask-size: 100000px 100000px, var(--hw) var(--hh);
 		mask-position: -50000px -50000px, var(--hx) var(--hy);
 		mask-repeat: no-repeat;
@@ -2652,8 +2786,8 @@
 	}
 	.vertical .dock-head {
 		display: grid;
-		grid-template-columns: minmax(0, auto) 1fr auto auto;
-		grid-template-areas: 'presets . tools chev' 'tabs tabs tabs tabs';
+		grid-template-columns: 1fr auto auto;
+		grid-template-areas: 'tabs tools chev';
 		gap: 8px 4px;
 		padding: 9px 9px 8px;
 	}
@@ -2667,9 +2801,6 @@
 	}
 	.vertical .chev-btn {
 		grid-area: chev;
-	}
-	.vertical .sep {
-		display: none;
 	}
 	.vertical .tabs {
 		grid-area: tabs;

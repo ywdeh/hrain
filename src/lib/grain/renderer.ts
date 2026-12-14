@@ -1,5 +1,5 @@
 import { VERT, PROCESS_FRAG, DISPLAY_FRAG, BLUR_FRAG, GLASS_FRAG, GLOW_FRAG } from './shaders';
-import { hexToRgb, BANDS, type GrainParams } from './params';
+import { hexToRgb, BANDS, type GrainParams, type RenderLayer } from './params';
 
 export interface View {
 	x: number;
@@ -9,6 +9,7 @@ export interface View {
 	zoom: number;
 	cx: number;
 	cy: number;
+	round?: [number, number];
 }
 
 export interface Glass {
@@ -74,6 +75,9 @@ export class GrainRenderer {
 	private blurH = 0;
 	private vao: WebGLVertexArrayObject;
 	private src: WebGLTexture | null = null;
+	private srcFbo: WebGLFramebuffer | null = null;
+	private pp: WebGLTexture[] = [];
+	private ppFbo: WebGLFramebuffer[] = [];
 	private out: WebGLTexture | null = null;
 	private fbo: WebGLFramebuffer | null = null;
 
@@ -95,10 +99,10 @@ export class GrainRenderer {
 			'uSrc', 'uImg', 'uExposure', 'uContrast', 'uHigh', 'uShad', 'uWhites', 'uBlacks',
 			'uTemp', 'uTintWB', 'uVibrance', 'uSat', 'uMix', 'uClarity', 'uSharpen', 'uClarityLod',
 			'uVignette', 'uFrame', 'uFade', 'uSize', 'uAmount', 'uBlank', 'uRough', 'uSoft', 'uColor', 'uResp', 'uSeed',
-			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal', 'uCA', 'uEdge', 'uLeak', 'uLeakPos', 'uFish', 'uGrainBlend', 'uLeakBlend', 'uGlowBlend'
+			'uGrainTint', 'uGrainTintAmt', 'uShTint', 'uShAmt', 'uHiTint', 'uHiAmt', 'uGlow', 'uBloom', 'uHal', 'uCA', 'uEdge', 'uLeak', 'uLeakPos', 'uFish', 'uMode', 'uOpacity'
 		]);
 		this.disp = program(gl, DISPLAY_FRAG, [
-			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop', 'uOrig', 'uBand', 'uBandHue', 'uBandWidth', 'uNeutral', 'uSplit'
+			'uTex', 'uOrigin', 'uViewSize', 'uOffset', 'uZoom', 'uImgSize', 'uBg', 'uClip', 'uMono', 'uCrop', 'uOrig', 'uBand', 'uBandHue', 'uBandWidth', 'uNeutral', 'uSplit', 'uRound'
 		]);
 		this.blur = program(gl, BLUR_FRAG, ['uTex', 'uStep']);
 		this.glass = program(gl, GLASS_FRAG, ['uTex', 'uCanvas', 'uRect', 'uRadius', 'uAlpha']);
@@ -135,15 +139,31 @@ export class GrainRenderer {
 		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, image);
 		gl.generateMipmap(gl.TEXTURE_2D);
 
-		this.out = this.texture(w, h);
-		this.fbo = gl.createFramebuffer()!;
-		gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.out, 0);
+		this.srcFbo = this.attach(this.src);
+		this.out = this.src;
+		this.fbo = this.srcFbo;
+	}
+
+	private attach(t: WebGLTexture) {
+		const gl = this.gl;
+		const f = gl.createFramebuffer()!;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
 		const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		if (status !== gl.FRAMEBUFFER_COMPLETE) {
 			throw new Error('The GPU could not allocate a buffer for this image.');
 		}
+		return f;
+	}
+
+	private target(i: number) {
+		while (this.pp.length <= i) {
+			const t = this.texture(this.width, this.height);
+			this.pp.push(t);
+			this.ppFbo.push(this.attach(t));
+		}
+		return { tex: this.pp[i], fbo: this.ppFbo[i] };
 	}
 
 	private ensureGlow() {
@@ -181,7 +201,7 @@ export class GrainRenderer {
 		this.glowW = this.glowH = 0;
 	}
 
-	private makeGlow(p: GrainParams) {
+	private makeGlow(p: GrainParams, input: WebGLTexture) {
 		const gl = this.gl;
 		this.ensureGlow();
 		const w = this.glowW;
@@ -192,7 +212,7 @@ export class GrainRenderer {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, this.glowFbo[0]);
 		gl.useProgram(this.glowProg.p);
 		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, this.src);
+		gl.bindTexture(gl.TEXTURE_2D, input);
 		gl.uniform1i(this.glowProg.u.uSrc, 0);
 		gl.uniform1f(this.glowProg.u.uLod, Math.max(0, Math.log2(this.width / w)));
 		gl.uniform1f(this.glowProg.u.uExposure, p.exposure);
@@ -217,19 +237,35 @@ export class GrainRenderer {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	}
 
-	process(p: GrainParams) {
+	process(layers: RenderLayer[], frame: number[] = [0, 0, 1, 1]) {
+		if (!this.src || !this.srcFbo) return;
+		let tex = this.src;
+		let fbo = this.srcFbo;
+		layers.forEach((l, i) => {
+			const t = this.target(i % 2);
+			this.pass(l, tex, t.fbo, frame);
+			this.gl.bindTexture(this.gl.TEXTURE_2D, t.tex);
+			this.gl.generateMipmap(this.gl.TEXTURE_2D);
+			tex = t.tex;
+			fbo = t.fbo;
+		});
+		this.out = tex;
+		this.fbo = fbo;
+	}
+
+	private pass(layer: RenderLayer, input: WebGLTexture, target: WebGLFramebuffer, f: number[]) {
 		const gl = this.gl;
-		if (!this.src || !this.fbo) return;
+		const p = layer.params;
 		const glow = p.bloom > 0 || p.halation > 0;
-		if (glow) this.makeGlow(p);
+		if (glow) this.makeGlow(p, input);
 		const { p: prog, u } = this.proc;
 		gl.useProgram(prog);
 		gl.bindVertexArray(this.vao);
-		gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, target);
 		gl.viewport(0, 0, this.width, this.height);
 		gl.disable(gl.SCISSOR_TEST);
 		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, this.src);
+		gl.bindTexture(gl.TEXTURE_2D, input);
 		gl.uniform1i(u.uSrc, 0);
 		const v = (x: number) => x / 100;
 		gl.uniform2f(u.uImg, this.width, this.height);
@@ -249,7 +285,6 @@ export class GrainRenderer {
 
 		gl.uniform1f(u.uClarityLod, Math.max(1, Math.log2(Math.max(this.width, this.height) / 60)));
 		gl.uniform1f(u.uVignette, v(p.vignette));
-		const f = p.crop ?? [0, 0, 1, 1];
 		gl.uniform4f(u.uFrame, f[0], f[1], f[2], f[3]);
 		gl.uniform1f(u.uFade, v(p.fade));
 		gl.uniform1f(u.uSize, Math.max(0.3, p.size));
@@ -272,18 +307,15 @@ export class GrainRenderer {
 		gl.uniform1f(u.uEdge, v(p.edgeSoftness));
 		gl.uniform1f(u.uLeak, v(p.leak));
 		gl.uniform1f(u.uLeakPos, v(p.leakPosition));
-		gl.uniform1f(u.uGrainBlend, p.grainMode ?? 0);
-		gl.uniform1f(u.uLeakBlend, p.leakMode ?? 6);
-		gl.uniform1f(u.uGlowBlend, p.glowMode ?? 6);
+		gl.uniform1f(u.uMode, layer.mode);
+		gl.uniform1f(u.uOpacity, layer.opacity);
 		gl.uniform1f(u.uFish, v(p.fisheye));
 		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, glow ? this.glowTex[0] : this.src);
+		gl.bindTexture(gl.TEXTURE_2D, glow ? this.glowTex[0] : input);
 		gl.uniform1i(u.uGlow, 1);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		gl.bindTexture(gl.TEXTURE_2D, this.out);
-		gl.generateMipmap(gl.TEXTURE_2D);
 	}
 
 	private ensureBlur(w: number, h: number) {
@@ -325,6 +357,7 @@ export class GrainRenderer {
 		gl.scissor(x, y, w, h);
 		gl.uniform2f(u.uOrigin, x, y);
 		gl.uniform2f(u.uViewSize, w, h);
+		gl.uniform2f(u.uRound, (v.round?.[0] ?? 0) * scale, (v.round?.[1] ?? 0) * scale);
 		gl.uniform4fv(u.uBg, bg);
 		let ox = v.cx * zoom - w / 2;
 		let oy = v.cy * zoom - h / 2;
@@ -495,9 +528,12 @@ export class GrainRenderer {
 	private release() {
 		const gl = this.gl;
 		if (this.src) gl.deleteTexture(this.src);
-		if (this.out) gl.deleteTexture(this.out);
-		if (this.fbo) gl.deleteFramebuffer(this.fbo);
-		this.src = this.out = this.fbo = null;
+		if (this.srcFbo) gl.deleteFramebuffer(this.srcFbo);
+		for (const t of this.pp) gl.deleteTexture(t);
+		for (const f of this.ppFbo) gl.deleteFramebuffer(f);
+		this.pp = [];
+		this.ppFbo = [];
+		this.src = this.srcFbo = this.out = this.fbo = null;
 		this.dropGlow();
 	}
 

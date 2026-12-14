@@ -54,10 +54,9 @@ uniform float uCA;
 uniform float uEdge;
 uniform float uLeak;
 uniform float uLeakPos;
-uniform float uGrainBlend;
-uniform float uLeakBlend;
-uniform float uGlowBlend;
 uniform float uFish;
+uniform float uMode;
+uniform float uOpacity;
 
 out vec4 outColor;
 
@@ -116,16 +115,10 @@ vec3 blendMode(vec3 b, vec3 s, int m) {
 	if (m == 17) return withLum(b, lumOf(s));
 	return s;
 }
-vec3 lightLayer(vec3 c, vec3 add, int m) {
-	if (m == 6 || m == 7) {
-		vec3 lg = clamp(toLinear(c), 0.0, 1.0);
-		lg = m == 7 ? lg + add * 0.6 : lg + (1.0 - exp(-add)) * (1.0 - lg);
-		return clamp(toSrgb(lg), 0.0, 1.0);
-	}
-	vec3 l = toSrgb(clamp(1.0 - exp(-add), 0.0, 1.0));
-	float a = clamp(max(l.r, max(l.g, l.b)), 0.0, 1.0);
-	if (a < 1e-4) return c;
-	return mix(c, blendMode(c, l / a, m), a);
+vec3 lightLayer(vec3 c, vec3 add) {
+	vec3 lg = clamp(toLinear(c), 0.0, 1.0);
+	lg += (1.0 - exp(-add)) * (1.0 - lg);
+	return clamp(toSrgb(lg), 0.0, 1.0);
 }
 
 vec3 rgb2hsv(vec3 c) {
@@ -267,7 +260,7 @@ void main() {
 		vec3 far = textureLod(uGlow, suv, 2.0).rgb;
 		float h = dot(near * 0.6 + far * 0.4, LUMA);
 		vec3 add = (near * 0.5 + far * 1.1) * uBloom + vec3(1.0, 0.24, 0.06) * h * uHal * 2.0;
-		c = lightLayer(c, add, int(uGlowBlend + 0.5));
+		c = lightLayer(c, add);
 	}
 
 	if (uLeak > 0.0) {
@@ -278,7 +271,7 @@ void main() {
 		float m = exp(-d * d * 3.2);
 		vec3 tone = mix(vec3(1.0, 0.82, 0.45), vec3(1.0, 0.3, 0.12), smoothstep(0.1, 0.9, d));
 		vec3 add = tone * m * uLeak * 1.8;
-		c = lightLayer(c, add, int(uLeakBlend + 0.5));
+		c = lightLayer(c, add);
 	}
 
 	vec2 p = gl_FragCoord.xy + 1024.0;
@@ -301,20 +294,18 @@ void main() {
 	float w = dot(uResp, vec3((1.0 - L) * (1.0 - L), 2.0 * L * (1.0 - L), L * L));
 	if (uBlank > 0.5) {
 		vec3 e = g * (uAmount * 0.128 * dot(uResp, vec3(0.25, 0.5, 0.25)));
-		float a = clamp(max(abs(e.r), max(abs(e.g), abs(e.b))) * 2.0, 0.0, 1.0);
-		outColor = vec4(a > 0.0 ? clamp(0.5 + e / a, 0.0, 1.0) : vec3(0.5), a);
+		float a = clamp(max(abs(e.r), max(abs(e.g), abs(e.b))) * 2.0, 0.0, 1.0) * uOpacity;
+		vec3 top = a > 0.0 ? clamp(0.5 + e / max(a / uOpacity, 1e-5), 0.0, 1.0) : vec3(0.5);
+		float oa = a + src.a * (1.0 - a);
+		vec3 rgb = oa > 0.0 ? (top * a + src.rgb * src.a * (1.0 - a)) / oa : vec3(0.5);
+		outColor = vec4(rgb, oa);
 		return;
 	}
-	vec3 d = g * (uAmount * 0.128 * w);
-	int gm = int(uGrainBlend + 0.5);
-	if (gm == 0) c += d;
-	else if (gm <= 4) c = blendMode(c, 1.0 - 2.0 * abs(d), gm);
-	else if (gm <= 8) c = blendMode(c, 2.0 * abs(d), gm);
-	else if (gm <= 11) c = blendMode(c, 0.5 + d, gm);
-	else if (gm <= 13) c = blendMode(c, 2.0 * abs(d), gm);
-	else c = blendMode(c, clamp(c + d, 0.0, 1.0), gm);
-
-	outColor = vec4(clamp(c, 0.0, 1.0), src.a);
+	c = clamp(c + g * (uAmount * 0.128 * w), 0.0, 1.0);
+	int bm = int(uMode + 0.5);
+	vec3 base = src.rgb;
+	vec3 res = bm == 0 ? c : blendMode(base, c, bm);
+	outColor = vec4(clamp(mix(base, res, uOpacity), 0.0, 1.0), src.a);
 }`;
 
 export const DISPLAY_FRAG = `#version 300 es
@@ -336,6 +327,7 @@ uniform float uBandHue;
 uniform float uBandWidth;
 uniform float uNeutral;
 uniform float uSplit;
+uniform vec2  uRound;
 
 out vec4 outColor;
 
@@ -358,6 +350,14 @@ float bandWeight(vec3 s) {
 void main() {
 	vec2 local = gl_FragCoord.xy - uOrigin;
 	local.y = uViewSize.y - local.y;
+	float rad = local.y < uViewSize.y * 0.5 ? uRound.x : uRound.y;
+	if (rad > 0.0) {
+		vec2 q = abs(local - uViewSize * 0.5) - (uViewSize * 0.5 - vec2(rad));
+		if (q.x > 0.0 && q.y > 0.0) {
+			vec2 m = q / rad;
+			if (pow(m.x, 4.0) + pow(m.y, 4.0) > 1.0) discard;
+		}
+	}
 	vec2 img = (local + uOffset) / uZoom;
 	if (img.x < uCrop.x || img.y < uCrop.y || img.x >= uCrop.z || img.y >= uCrop.w) {
 		outColor = uBg;

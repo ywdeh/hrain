@@ -38,8 +38,6 @@ export interface GrainParams {
 	leak: number;
 	leakPosition: number;
 	fisheye: number;
-	glowMode: number;
-	leakMode: number;
 
 	amount: number;
 	size: number;
@@ -49,7 +47,6 @@ export interface GrainParams {
 	grainShadows: number;
 	grainMidtones: number;
 	grainHighlights: number;
-	grainMode: number;
 
 	grainTint: string;
 	grainTintAmount: number;
@@ -59,7 +56,6 @@ export interface GrainParams {
 	highlightTintAmount: number;
 
 	seed: number;
-	crop: number[];
 }
 
 export const DEFAULTS: GrainParams = {
@@ -88,8 +84,6 @@ export const DEFAULTS: GrainParams = {
 	leak: 0,
 	leakPosition: 12,
 	fisheye: 0,
-	glowMode: 6,
-	leakMode: 6,
 
 	amount: 0,
 	size: 1.6,
@@ -99,7 +93,6 @@ export const DEFAULTS: GrainParams = {
 	grainShadows: 100,
 	grainMidtones: 100,
 	grainHighlights: 80,
-	grainMode: 0,
 
 	grainTint: '#7fa38a',
 	grainTintAmount: 0,
@@ -108,30 +101,27 @@ export const DEFAULTS: GrainParams = {
 	highlightTint: '#e8a350',
 	highlightTintAmount: 0,
 
-	seed: 1,
-	crop: [0, 0, 1, 1]
+	seed: 1
 };
 
-export const fresh = (): GrainParams => ({ ...DEFAULTS, mixer: [...DEFAULTS.mixer], crop: [...DEFAULTS.crop] });
+export const fresh = (): GrainParams => ({ ...DEFAULTS, mixer: [...DEFAULTS.mixer] });
 
 export type Look = Partial<GrainParams>;
 
 const grainBase: Look = {
 	amount: 45, size: DEFAULTS.size, roughness: DEFAULTS.roughness, softness: DEFAULTS.softness,
-	color: DEFAULTS.color, grainShadows: 100, grainMidtones: 100, grainHighlights: 80, grainMode: 0,
+	color: DEFAULTS.color, grainShadows: 100, grainMidtones: 100, grainHighlights: 80,
 	grainTint: DEFAULTS.grainTint, grainTintAmount: 0,
 	shadowTint: DEFAULTS.shadowTint, shadowTintAmount: 0,
 	highlightTint: DEFAULTS.highlightTint, highlightTintAmount: 0
 };
-
-export const STOCK_KEYS: (keyof GrainParams)[] = ['contrast', 'highlights', 'shadows', 'blacks', 'temperature', 'tint', 'vibrance', 'saturation', 'fade', 'vignette', 'halation', 'bloom'];
 
 const stockBase: Look = {
 	...grainBase, contrast: 0, highlights: 0, shadows: 0, blacks: 0, temperature: 0, tint: 0, vibrance: 0,
 	saturation: 0, fade: 0, vignette: 0, halation: 0, bloom: 0
 };
 
-export const BUILT_IN: { name: string; params: Look; stock?: boolean }[] = [
+const LOOKS: { name: string; params: Look; stock?: boolean }[] = [
 	{ name: 'Subtle', params: { ...grainBase, amount: 8, size: 1.1, roughness: 30, softness: 20, color: 10, grainShadows: 90, grainHighlights: 50 } },
 	{ name: 'Fine 35mm', params: { ...grainBase, amount: 12, size: 1.2, roughness: 35, softness: 15, color: 12, grainShadows: 90, grainHighlights: 55 } },
 	{
@@ -215,18 +205,98 @@ export const BUILT_IN: { name: string; params: Look; stock?: boolean }[] = [
 	}
 ];
 
-const KEY = 'grain.presets.v1';
+export interface Layer {
+	id: number;
+	name: string;
+	hidden: boolean;
+	opacity: number;
+	mode: number;
+	params: GrainParams;
+}
+
+export interface Stack {
+	layers: Layer[];
+	crop: number[];
+}
+
+export interface LayerLook {
+	name: string;
+	hidden: boolean;
+	opacity: number;
+	mode: number;
+	params: Look;
+}
+
+export type StackLook = LayerLook[];
+
+let lastId = 0;
+export const layerId = () => ++lastId;
+
+export function newLayer(name: string, params: GrainParams = fresh()): Layer {
+	return { id: layerId(), name, hidden: false, opacity: 100, mode: 0, params };
+}
+
+export const freshStack = (): Stack => ({ layers: [newLayer('layer 1')], crop: [0, 0, 1, 1] });
+
+const one = (params: Look): StackLook => [{ name: 'layer 1', hidden: false, opacity: 100, mode: 0, params }];
+
+export const BUILT_IN: { name: string; layers: StackLook; stock?: boolean }[] = LOOKS.map((b) => ({ name: b.name, stock: b.stock, layers: one(b.params) }));
+
+export const ORIGINAL: StackLook = one({});
+
+export function toLook(p: GrainParams): Look {
+	return { ...p, mixer: [...p.mixer] };
+}
+
+export function stackLook(s: Stack): StackLook {
+	return s.layers.map((l) => ({ name: l.name, hidden: l.hidden, opacity: l.opacity, mode: l.mode, params: toLook(l.params) }));
+}
+
+export function buildLayers(look: StackLook): Layer[] {
+	return look.map((l) => {
+		const params = fresh();
+		applyLook(params, l.params);
+		return { id: layerId(), name: l.name, hidden: l.hidden, opacity: l.opacity, mode: l.mode, params };
+	});
+}
+
+export const stackKey = (s: Stack) => JSON.stringify({ c: s.crop, l: s.layers.map((l) => [l.name, l.hidden, l.opacity, l.mode, l.params]) });
+
+const LOOK_KEYS = (Object.keys(DEFAULTS) as (keyof GrainParams)[]).filter((k) => k !== 'seed');
+
+export const isEmpty = (p: GrainParams) => sameLook(p, {}, LOOK_KEYS);
+
+export function sameStack(s: Stack, look: StackLook) {
+	return (
+		s.layers.length === look.length &&
+		s.layers.every((l, i) => {
+			const o = look[i];
+			return l.hidden === o.hidden && l.opacity === o.opacity && l.mode === o.mode && sameLook(l.params, o.params, LOOK_KEYS);
+		})
+	);
+}
+
+export interface RenderLayer {
+	params: GrainParams;
+	mode: number;
+	opacity: number;
+}
+
+export const toRender = (layers: Layer[]): RenderLayer[] =>
+	layers.filter((l) => !l.hidden && l.opacity > 0 && !isEmpty(l.params)).map((l) => ({ params: l.params, mode: l.mode, opacity: l.opacity / 100 }));
+
+const KEY = 'hrain.presets.v2';
 
 export interface UserPreset {
 	name: string;
-	params: Look;
+	layers: StackLook;
 }
 
 export function loadUserPresets(): UserPreset[] {
 	try {
 		const raw = localStorage.getItem(KEY);
 		const list = raw ? JSON.parse(raw) : [];
-		return Array.isArray(list) ? list.filter((p) => p && typeof p.name === 'string' && p.params) : [];
+		return Array.isArray(list) ? list.filter((p) => p && typeof p.name === 'string' && Array.isArray(p.layers) && p.layers.length) : [];
 	} catch {
 		return [];
 	}
@@ -240,16 +310,10 @@ export function storeUserPresets(list: UserPreset[]) {
 	}
 }
 
-export function toLook(p: GrainParams): Look {
-	const { crop, ...look } = p;
-	void crop;
-	return { ...look, mixer: [...p.mixer] };
-}
-
-export function applyLook(target: GrainParams, look: Look, full: boolean) {
-	if (full) Object.assign(target, { ...fresh(), crop: target.crop });
+export function applyLook(target: GrainParams, look: Look) {
+	Object.assign(target, fresh());
 	for (const [k, v] of Object.entries(look)) {
-		if (k in DEFAULTS && k !== 'crop') (target as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? [...v] : v;
+		if (k in DEFAULTS) (target as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? [...v] : v;
 	}
 }
 
@@ -272,48 +336,66 @@ async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionS
 	return new Uint8Array(await new Response(stream.readable).arrayBuffer());
 }
 
-export async function encodeLook(name: string, look: Look): Promise<string> {
+function changedOf(look: Look) {
 	const changed: Record<string, unknown> = {};
 	for (const [k, v] of Object.entries(look)) {
-		if (k === 'crop' || k === 'seed' || !(k in DEFAULTS)) continue;
+		if (k === 'seed' || !(k in DEFAULTS)) continue;
 		if (JSON.stringify(v) !== JSON.stringify((DEFAULTS as unknown as Record<string, unknown>)[k])) changed[k] = v;
 	}
-	const raw = new TextEncoder().encode(JSON.stringify({ n: name, p: changed }));
+	return changed;
+}
+
+export async function encodeLook(name: string, layers: StackLook): Promise<string> {
+	const l = layers.map((x) => ({ n: x.name, h: x.hidden ? 1 : 0, o: x.opacity, m: x.mode, p: changedOf(x.params) }));
+	const raw = new TextEncoder().encode(JSON.stringify({ n: name, l }));
 	const packed = await pipe(raw, new CompressionStream('deflate-raw'));
 	let bin = '';
 	for (const b of packed) bin += String.fromCharCode(b);
 	return CODE_PREFIX + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export async function decodeLook(code: string): Promise<{ name: string; params: Look }> {
+const damaged = () => new Error('This code is damaged');
+
+function readParams(p: unknown): Look {
+	if (!p || typeof p !== 'object' || Array.isArray(p)) throw damaged();
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(p as Record<string, unknown>)) {
+		const ref = (DEFAULTS as unknown as Record<string, unknown>)[k];
+		if (k === 'seed' || ref === undefined) continue;
+		if (Array.isArray(ref)) {
+			if (!Array.isArray(v) || v.length !== ref.length || v.some((x) => typeof x !== 'number' || !Number.isFinite(x) || Math.abs(x) > 1000)) throw damaged();
+		} else if (typeof ref === 'number') {
+			if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1000) throw damaged();
+		} else if (typeof ref === 'string') {
+			if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw damaged();
+		}
+		out[k] = v;
+	}
+	return out as Look;
+}
+
+export async function decodeLook(code: string): Promise<{ name: string; layers: StackLook }> {
 	const text = code.trim();
 	if (!text.startsWith(CODE_PREFIX)) throw new Error('This is not an hrain code');
-	let data: { n?: unknown; p?: unknown };
+	let data: { n?: unknown; l?: unknown };
 	try {
 		const b64 = text.slice(CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
 		const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
 		const packed = Uint8Array.from(bin, (c) => c.charCodeAt(0));
 		data = JSON.parse(new TextDecoder().decode(await pipe(packed, new DecompressionStream('deflate-raw'))));
 	} catch {
-		throw new Error('This code is damaged');
+		throw damaged();
 	}
-	if (!data.p || typeof data.p !== 'object') throw new Error('This code is damaged');
-	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(data.p as Record<string, unknown>)) {
-		const ref = (DEFAULTS as unknown as Record<string, unknown>)[k];
-		if (k === 'crop' || k === 'seed' || ref === undefined) continue;
-		if (Array.isArray(ref)) {
-			if (!Array.isArray(v) || v.length !== ref.length || v.some((x) => typeof x !== 'number' || !Number.isFinite(x) || Math.abs(x) > 1000)) throw new Error('This code is damaged');
-		} else if (typeof ref === 'number') {
-			if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1000) throw new Error('This code is damaged');
-		} else if (typeof ref === 'string') {
-			if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw new Error('This code is damaged');
-		}
-		out[k] = v;
-	}
+	if (!Array.isArray(data.l) || !data.l.length || data.l.length > 32) throw damaged();
+	const layers: StackLook = data.l.map((raw: unknown, i: number) => {
+		if (!raw || typeof raw !== 'object') throw damaged();
+		const x = raw as Record<string, unknown>;
+		const o = Number(x.o);
+		const m = Number(x.m);
+		if (!Number.isFinite(o) || o < 0 || o > 100 || !Number.isInteger(m) || m < 0 || m > 17) throw damaged();
+		const name = typeof x.n === 'string' && x.n.trim() ? x.n.trim().slice(0, 40) : `layer ${i + 1}`;
+		return { name, hidden: !!x.h, opacity: o, mode: m, params: readParams(x.p) };
+	});
 	const name = typeof data.n === 'string' && data.n.trim() ? data.n.trim().slice(0, 40) : 'Shared look';
-	const params: Record<string, unknown> = { ...fresh(), ...out };
-	delete params.crop;
-	delete params.seed;
-	return { name, params: params as Look };
+	return { name, layers };
 }

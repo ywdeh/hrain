@@ -30,7 +30,7 @@
 	let root: HTMLDivElement;
 	const toggles = $derived([
 		{ label: 'Before and after', key: keys.split, on: split, flip: () => (split = !split), tip: `Drag the divider across the photo. The left side is the original, the right side has your edits. Hold ${keys.compare || '\\'} to see the whole original.` },
-		{ label: 'Loupe', key: keys.loupe, on: loupe, flip: () => (loupe = !loupe), tip: 'Shows the grain up close while the photo fits the window. Judge grain here, not in the zoomed-out view. Drag it into the panel or to any corner.' },
+		{ label: 'Preview', key: keys.loupe, on: loupe, flip: () => (loupe = !loupe), tip: 'Shows the grain up close while the photo fits the window. Judge grain here, not in the zoomed-out view. Drag it into the panel or to any corner.' },
 		{ label: 'Histogram', key: keys.histogram, on: histogram, flip: () => (histogram = !histogram), tip: 'Tones from black on the left to white on the right. A tall spike pressed against either edge means detail is being lost there.' },
 		{ label: 'Clipping warning', key: keys.clipping, on: clip, flip: () => (clip = !clip), tip: 'Red marks blown-out highlights, blue marks crushed blacks. Pull Whites or Highlights down until the red goes away.' },
 		{ label: 'Black and white preview', key: keys.mono, on: mono, flip: () => (mono = !mono), tip: 'Hides colour so you can judge contrast and grain on their own. It does not change the export.' }

@@ -50,6 +50,8 @@ function program(gl: WebGL2RenderingContext, frag: string, names: string[]) {
 	return { p, u };
 }
 
+const needsMips = (p: GrainParams) => p.clarity !== 0 || p.sharpen !== 0 || p.edgeSoftness > 0 || p.aberration > 0 || p.fisheye > 0 || p.bloom > 0 || p.halation > 0;
+
 const levels = (w: number, h: number) => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
 export class GrainRenderer {
@@ -237,18 +239,56 @@ export class GrainRenderer {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	}
 
+	private keys: string[] = [];
+	private cacheAt = 0;
+	private cacheIdx = -1;
+	lastPasses = 0;
+	lastMs = 0;
+
+	measure() {
+		const gl = this.gl;
+		if (!this.fbo) return 0;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+		gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.probe);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		return 1;
+	}
+	private probe = new Uint8Array(4);
+
 	process(layers: RenderLayer[], frame: number[] = [0, 0, 1, 1]) {
 		if (!this.src || !this.srcFbo) return;
-		let tex = this.src;
-		let fbo = this.srcFbo;
-		layers.forEach((l, i) => {
-			const t = this.target(i % 2);
-			this.pass(l, tex, t.fbo, frame);
-			this.gl.bindTexture(this.gl.TEXTURE_2D, t.tex);
-			this.gl.generateMipmap(this.gl.TEXTURE_2D);
+		const gl = this.gl;
+		const fk = frame.join(',');
+		const keys = layers.map((l) => fk + JSON.stringify(l));
+		let f = 0;
+		while (f < keys.length && f < this.keys.length && keys[f] === this.keys[f]) f++;
+		if (f === keys.length && keys.length === this.keys.length && this.out) {
+			this.lastPasses = 0;
+			return;
+		}
+		const start = this.cacheAt > 0 && this.cacheAt <= f ? this.cacheAt : 0;
+		let cache = start ? this.cacheIdx : -1;
+		let ti = start ? cache : -1;
+		let tex = start ? this.target(cache).tex : this.src;
+		let fbo = start ? this.target(cache).fbo : this.srcFbo;
+		for (let i = start; i < layers.length; i++) {
+			const toCache = i === f - 1;
+			const ni = [0, 1, 2].find((k) => k !== ti && (toCache || k !== cache))!;
+			const t = this.target(ni);
+			this.pass(layers[i], tex, t.fbo, frame);
+			if (toCache) cache = ni;
+			if (toCache || i === layers.length - 1 || needsMips(layers[i + 1].params)) {
+				gl.bindTexture(gl.TEXTURE_2D, t.tex);
+				gl.generateMipmap(gl.TEXTURE_2D);
+			}
+			ti = ni;
 			tex = t.tex;
 			fbo = t.fbo;
-		});
+		}
+		this.cacheIdx = cache;
+		this.cacheAt = f > start ? f : start;
+		this.keys = keys;
+		this.lastPasses = layers.length - start;
 		this.out = tex;
 		this.fbo = fbo;
 	}
@@ -533,6 +573,9 @@ export class GrainRenderer {
 		for (const f of this.ppFbo) gl.deleteFramebuffer(f);
 		this.pp = [];
 		this.ppFbo = [];
+		this.keys = [];
+		this.cacheAt = 0;
+		this.cacheIdx = -1;
 		this.src = this.srcFbo = this.out = this.fbo = null;
 		this.dropGlow();
 	}

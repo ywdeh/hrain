@@ -165,6 +165,10 @@
 	let histCanvases = $state<(HTMLCanvasElement | undefined)[]>([]);
 	let guidesEl = $state<HTMLDivElement>();
 	let needHist = false;
+	let histAt = 0;
+	const LOAD_FULL = 100;
+	let histLater = 0;
+	const HIST_EVERY = 150;
 	let histVersion = $state(0);
 	const PREFS_KEY = 'hrain.prefs.v1';
 
@@ -295,6 +299,7 @@
 			if (!moved) {
 				moved = true;
 				loupeDragging = true;
+				document.documentElement.classList.add('grabbing');
 			}
 			const r = overDock(lx, ly);
 			if (r?.top !== loupeDrop?.top || r?.left !== loupeDrop?.left) loupeDrop = r;
@@ -306,6 +311,7 @@
 			if (raf) cancelAnimationFrame(raf);
 			loupeDragging = false;
 			loupeDrop = null;
+			document.documentElement.classList.remove('grabbing');
 			const fr = fig.getBoundingClientRect();
 			const er = el.getBoundingClientRect();
 			el.style.transform = '';
@@ -335,7 +341,6 @@
 	let layersH = $state(0);
 	let layersNat = $state(0);
 	let layerEl = $state<HTMLElement>();
-	let layerGrab = $state(false);
 	const dockPinned = $derived(isPinned(places, places.dock.side));
 	const layersFill = $derived(fillerOf(places, places.layers.side, folded) === 'layers');
 	const dockFill = $derived(fillerOf(places, places.dock.side, folded) === 'dock');
@@ -471,6 +476,7 @@
 				moved = true;
 				el.style.transition = 'none';
 				el.classList.add('moving');
+				document.documentElement.classList.add('grabbing');
 			}
 			const to = pickPlace(w, lx, ly);
 			if (!moving || JSON.stringify(moving.to) !== JSON.stringify(to)) moving = { win: w, to };
@@ -481,6 +487,7 @@
 			window.removeEventListener('pointerup', up);
 			if (raf) cancelAnimationFrame(raf);
 			moving = null;
+			document.documentElement.classList.remove('grabbing');
 			if (!moved) {
 				ontap?.();
 				return;
@@ -500,27 +507,6 @@
 		window.addEventListener('pointerup', up);
 	}
 
-	const GRAB_CLEAR = 12;
-	let dockGrab = $state(false);
-	function canGrab(e: PointerEvent, root: HTMLElement | undefined = dockEl) {
-		if (!root || !(e.target as HTMLElement).hasAttribute?.('data-drag')) return false;
-		const hits = root.querySelectorAll('button, input, select, textarea, a, label, [role="slider"], [tabindex]:not([tabindex="-1"])');
-		for (const n of hits) {
-			if (n.closest('[inert]')) continue;
-			const r = n.getBoundingClientRect();
-			if (!r.width || !r.height) continue;
-			if (e.clientX > r.left - GRAB_CLEAR && e.clientX < r.right + GRAB_CLEAR && e.clientY > r.top - GRAB_CLEAR && e.clientY < r.bottom + GRAB_CLEAR) return false;
-		}
-		return true;
-	}
-	function startDockDrag(e: PointerEvent) {
-		if (canGrab(e)) dragWin(e, 'dock');
-	}
-	function hoverDock(e: PointerEvent) {
-		if (e.buttons) return;
-		const ok = canGrab(e);
-		if (ok !== dockGrab) dockGrab = ok;
-	}
 
 	let cropping = $state(false);
 	let cropDraft = $state<number[]>([0, 0, 1, 1]);
@@ -741,14 +727,24 @@
 		}
 		renderer.crop = cropping ? null : [...stack.crop];
 		if (needProcess) {
+			const t0 = performance.now();
 			renderer.process(effectiveLayers(), stack.crop);
+			if (!layersCollapsed && renderer.lastPasses > 0) {
+				renderer.measure();
+				const per = (performance.now() - t0) / renderer.lastPasses;
+				passMs = passMs ? passMs * 0.6 + per * 0.4 : per;
+			}
 			needProcess = false;
 			needHist = true;
 		}
 		if (needHist && showHisto && histCanvas) {
-			needHist = false;
-			const bins = renderer.histogram();
-			if (bins) drawHistogram(histCanvas, bins);
+			const now = performance.now();
+			if (now - histAt >= HIST_EVERY) {
+				needHist = false;
+				histAt = now;
+				const bins = renderer.histogram();
+				if (bins) drawHistogram(histCanvas, bins);
+			} else if (!histLater) histLater = window.setTimeout(() => ((histLater = 0), schedule()), HIST_EVERY - (now - histAt));
 		}
 		syncFit();
 		placeGuides();
@@ -791,17 +787,24 @@
 		}
 		if (animating) schedule();
 		placeWindows();
-		if (dockEl) {
-			const hole = showLoupe && loupeIn && loupeEl && !dockEl.querySelector('[role=menu]') ? loupeEl.getBoundingClientRect() : null;
-			const dr = dockEl.getBoundingClientRect();
-			dockEl.style.setProperty('--hx', hole ? `${hole.left - dr.left}px` : '0px');
-			dockEl.style.setProperty('--hy', hole ? `${hole.top - dr.top}px` : '0px');
-			dockEl.style.setProperty('--hw', hole ? `${hole.width}px` : '0px');
-			dockEl.style.setProperty('--hh', hole ? `${hole.height}px` : '0px');
-			const shape = hole ? squircle(hole.width, hole.height, LENS_IN) : '';
-			if (shape !== holeShape) {
-				holeShape = shape;
-				dockEl.style.setProperty('--hole', shape ? `url("${shape}")` : 'linear-gradient(#000, #000)');
+		const fig = showLoupe && loupeEl ? (loupeIn ? loupeEl : loupeEl.closest('figure')) : null;
+		const lensBox = fig ? fig.getBoundingClientRect() : null;
+		for (const el of [dockEl, layerEl]) {
+			if (!el) continue;
+			const er = el.getBoundingClientRect();
+			const hit = lensBox && lensBox.width > 0 && lensBox.right > er.left && lensBox.left < er.right && lensBox.bottom > er.top && lensBox.top < er.bottom;
+			const hole = hit && !(loupeIn && el.querySelector('[role=menu]')) ? lensBox : null;
+			const vals: Record<string, string> = {
+				'--hx': hole ? `${hole.left - er.left}px` : '0px',
+				'--hy': hole ? `${hole.top - er.top}px` : '0px',
+				'--hw': hole ? `${hole.width}px` : '0px',
+				'--hh': hole ? `${hole.height}px` : '0px'
+			};
+			for (const k in vals) if (el.style.getPropertyValue(k) !== vals[k]) el.style.setProperty(k, vals[k]);
+			const shape = hole ? squircle(Math.round(hole.width), Math.round(hole.height), loupeIn ? LENS_IN : LENS_OUT) : '';
+			if (shape !== (holeShapes.get(el) ?? '')) {
+				holeShapes.set(el, shape);
+				el.style.setProperty('--hole', shape ? `url("${shape}")` : 'linear-gradient(#000, #000)');
 			}
 		}
 		if (showLoupe && loupeEl) {
@@ -814,7 +817,7 @@
 
 	const LENS_IN = 12;
 	const LENS_OUT = 16;
-	let holeShape = '';
+	const holeShapes = new WeakMap<HTMLElement, string>();
 	function squircle(w: number, h: number, r: number) {
 		const pts: string[] = [];
 		const corner = (cx: number, cy: number, sx: number, sy: number, from: number) => {
@@ -920,6 +923,7 @@
 		return JSON.stringify($state.snapshot(stack));
 	}
 	let historyTimer = 0;
+	let holdHistory = false;
 	function commitHistory() {
 		clearTimeout(historyTimer);
 		const d = doc;
@@ -969,7 +973,7 @@
 	$effect(() => {
 		JSON.stringify(stack);
 		clearTimeout(historyTimer);
-		historyTimer = window.setTimeout(commitHistory, 400);
+		if (!holdHistory) historyTimer = window.setTimeout(commitHistory, 400);
 	});
 
 	$effect(() => {
@@ -1576,7 +1580,15 @@
 		if (i < 0 || stack.layers.length < 2) return false;
 		const [gone] = stack.layers.splice(i, 1);
 		if (selId === id) selId = stack.layers[Math.max(0, i - 1)].id;
-		toast(`Deleted ${gone.name}`, 'info', 4000, keys.undo);
+		const owner = doc;
+		toast(`Deleted ${gone.name}`, 'info', 5000, {
+			label: 'Undo',
+			run: () => {
+				if (doc !== owner || stack.layers.some((l) => l.id === gone.id)) return;
+				stack.layers.splice(Math.min(i, stack.layers.length), 0, gone);
+				selId = gone.id;
+			}
+		});
 		return true;
 	}
 	function moveLayer(id: number, to: number) {
@@ -1597,6 +1609,11 @@
 		if (patch.position !== undefined) moveLayer(id, stack.layers.length - 1 - Math.round(patch.position));
 		return true;
 	}
+	let passMs = $state(0);
+	const layerLoad = $derived.by(() => {
+		const full = passMs * toRender(stack.layers).length;
+		return { value: Math.min(1, full / LOAD_FULL), ms: Math.round(full) };
+	});
 	const pristine = $derived(stackKey(stack) === stackKey(freshStack()));
 	function askResetAll() {
 		const n = stack.layers.length;
@@ -2219,10 +2236,6 @@
 	aria-label="Adjustments"
 	data-glass
 	data-drag
-	class:grab={dockGrab}
-	onpointerdown={startDockDrag}
-	onpointermove={hoverDock}
-	onpointerleave={() => (dockGrab = false)}
 >
 	<div class="dock-head" data-drag bind:offsetHeight={headH}>
 		<div class="tabs" role="tablist" aria-label="Adjustments" data-drag>
@@ -2354,10 +2367,6 @@
 	aria-label="Layers"
 	data-glass
 	data-drag
-	class:grab={layerGrab}
-	onpointerdown={(e) => canGrab(e, layerEl) && dragWin(e, 'layers')}
-	onpointermove={(e) => !e.buttons && (layerGrab = canGrab(e, layerEl))}
-	onpointerleave={() => (layerGrab = false)}
 >
 		<Layers
 			layers={stack.layers}
@@ -2369,7 +2378,12 @@
 			onduplicate={duplicateLayer}
 			ondelete={deleteLayer}
 			onrename={(id, name) => updateLayer(id, { name })}
-			ontoggle={(id) => updateLayer(id, { hidden: !stack.layers.find((l) => l.id === id)?.hidden })}
+			ontoggle={(id, hidden) => updateLayer(id, { hidden })}
+			load={layerLoad}
+			onsweep={(on) => {
+				commitHistory();
+				holdHistory = on;
+			}}
 			onmove={(id, to) => moveLayer(id, to)}
 		>
 			{#snippet head()}
@@ -2748,10 +2762,6 @@
 	.dock :global(:not([data-drag])) {
 		cursor: default;
 	}
-	.dock.grab[data-drag],
-	.dock.grab :global([data-drag]) {
-		cursor: grab;
-	}
 	:global(.moving) {
 		cursor: grabbing;
 		opacity: 0.88;
@@ -2858,6 +2868,17 @@
 		position: fixed;
 		z-index: 2;
 		top: 62px;
+		--hx: 0px;
+		--hy: 0px;
+		--hw: 0px;
+		--hh: 0px;
+		--hole: linear-gradient(#000, #000);
+		mask-image: linear-gradient(#000, #000), var(--hole);
+		mask-size: 100000px 100000px, var(--hw) var(--hh);
+		mask-position: -50000px -50000px, var(--hx) var(--hy);
+		mask-repeat: no-repeat;
+		mask-composite: exclude;
+		mask-clip: no-clip;
 		width: 348px;
 		border-radius: 20px;
 		background: var(--glass);
@@ -2878,14 +2899,15 @@
 	.layer-panel :global(:not([data-drag])) {
 		cursor: default;
 	}
-	.layer-panel.grab[data-drag],
-	.layer-panel.grab :global([data-drag]) {
-		cursor: grab;
-	}
 	.dock .grip,
 	.layer-panel :global(.chev) {
 		cursor: grab;
 		touch-action: none;
+	}
+	:global(html.grabbing),
+	:global(html.grabbing *) {
+		cursor: grabbing !important;
+		user-select: none;
 	}
 	.dock-foot .push {
 		margin-left: auto;

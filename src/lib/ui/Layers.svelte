@@ -20,10 +20,12 @@
 		onduplicate: (id: number) => number | null;
 		ondelete: (id: number) => void;
 		onrename: (id: number, name: string) => void;
-		ontoggle: (id: number) => void;
+		ontoggle: (id: number, hidden: boolean) => void;
+		onsweep: (on: boolean) => void;
+		load?: { value: number; ms: number } | null;
 		onmove: (id: number, to: number) => void;
 	}
-	let { layers, selected, collapsed = $bindable(), ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onmove }: Props = $props();
+	let { layers, selected, collapsed = $bindable(), ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
 
 	const ROW = 36;
 	const shown = $derived([...layers].reverse());
@@ -89,6 +91,36 @@
 		window.addEventListener('pointerup', up);
 		window.addEventListener('pointercancel', up);
 	}
+	let sweeping = $state(false);
+	function sweep(e: PointerEvent, l: Layer, i: number) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const hide = !l.hidden;
+		let last = i;
+		sweeping = true;
+		onsweep(true);
+		ontoggle(l.id, hide);
+		const move = (ev: PointerEvent) => {
+			const row = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-layer]');
+			if (!row || !list?.contains(row)) return;
+			const at = shown.findIndex((x) => x.id === Number(row.dataset.layer));
+			if (at < 0 || at === last) return;
+			const step = at > last ? 1 : -1;
+			for (let k = last + step; k !== at + step; k += step) if (shown[k].hidden !== hide) ontoggle(shown[k].id, hide);
+			last = at;
+		};
+		const up = () => {
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', up);
+			window.removeEventListener('pointercancel', up);
+			sweeping = false;
+			onsweep(false);
+		};
+		window.addEventListener('pointermove', move);
+		window.addEventListener('pointerup', up);
+		window.addEventListener('pointercancel', up);
+	}
 	function shift(i: number) {
 		if (!drag || drag.copy || drag.out || i === drag.from) return 0;
 		if (drag.from < drag.to && i > drag.from && i <= drag.to) return -ROW;
@@ -147,7 +179,7 @@
 	<div class="controls">
 		{@render controls()}
 	</div>
-	<div class="list" role="listbox" aria-label="Layers" bind:this={list} data-scroll style:--rows={Math.min(shown.length, 4)} class:dragging={!!drag}>
+	<div class="list" role="listbox" aria-label="Layers" bind:this={list} data-scroll style:--rows={Math.min(shown.length, 4)} class:dragging={!!drag} class:sweeping>
 		{#each shown as l, i (l.id)}
 			<div
 				class="row"
@@ -172,7 +204,7 @@
 						{#if l.opacity < 100}<span class="num">{l.opacity}%</span>{/if}
 					</span>
 				{/if}
-				<button class="eye" aria-label={l.hidden ? `Show ${l.name}` : `Hide ${l.name}`} aria-pressed={!l.hidden} onclick={() => ontoggle(l.id)}>
+				<button class="eye" aria-label={l.hidden ? `Show ${l.name}` : `Hide ${l.name}`} aria-pressed={!l.hidden} onpointerdown={(e) => sweep(e, l, i)} onclick={(e) => e.detail === 0 && ontoggle(l.id, !l.hidden)}>
 					{#if l.hidden}<EyeOff size={16} strokeWidth={1.9} />{:else}<Eye size={16} strokeWidth={1.9} />{/if}
 				</button>
 			</div>
@@ -182,6 +214,11 @@
 		<span class="name">image</span>
 		<span class="eye lock" aria-hidden="true"><Lock size={14} strokeWidth={1.9} /></span>
 	</div>
+	{#if load}
+		<div class="load" title="Estimated time to redraw every layer on this computer, {load.ms} ms">
+			<span class="meter" class:high={load.value > 0.75}><span style:width="{load.value > 0 ? Math.max(4, Math.round(load.value * 100)) : 0}%"></span></span>
+		</div>
+	{/if}
 	</div>
 	{/if}
 </div>
@@ -268,6 +305,9 @@
 	.row:focus-visible {
 		outline: 2px solid var(--focus);
 		outline-offset: -2px;
+	}
+	.sweeping {
+		user-select: none;
 	}
 	.dragging .row {
 		transition: transform 0.12s ease-out;
@@ -368,5 +408,31 @@
 	.base {
 		color: var(--ink-3);
 		margin-top: -10px;
+	}
+	.load {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: 20px;
+		padding: 0 6px 0 12px;
+		font-size: 12px;
+		color: var(--ink-3);
+	}
+	.meter {
+		flex: 1;
+		height: 4px;
+		border-radius: 2px;
+		background: rgb(255 255 255 / 0.07);
+		overflow: hidden;
+	}
+	.meter > span {
+		display: block;
+		height: 100%;
+		border-radius: 2px;
+		background: rgb(255 255 255 / 0.3);
+		transition: width 0.2s ease-out;
+	}
+	.meter.high > span {
+		background: rgb(255 255 255 / 0.6);
 	}
 </style>

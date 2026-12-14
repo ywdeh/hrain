@@ -3,7 +3,7 @@
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
 		Sun, Blend as BlendIcon, PaintBucket, Orbit, CircleDotDashed, Lock, LockOpen,
-		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Undo2, Redo2, RotateCcw
+		RectangleHorizontal, RectangleVertical, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Undo2, Redo2
 	} from '@lucide/svelte';
 	import ViewMenu, { GUIDES, type Guides } from '#lib/ui/ViewMenu.svelte';
 	import Confirm, { type Action } from '#lib/ui/Confirm.svelte';
@@ -165,12 +165,17 @@
 	const LAYOUT_KEY = 'hrain.layout.v1';
 	const EDGE = 20;
 	let dockSide = $state<Side>('left');
-	type Align = 'start' | 'end' | 'full';
-	let dockAlign = $state<Align>('start');
-	const parseDock = (t: string) => {
-		const [side, align = 'start'] = t.split('-') as [Side, Align?];
-		return { side, align: align as Align };
-	};
+	type Align = 'float' | 'full';
+	let dockAlign = $state<Align>('float');
+	let dockV = $state<'top' | 'bottom'>('top');
+	type DockTarget = { mode: Align; side: Side; v: 'top' | 'bottom' };
+	const DOCK_PIN = 96;
+	const FOOT_H = 62;
+	function pickDock(cx: number, cy: number): DockTarget {
+		if (cx < DOCK_PIN) return { mode: 'full', side: 'left', v: 'top' };
+		if (cx > viewW - DOCK_PIN) return { mode: 'full', side: 'right', v: 'top' };
+		return { mode: 'float', side: cx > viewW / 2 ? 'right' : 'left', v: cy > (viewH + TITLE_H) / 2 ? 'bottom' : 'top' };
+	}
 	let loupeCorner = $state<Corner>('br');
 	let dockSize = $state({ w: 0, h: 0 });
 	let headH = $state(0);
@@ -179,9 +184,10 @@
 	let panelH = $state<Record<string, number>>({});
 	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
 	const bodyH = $derived(panelH[tab] ?? 0);
+	const floatH = $derived(Math.min(collapsed ? headH + 2 : headH + bodyH + FOOT_H + 2, viewH - TITLE_H - EDGE * 2));
 	const reserve = $derived(dockSize);
 	const pinned = $derived(dockAlign === 'full');
-	let snap = $state<{ kind: 'dock' | 'loupe'; target: string; w: number; h: number } | null>(null);
+	let snap = $state<{ kind: 'dock' | 'loupe'; target: string; w: number; h: number; dock?: DockTarget } | null>(null);
 	let loupeFig = $state<HTMLElement>();
 
 	function safeRect() {
@@ -201,11 +207,10 @@
 	let loupeSize = $state({ w: 220, h: 220 });
 	function dockRect() {
 		const { w, h } = reserve;
-		const inset = pinned ? 0 : EDGE;
-		const t = pinned ? TITLE_H : dockAlign === 'end' ? viewH - EDGE - h : TITLE_H + EDGE;
-		const b = pinned ? viewH : t + h;
-		if (dockSide === 'left') return { l: inset, t, r: inset + w, b };
-		return { l: viewW - inset - w, t, r: viewW - inset, b };
+		if (pinned) return dockSide === 'left' ? { l: 0, t: TITLE_H, r: w, b: viewH } : { l: viewW - w, t: TITLE_H, r: viewW, b: viewH };
+		const l = dockSide === 'left' ? EDGE : viewW - EDGE - w;
+		const t = dockV === 'top' ? TITLE_H + EDGE : viewH - EDGE - h;
+		return { l, t, r: l + w, b: t + h };
 	}
 	function loupeAt(corner: Corner) {
 		const M = 16;
@@ -239,18 +244,17 @@
 	const loupeStyle = $derived(css(loupeAt(loupeCorner)));
 
 	const VERTICAL_W = 348;
-	function ghostAt(kind: 'dock' | 'loupe', target: string, w: number, h: number) {
+	function ghostAt(kind: 'dock' | 'loupe', target: string, w: number, h: number, dock?: DockTarget) {
 		if (kind === 'loupe') return css({ ...loupeAt(target as Corner), width: w, height: h });
-		const { side, align } = parseDock(target);
-		if (align === 'full') return `${css({ top: TITLE_H, [side]: 0, width: VERTICAL_W, height: viewH - TITLE_H })}; border-radius: 0`;
-		const height = Math.min(h, viewH - TITLE_H - EDGE * 2);
-		const top = align === 'end' ? viewH - EDGE - height : TITLE_H + EDGE;
-		return css({ top, [side]: EDGE, width: VERTICAL_W, height });
+		if (!dock) return '';
+		if (dock.mode === 'full') return `${css({ top: TITLE_H, [dock.side]: 0, width: VERTICAL_W, height: viewH - TITLE_H })}; border-radius: 0`;
+		const top = dock.v === 'top' ? TITLE_H + EDGE : Math.max(TITLE_H + EDGE, viewH - floatH - EDGE);
+		return css({ top, [dock.side]: EDGE, width: VERTICAL_W, height: floatH });
 	}
 
 	function storeLayout() {
 		try {
-			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, align: dockAlign, loupe: loupeCorner }));
+			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, align: dockAlign, v: dockV, loupe: loupeCorner }));
 		} catch {
 			return;
 		}
@@ -259,7 +263,8 @@
 		try {
 			const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}');
 			if (['left', 'right'].includes(l.dock)) dockSide = l.dock;
-			if (['start', 'end', 'full'].includes(l.align)) dockAlign = l.align;
+			if (['float', 'full'].includes(l.align)) dockAlign = l.align;
+			if (['top', 'bottom'].includes(l.v)) dockV = l.v;
 			if (['tl', 'tr', 'bl', 'br'].includes(l.loupe)) loupeCorner = l.loupe;
 		} catch {
 			return;
@@ -280,7 +285,6 @@
 		e.preventDefault();
 		const sx = e.clientX;
 		const sy = e.clientY;
-		const pick = kind === 'dock' ? pickSide : pickCorner;
 		const size = { w: el.offsetWidth, h: el.offsetHeight };
 		let moved = false;
 		const move = (ev: PointerEvent) => {
@@ -289,9 +293,18 @@
 			if (!moved && Math.hypot(dx, dy) < 4) return;
 			moved = true;
 			el.style.transition = 'none';
-			el.style.transform = `translate(${dx}px, ${dy}px)`;
 			el.classList.add('moving');
-			snap = { kind, target: pick(ev.clientX, ev.clientY), ...size };
+			if (kind === 'dock') {
+				el.classList.add('carry');
+				el.style.left = `${ev.clientX - 60}px`;
+				el.style.top = `${ev.clientY - 20}px`;
+				el.style.right = 'auto';
+				el.style.bottom = 'auto';
+				snap = { kind, target: '', ...size, dock: pickDock(ev.clientX, ev.clientY) };
+			} else {
+				el.style.transform = `translate(${dx}px, ${dy}px)`;
+				snap = { kind, target: pickCorner(ev.clientX, ev.clientY), ...size };
+			}
 			schedule();
 		};
 		const up = async (ev: PointerEvent) => {
@@ -299,10 +312,25 @@
 			window.removeEventListener('pointerup', up);
 			snap = null;
 			if (!moved) return;
-			const first = el.getBoundingClientRect();
 			if (kind === 'dock') {
-				({ side: dockSide, align: dockAlign } = parseDock(pickSide(ev.clientX, ev.clientY)));
-			} else loupeCorner = pickCorner(ev.clientX, ev.clientY);
+				const t = pickDock(ev.clientX, ev.clientY);
+				el.classList.remove('carry', 'moving');
+				el.style.left = '';
+				el.style.top = '';
+				el.style.right = '';
+				el.style.bottom = '';
+				el.style.transition = '';
+				dockAlign = t.mode;
+				dockSide = t.side;
+				dockV = t.v;
+				await tick();
+				el.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: motion(160), easing: 'ease-out' });
+				storeLayout();
+				animateFrames(motion(220) + 40);
+				return;
+			}
+			const first = el.getBoundingClientRect();
+			loupeCorner = pickCorner(ev.clientX, ev.clientY);
 			el.style.transform = '';
 			await tick();
 			const last = el.getBoundingClientRect();
@@ -320,13 +348,6 @@
 		window.addEventListener('pointerup', up);
 	}
 
-	function pickSide(x: number, y: number): string {
-		const W = window.innerWidth;
-		const H = window.innerHeight;
-		const side: Side = x < W / 2 ? 'left' : 'right';
-		const f = (y - TITLE_H) / (H - TITLE_H);
-		return `${side}-${f < 1 / 3 ? 'start' : f > 2 / 3 ? 'end' : 'full'}`;
-	}
 	function pickCorner(x: number, y: number): Corner {
 		return `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
 	}
@@ -1853,11 +1874,11 @@
 {/snippet}
 
 {#if snap}
-	<div class="snap-ghost" class:loupe-ghost={snap.kind === 'loupe'} style={ghostAt(snap.kind, snap.target, snap.w, snap.h)} aria-hidden="true"></div>
+	<div class="snap-ghost" class:loupe-ghost={snap.kind === 'loupe'} style={ghostAt(snap.kind, snap.target, snap.w, snap.h, snap.dock)} aria-hidden="true"></div>
 {/if}
 
 <section
-	class="dock vertical side-{dockSide} align-{dockAlign}"
+	class="dock vertical side-{dockSide} align-{dockAlign} v-{dockV}"
 	class:collapsed
 	class:idle={!doc}
 	inert={!doc}
@@ -1906,9 +1927,6 @@
 			</button>
 			<button class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onclick={redo}>
 				<Redo2 size={18} strokeWidth={1.9} />
-			</button>
-			<button class="icon" aria-label="Reset all" title="Reset all settings" disabled={!changedTabs.size} onclick={askResetAll}>
-				<RotateCcw size={17} strokeWidth={1.9} />
 			</button>
 		</div>
 		<button class="icon chev-btn" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="{collapsed ? 'Show' : 'Hide'} adjustments (H)" onclick={() => (collapsed = !collapsed)}>
@@ -1994,6 +2012,7 @@
 			{#if tab === 'grain'}
 				<button class="ghost" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>New pattern</button>
 			{/if}
+			<button class="ghost push" disabled={!changedTabs.size} onclick={askResetAll}>Reset all</button>
 		</div>
 	{/if}
 </section>
@@ -2384,7 +2403,18 @@
 		display: flex;
 		flex-direction: column;
 	}
-	.dock.vertical.align-end {
+	.dock.vertical.carry {
+		width: 120px !important;
+		height: 44px !important;
+		min-height: 0;
+		overflow: hidden;
+		border-radius: 14px;
+		opacity: 0.92;
+	}
+	.dock.vertical.carry > :global(*) {
+		visibility: hidden;
+	}
+	.dock.vertical.align-float.v-bottom {
 		top: auto;
 		bottom: 20px;
 	}
@@ -2410,6 +2440,9 @@
 	.dock.align-full .dock-body {
 		flex: 1 1 auto;
 		height: auto !important;
+	}
+	.dock-foot .push {
+		margin-left: auto;
 	}
 	.dock-foot {
 		flex: none;

@@ -1,6 +1,6 @@
 {
-  "version": "0.7.5",
-  "notes": "dock floats or pins to a side, reset footer",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2VySkVWSStoMHR0dGVwdE5uZVdWSVErakQ2dExNU0ZNaHhoTjVKQzQvNHNiYWNZcGI4VWNyWFllNEU2ZWxhcFdkRVp3OGxVSUNkYm5HYjF1dkY2OHdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjA1ODE3CWZpbGU6SHJhaW4uZXhlCktJV0RqcTRKL0NPRmZLdktNWEZtVTd1NzZpaFluYzNxZDYyei93RFRnWnp0Ymc0NWpPRWlLeHZQRTQxeUlJWVVpb0JQVDNPUGpXNVpKMVl6cXExZUF3PT0K",
+  "version": "0.7.6",
+  "notes": "dock snaps to four corners or two sides, footer resets",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2ZzakVFOC9vK3VLZDdaZVRlVHpESlpVY0hSUG40aHFybzRBMGZxZEhwTzB1UXl6NWdDNFJOQ1dFZGpweGJSUmh4S25BS2d4eStXYTBycmhJQ3ZJWGcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjA2NjI1CWZpbGU6SHJhaW4uZXhlCjNIbXpSMllCWkxNOThoTy8rcldBZHUzaGJaV0NLTnFoSHZ4aVV3TmhQZ1pSUGordnZsRk5XMWRPY3ZPMHNySmNCT1MySTg1QWx4cmZnRkZtSzhxTUN3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

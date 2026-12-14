@@ -70,11 +70,15 @@
 
 	let stack = $state<Stack>(freshStack());
 	let selId = $state(0);
+	let extraIds = $state<number[]>([]);
+	let anchorId = 0;
+	const picked = $derived([selId, ...extraIds].filter((id, i, a) => a.indexOf(id) === i && stack.layers.some((l) => l.id === id)));
 	const layer = $derived(stack.layers.find((l) => l.id === selId) ?? stack.layers[stack.layers.length - 1]);
 	const params = $derived(layer.params);
 	const topId = () => stack.layers[stack.layers.length - 1].id;
 	function fixSel() {
 		if (!stack.layers.some((l) => l.id === selId)) selId = topId();
+		if (extraIds.some((id) => !stack.layers.some((l) => l.id === id))) extraIds = extraIds.filter((id) => stack.layers.some((l) => l.id === id));
 	}
 	fixSel();
 	let userPresets = $state<UserPreset[]>([]);
@@ -1047,6 +1051,7 @@
 		activeId = id;
 		stack = structuredClone(d.stack);
 		selId = d.selId;
+		extraIds = [];
 		fixSel();
 		zoom = d.zoom;
 		center = { ...d.center };
@@ -1555,11 +1560,60 @@
 		return `layer ${n}`;
 	}
 	const indexOf = (id: number) => stack.layers.findIndex((l) => l.id === id);
-	function selectLayer(id: number) {
-		if (indexOf(id) < 0) return false;
+	function selectLayer(id: number, mode: 'one' | 'range' | 'toggle' = 'one') {
+		const at = indexOf(id);
+		if (at < 0) return false;
+		if (mode === 'range') {
+			const from = indexOf(anchorId);
+			if (from < 0) {
+				selId = id;
+				extraIds = [];
+			} else {
+				const [a, b] = from < at ? [from, at] : [at, from];
+				extraIds = stack.layers.slice(a, b + 1).map((l) => l.id).filter((x) => x !== id);
+				selId = id;
+			}
+			return true;
+		}
+		if (mode === 'toggle') {
+			if (picked.includes(id)) {
+				if (picked.length > 1) {
+					const rest = picked.filter((x) => x !== id);
+					if (selId === id) selId = rest[rest.length - 1];
+					extraIds = rest.filter((x) => x !== selId);
+				}
+			} else {
+				extraIds = picked;
+				selId = id;
+			}
+			anchorId = id;
+			return true;
+		}
 		selId = id;
+		extraIds = [];
+		anchorId = id;
 		return true;
 	}
+	const groupOf = (id: number) => (picked.length > 1 && picked.includes(id) ? picked : [id]);
+	let prevSel = 0;
+	let prevOpacity = 0;
+	let prevMode = 0;
+	$effect(() => {
+		const id = layer.id;
+		const op = layer.opacity;
+		const mo = layer.mode;
+		const others = extraIds;
+		if (id === prevSel && others.length) {
+			for (const l of stack.layers) {
+				if (l.id === id || !others.includes(l.id)) continue;
+				if (op !== prevOpacity) l.opacity = op;
+				if (mo !== prevMode) l.mode = mo;
+			}
+		}
+		prevSel = id;
+		prevOpacity = op;
+		prevMode = mo;
+	});
 	function addLayer(name?: string) {
 		const l = newLayer(name?.trim().slice(0, 40) || nextName());
 		stack.layers.splice(indexOf(layer.id) + 1, 0, l);
@@ -1567,26 +1621,40 @@
 		return l.id;
 	}
 	function duplicateLayer(id: number) {
-		const i = indexOf(id);
-		if (i < 0) return null;
-		const src = $state.snapshot(stack.layers[i]) as Layer;
-		const copy = { ...structuredClone(src), id: layerId(), name: `${src.name} copy`.slice(0, 40) };
-		stack.layers.splice(i + 1, 0, copy);
-		selId = copy.id;
-		return copy.id;
+		if (indexOf(id) < 0) return null;
+		const group = groupOf(id);
+		const order = stack.layers.filter((l) => group.includes(l.id)).map((l) => l.id);
+		const made: Record<number, number> = {};
+		for (const gid of [...order].reverse()) {
+			const i = indexOf(gid);
+			const src = $state.snapshot(stack.layers[i]) as Layer;
+			const copy = { ...structuredClone(src), id: layerId(), name: `${src.name} copy`.slice(0, 40) };
+			stack.layers.splice(i + 1, 0, copy);
+			made[gid] = copy.id;
+		}
+		selId = made[id];
+		extraIds = order.map((x) => made[x]).filter((x) => x !== selId);
+		anchorId = selId;
+		return made[id];
 	}
 	function deleteLayer(id: number) {
-		const i = indexOf(id);
-		if (i < 0 || stack.layers.length < 2) return false;
-		const [gone] = stack.layers.splice(i, 1);
-		if (selId === id) selId = stack.layers[Math.max(0, i - 1)].id;
+		if (indexOf(id) < 0) return false;
+		const group = groupOf(id);
+		if (stack.layers.length - group.length < 1) return false;
+		const gone = stack.layers.map((l, i) => ({ l: $state.snapshot(l) as Layer, i })).filter((x) => group.includes(x.l.id));
+		const first = gone[0].i;
+		stack.layers = stack.layers.filter((l) => !group.includes(l.id));
+		selId = stack.layers[Math.max(0, Math.min(first - 1, stack.layers.length - 1))].id;
+		extraIds = [];
+		anchorId = selId;
 		const owner = doc;
-		toast(`Deleted ${gone.name}`, 'info', 5000, {
+		toast(gone.length === 1 ? `Deleted ${gone[0].l.name}` : `Deleted ${gone.length} layers`, 'info', 5000, {
 			label: 'Undo',
 			run: () => {
-				if (doc !== owner || stack.layers.some((l) => l.id === gone.id)) return;
-				stack.layers.splice(Math.min(i, stack.layers.length), 0, gone);
-				selId = gone.id;
+				if (doc !== owner || gone.some((g) => stack.layers.some((l) => l.id === g.l.id))) return;
+				for (const g of gone) stack.layers.splice(Math.min(g.i, stack.layers.length), 0, g.l);
+				selId = gone[gone.length - 1].l.id;
+				extraIds = gone.map((g) => g.l.id).filter((x) => x !== selId);
 			}
 		});
 		return true;
@@ -1594,6 +1662,15 @@
 	function moveLayer(id: number, to: number) {
 		const i = indexOf(id);
 		if (i < 0) return;
+		const group = groupOf(id);
+		if (group.length > 1) {
+			const block = stack.layers.filter((l) => group.includes(l.id));
+			const rest = stack.layers.filter((l) => !group.includes(l.id));
+			const within = block.findIndex((l) => l.id === id);
+			const at = Math.max(0, Math.min(rest.length, to - within));
+			stack.layers = [...rest.slice(0, at), ...block, ...rest.slice(at)];
+			return;
+		}
 		const t = Math.max(0, Math.min(stack.layers.length - 1, to));
 		if (t === i) return;
 		const [l] = stack.layers.splice(i, 1);
@@ -2371,6 +2448,7 @@
 		<Layers
 			layers={stack.layers}
 			selected={layer.id}
+			selectedIds={picked}
 			bind:collapsed={layersCollapsed}
 			ongrip={(e) => dragWin(e, 'layers', () => (layersCollapsed = !layersCollapsed))}
 			onselect={selectLayer}

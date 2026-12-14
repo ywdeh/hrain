@@ -11,11 +11,12 @@
 	interface Props {
 		layers: Layer[];
 		selected: number;
+		selectedIds: number[];
 		collapsed: boolean;
 		ongrip: (e: PointerEvent) => void;
 		head: Snippet;
 		controls: Snippet;
-		onselect: (id: number) => void;
+		onselect: (id: number, mode?: 'one' | 'range' | 'toggle') => void;
 		onadd: () => void;
 		onduplicate: (id: number) => number | null;
 		ondelete: (id: number) => void;
@@ -25,7 +26,7 @@
 		load?: { value: number; ms: number } | null;
 		onmove: (id: number, to: number) => void;
 	}
-	let { layers, selected, collapsed = $bindable(), ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
+	let { layers, selected, selectedIds, collapsed = $bindable(), ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
 
 	const ROW = 36;
 	const shown = $derived([...layers].reverse());
@@ -51,12 +52,15 @@
 
 	let list = $state<HTMLDivElement>();
 	let root = $state<HTMLDivElement>();
-	type Drag = { id: number; name: string; from: number; to: number; x: number; y: number; w: number; out: boolean; copy: boolean };
+	type Drag = { id: number; name: string; count: number; from: number; to: number; x: number; y: number; w: number; out: boolean; copy: boolean };
 	let drag = $state<Drag | null>(null);
 	function press(e: PointerEvent, l: Layer, i: number) {
 		if (e.button !== 0 || (e.target as HTMLElement).closest('button, input')) return;
 		e.stopPropagation();
-		onselect(l.id);
+		const mod = e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'one';
+		const keep = mod === 'one' && selectedIds.length > 1 && selectedIds.includes(l.id);
+		if (!keep) onselect(l.id, mod);
+		if (mod !== 'one') return;
 		const row = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const ox = e.clientX - row.left;
 		const oy = e.clientY - row.top;
@@ -69,7 +73,7 @@
 			const box = root!.getBoundingClientRect();
 			const out = ev.clientX < box.left - 24 || ev.clientX > box.right + 24 || ev.clientY < box.top - 24 || ev.clientY > box.bottom + 24;
 			const to = out ? i : Math.max(0, Math.min(shown.length - 1, i + Math.round((ev.clientY - y0) / ROW)));
-			drag = { id: l.id, name: l.name, from: i, to, x: ev.clientX - ox, y: ev.clientY - oy, w: row.width, out, copy: ev.altKey };
+			drag = { id: l.id, name: l.name, count: selectedIds.length > 1 && selectedIds.includes(l.id) ? selectedIds.length : 1, from: i, to, x: ev.clientX - ox, y: ev.clientY - oy, w: row.width, out, copy: ev.altKey };
 		};
 		const up = () => {
 			window.removeEventListener('pointermove', move);
@@ -77,7 +81,10 @@
 			window.removeEventListener('pointercancel', up);
 			const d = drag;
 			drag = null;
-			if (!d) return;
+			if (!d) {
+				if (keep) onselect(l.id, 'one');
+				return;
+			}
 			if (d.out) {
 				if (!d.copy) ondelete(d.id);
 				return;
@@ -123,11 +130,12 @@
 	}
 	function shift(i: number) {
 		if (!drag || drag.copy || drag.out || i === drag.from) return 0;
+		if (drag.count > 1) return 0;
 		if (drag.from < drag.to && i > drag.from && i <= drag.to) return -ROW;
 		if (drag.from > drag.to && i < drag.from && i >= drag.to) return ROW;
 		return 0;
 	}
-	const canDelete = $derived(layers.length > 1);
+	const canDelete = $derived(layers.length > (drag?.count ?? 1));
 	function rowKey(e: KeyboardEvent, l: Layer, i: number) {
 		if (renaming !== null) return;
 		if (e.key === 'Delete') {
@@ -159,7 +167,7 @@
 
 {#if drag}
 	<div class="ghost" class:out={drag.out && !drag.copy} class:dead={drag.out && !drag.copy && !canDelete} style="transform: translate3d({drag.x}px, {drag.y}px, 0); width: {drag.w}px" aria-hidden="true">
-		<span class="name" data-keep-case>{drag.name}</span>
+		<span class="name" data-keep-case>{drag.count > 1 ? `${drag.count} layers` : drag.name}</span>
 		<span class="hint">{drag.out ? (drag.copy ? 'Cancel' : canDelete ? 'Release to delete' : 'The last layer stays') : drag.copy ? 'Copy' : ''}</span>
 	</div>
 {/if}
@@ -183,11 +191,13 @@
 		{#each shown as l, i (l.id)}
 			<div
 				class="row"
-				class:sel={l.id === selected}
+				class:sel={selectedIds.includes(l.id)}
 				class:off={l.hidden}
+				class:before={!!drag && drag.count > 1 && !drag.out && !drag.copy && drag.to === i && drag.to <= drag.from}
+				class:after={!!drag && drag.count > 1 && !drag.out && !drag.copy && drag.to === i && drag.to > drag.from}
 				class:lifted={drag?.id === l.id && !drag.copy}
 				role="option"
-				aria-selected={l.id === selected}
+				aria-selected={selectedIds.includes(l.id)}
 				tabindex={l.id === selected ? 0 : -1}
 				data-layer={l.id}
 				style:transform={drag ? `translateY(${shift(i)}px)` : undefined}
@@ -293,6 +303,22 @@
 		color: var(--ink-2);
 		cursor: default;
 		outline: none;
+	}
+	.row.before::before,
+	.row.after::after {
+		content: '';
+		position: absolute;
+		left: 8px;
+		right: 8px;
+		height: 2px;
+		border-radius: 1px;
+		background: rgb(255 255 255 / 0.5);
+	}
+	.row.before::before {
+		top: -1px;
+	}
+	.row.after::after {
+		bottom: -1px;
 	}
 	.list .row:hover {
 		background: rgb(255 255 255 / 0.04);

@@ -183,15 +183,24 @@ void main() {
 	if (uCA > 0.0 || uEdge > 0.0 || uFish > 0.0) {
 		float lod = max(uEdge * 4.5 * smoothstep(0.15, 1.0, rr), 0.001);
 		vec2 shift = (suv - mid) * rr * uCA * 0.012;
-		c = vec3(
-			textureLod(uSrc, suv - shift, lod).r,
-			textureLod(uSrc, suv, lod).g,
-			textureLod(uSrc, suv + shift, lod).b
-		);
+		if (uCA > 0.0) {
+			c = vec3(
+				textureLod(uSrc, suv - shift, lod).r,
+				textureLod(uSrc, suv, lod).g,
+				textureLod(uSrc, suv + shift, lod).b
+			);
+		} else {
+			c = textureLod(uSrc, suv, lod).rgb;
+		}
 	}
 
-	vec3 fine = c - textureLod(uSrc, suv, 1.2).rgb;
-	vec3 coarse = c - textureLod(uSrc, suv, uClarityLod).rgb;
+	bool detail = uSharpen != 0.0 || uClarity != 0.0;
+	vec3 fine = vec3(0.0);
+	vec3 coarse = vec3(0.0);
+	if (detail) {
+		fine = c - textureLod(uSrc, suv, 1.2).rgb;
+		coarse = c - textureLod(uSrc, suv, uClarityLod).rgb;
+	}
 
 	vec3 lin = toLinear(c) * exp2(uExposure);
 	lin *= vec3(1.0 + uTemp * 0.3, 1.0 - uTintWB * 0.25, 1.0 - uTemp * 0.3);
@@ -219,27 +228,31 @@ void main() {
 	c = L + (c - L) * (1.0 + uSat) * (1.0 + uVibrance * (1.0 - sat));
 	c = clamp(c, 0.0, 1.0);
 
-	vec3 hsv = rgb2hsv(c);
-	float hue = hsv.x * 360.0;
-	vec3 adj = vec3(0.0);
-	float wsum = 0.0;
-	for (int i = 0; i < 8; i++) {
-		float d = abs(hue - BAND_HUE[i]);
-		d = min(d, 360.0 - d);
-		float width = (i == 0 || i == 1 || i == 2) ? 30.0 : 45.0;
-		float w = max(0.0, 1.0 - d / width);
-		w = w * w * (3.0 - 2.0 * w);
-		adj += uMix[i] * w;
-		wsum += w;
+	bool hasMix = false;
+	for (int i = 0; i < 8; i++) hasMix = hasMix || uMix[i] != vec3(0.0);
+	if (hasMix) {
+		vec3 hsv = rgb2hsv(c);
+		float hue = hsv.x * 360.0;
+		vec3 adj = vec3(0.0);
+		float wsum = 0.0;
+		for (int i = 0; i < 8; i++) {
+			float d = abs(hue - BAND_HUE[i]);
+			d = min(d, 360.0 - d);
+			float width = (i == 0 || i == 1 || i == 2) ? 30.0 : 45.0;
+			float w = max(0.0, 1.0 - d / width);
+			w = w * w * (3.0 - 2.0 * w);
+			adj += uMix[i] * w;
+			wsum += w;
+		}
+		adj /= max(wsum, 1.0);
+		float chroma = smoothstep(0.0, 0.25, hsv.y);
+		hsv.x = fract(hsv.x + adj.x * (30.0 / 360.0) * chroma);
+		hsv.y = clamp(hsv.y * (1.0 + adj.y), 0.0, 1.0);
+		vec3 mixed = hsv2rgb(hsv);
+		float Lm = dot(mixed, LUMA);
+		mixed = setLuma(mixed, Lm, clamp(Lm * (1.0 + adj.z * 0.5 * chroma), 0.0, 1.0));
+		c = clamp(mixed, 0.0, 1.0);
 	}
-	adj /= max(wsum, 1.0);
-	float chroma = smoothstep(0.0, 0.25, hsv.y);
-	hsv.x = fract(hsv.x + adj.x * (30.0 / 360.0) * chroma);
-	hsv.y = clamp(hsv.y * (1.0 + adj.y), 0.0, 1.0);
-	vec3 mixed = hsv2rgb(hsv);
-	float Lm = dot(mixed, LUMA);
-	mixed = setLuma(mixed, Lm, clamp(Lm * (1.0 + adj.z * 0.5 * chroma), 0.0, 1.0));
-	c = clamp(mixed, 0.0, 1.0);
 
 	L = dot(c, LUMA);
 	float ws = 1.0 - smoothstep(0.0, 0.6, L);
@@ -274,21 +287,28 @@ void main() {
 		c = lightLayer(c, add);
 	}
 
-	vec2 p = gl_FragCoord.xy + 1024.0;
-	float cell = uSize * 2.0;
-	float r = uRough;
-	const mat2 ROT = mat2(0.7986, 0.6018, -0.6018, 0.7986);
-	vec4 n = (gnoise(p / cell, 0u) + gnoise(ROT * p / cell + 5.1, 3u)) * 0.7071;
-	n += (r * 0.8) * gnoise(p / (cell * 2.4) + 17.3, 1u);
-	n += (r * 0.3) * gnoise(p / (cell * 0.5) + 41.7, 2u);
-	n /= sqrt(1.0 + r * r * 0.73);
-	vec4 soft = gnoise(p / (cell * 1.9) + 63.1, 4u);
-	n = mix(n, soft, uSoft) / sqrt((1.0 - uSoft) * (1.0 - uSoft) + uSoft * uSoft);
+	vec3 g = vec3(0.0);
+	if (uAmount > 0.0) {
+		vec2 p = gl_FragCoord.xy + 1024.0;
+		float cell = uSize * 2.0;
+		float r = uRough;
+		const mat2 ROT = mat2(0.7986, 0.6018, -0.6018, 0.7986);
+		vec4 n = (gnoise(p / cell, 0u) + gnoise(ROT * p / cell + 5.1, 3u)) * 0.7071;
+		if (r > 0.0) {
+			n += (r * 0.8) * gnoise(p / (cell * 2.4) + 17.3, 1u);
+			n += (r * 0.3) * gnoise(p / (cell * 0.5) + 41.7, 2u);
+		}
+		n /= sqrt(1.0 + r * r * 0.73);
+		if (uSoft > 0.0) {
+			vec4 soft = gnoise(p / (cell * 1.9) + 63.1, 4u);
+			n = mix(n, soft, uSoft) / sqrt((1.0 - uSoft) * (1.0 - uSoft) + uSoft * uSoft);
+		}
 
-	float k = uColor;
-	vec3 g = mix(vec3(n.w), n.xyz, k) / sqrt((1.0 - k) * (1.0 - k) + k * k);
-	vec3 tint = uGrainTint / max(dot(uGrainTint, LUMA), 0.05);
-	g *= mix(vec3(1.0), min(tint, vec3(3.0)), uGrainTintAmt);
+		float k = uColor;
+		g = mix(vec3(n.w), n.xyz, k) / sqrt((1.0 - k) * (1.0 - k) + k * k);
+		vec3 tint = uGrainTint / max(dot(uGrainTint, LUMA), 0.05);
+		g *= mix(vec3(1.0), min(tint, vec3(3.0)), uGrainTintAmt);
+	}
 
 	L = dot(c, LUMA);
 	float w = dot(uResp, vec3((1.0 - L) * (1.0 - L), 2.0 * L * (1.0 - L), L * L));

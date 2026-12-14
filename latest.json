@@ -1,6 +1,6 @@
 {
-  "version": "0.9.0",
-  "notes": "grip-only panel dragging, eye sweep, smoother toasts with undo button, much faster multi-layer editing, live load bar, preview stays together over panels",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2E5VldSY3V2Y0RVS1FIUzFVU0tGOXVwWmJSN0R4VHVSN05mclFNbURLYlFoQU9mUTh2UlBIWVZtVlV0VnovM3prWFJFZ2lWSmx3OHRhNEk5NnFYRGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjc3NDE5CWZpbGU6aHJhaW4uZXhlCjdGb2VaRkRBZVJhazBBaGtMTWZldzlEZnhqK0Nwd0QzOUJDZ2lWbGtLamxjS2RzWXJwdEthZVdMNTRWQ0J4RGdWdHBKbHd1OG9KbEVzemQ3Q016ZUNRPT0K",
+  "version": "0.9.1",
+  "notes": "select several layers with shift and ctrl click, much faster multi-layer editing with the same look",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JDWjNTOU1RYnZaWlAwNGZRekhSejB4MWhTYkEwbktFWmt2STVIU2xGbS9hY2dLRnVnNnFXb2VCNG1zU2xTL25xYVBUQjNnNHFqeU5YemJvR1dkbWdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjc5MDkyCWZpbGU6aHJhaW4uZXhlCjhiZk9uTklKUDE1THIyVmZTUmc5KzdESGh4TC9Wb2dhaitkSEgwLzlGcHJvNUJMM09zRnp4NlY1dHJDVTQvWUYxZ3ZqTE1KT1JwUGpxU0liek1VeUFBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

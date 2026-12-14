@@ -70,7 +70,7 @@
 	let loading = $state(0);
 
 	type Tab = 'light' | 'colour' | 'mixer' | 'glow' | 'grain';
-	let tab = $state<Tab>('light');
+	let tab = $state<Tab>('grain');
 	let making = $state(false);
 	let mixBand = $state(0);
 	let mixHover = $state<number | null>(null);
@@ -181,6 +181,18 @@
 	let loupeDrop = $state<{ into: boolean; corner: Corner; r?: DOMRect } | null>(null);
 	let loupeDragging = $state(false);
 	let loupeCarry = $state<{ x: number; y: number } | null>(null);
+	const LOUPE_H = 236;
+	function clearCorner(c: Corner): Corner {
+		const side = c[1] === 'l' ? 'left' : 'right';
+		if (side !== dockSide) return c;
+		const top = c[0] === 't' ? TITLE_H + 20 : viewH - 20 - LOUPE_H;
+		const bottom = top + LOUPE_H;
+		const dTop = dockAlign === 'full' ? TITLE_H : dockV === 'top' ? TITLE_H + EDGE : Math.max(TITLE_H + EDGE, viewH - floatH - EDGE);
+		const dBottom = dockAlign === 'full' ? viewH : dTop + floatH;
+		if (bottom <= dTop || top >= dBottom) return c;
+		return `${c[0]}${c[1] === 'l' ? 'r' : 'l'}` as Corner;
+	}
+	const shownCorner = $derived(clearCorner(loupeCorner));
 	function pickLoupe(cx: number, cy: number) {
 		if (dockEl) {
 			const r = dockEl.getBoundingClientRect();
@@ -1649,11 +1661,11 @@
 
 	const zoomLabel = $derived(zoom === 'fit' ? 'Fit' : `${Math.round(zoom * 100)}%`);
 	const tabs: { id: Tab; label: string; hint: string; icon: typeof Sun }[] = [
+		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: CircleDotDashed },
 		{ id: 'light', label: 'Light', hint: 'Exposure, contrast, clarity, sharpening and fade', icon: Sun },
 		{ id: 'colour', label: 'Colour', hint: 'White balance, vibrance, saturation and tints', icon: PaintBucket },
 		{ id: 'mixer', label: 'Mixer', hint: 'Adjust each colour on its own', icon: BlendIcon },
-		{ id: 'glow', label: 'Effects', hint: 'Bloom, halation, light leaks and lens effects', icon: Orbit },
-		{ id: 'grain', label: 'Grain', hint: 'Film grain', icon: CircleDotDashed }
+		{ id: 'glow', label: 'Effects', hint: 'Bloom, halation, light leaks and lens effects', icon: Orbit }
 	];
 </script>
 
@@ -1856,7 +1868,7 @@
 <Tooltip />
 
 {#if doc && (showLoupe || showHisto) && !loupeIn}
-	<div class="inspector out c-{loupeCorner}" role="presentation">
+	<div class="inspector out c-{shownCorner}" role="presentation">
 		{@render inspectorBody()}
 	</div>
 {/if}
@@ -1911,7 +1923,7 @@
 		{@const r = loupeDrop.r}
 		<div class="snap-ghost" style="left: {r.left}px; top: {r.top}px; width: {r.width}px; height: {r.height}px" aria-hidden="true"></div>
 	{:else}
-		<div class="snap-ghost loupe-ghost c-{loupeDrop.corner}" aria-hidden="true"></div>
+		<div class="snap-ghost loupe-ghost c-{clearCorner(loupeDrop.corner)}" aria-hidden="true"></div>
 	{/if}
 {/if}
 

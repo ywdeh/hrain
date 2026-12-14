@@ -19,8 +19,7 @@ fn pending() -> &'static Mutex<HashMap<u64, Sender<Reply>>> {
 }
 
 pub fn bridge_file() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")?;
-    Some(PathBuf::from(base).join("hrain").join("bridge.json"))
+    Some(crate::data_dir().join("bridge.json"))
 }
 
 fn token() -> String {

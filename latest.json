@@ -1,6 +1,6 @@
 {
-  "version": "0.8.2",
-  "notes": "smoother dock and loupe dragging",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1d0OVo4NnJ4ZlZQamJ4bmRoYmVhdGllVXNvYS81Q2U1eEMremxTM2J0ZnBLRGNIVUhTdFdiWkpOeEJORlFWZHloN2xKc0ZsY015R01ETHRrYnQxK1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjE0MzM1CWZpbGU6SHJhaW4uZXhlCm14b2FLOXBUcUdHQWFKTDJ0SkVPY3B6eVlLSCsxNHF6TENESWtGTTVHdHdwV0NhcU54VWRRb0E4SENMVUY1ZXgvVVE2K3NqempZeFhQdXE0VHNRN0RnPT0K",
+  "version": "0.8.3",
+  "notes": "grain tab first, ring icon, all data inside the app folder",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2RNeFd1VS9DUWhSdllJdHVXR0xKNTk0ZERzVzI2ZHRkczBQeU4ydHN6M3o1ZXpBbTRZSk5uWjVaUVB2TGhlSG9vUjZZSDZ3NGR3NHh4Si8vMzd4L3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ4MTMyCWZpbGU6SHJhaW4uZXhlCnE2dHhIVldSb3dNdzlNSnU1TFhXQVhiU0dNeHJ4NHJMOVJTTGdiZVcrREtTbUJhRklXVzVySGlYUkE4TE5LSmdYZHBlaGFEWkRsSVFRaDRHSG1icEFnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

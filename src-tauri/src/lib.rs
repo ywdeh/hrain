@@ -13,6 +13,84 @@ mod mcp;
 mod native;
 mod updater;
 
+pub fn data_dir() -> std::path::PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|p| p.join("data")))
+        .unwrap_or_else(|| std::path::PathBuf::from("data"))
+}
+
+#[cfg(windows)]
+fn hide_path(path: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, GetFileAttributesW, SetFileAttributesW};
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let attrs = unsafe { GetFileAttributesW(wide.as_ptr()) };
+    if attrs != u32::MAX && attrs & FILE_ATTRIBUTE_HIDDEN == 0 {
+        unsafe { SetFileAttributesW(wide.as_ptr(), attrs | FILE_ATTRIBUTE_HIDDEN) };
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
+struct SavedWindow {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    max: bool,
+}
+
+fn window_file() -> std::path::PathBuf {
+    data_dir().join("window.json")
+}
+
+fn save_window(w: &tauri::WebviewWindow) {
+    if w.is_minimized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) {
+        return;
+    }
+    let mut saved: SavedWindow = std::fs::read_to_string(window_file())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    if w.is_maximized().unwrap_or(false) {
+        saved.max = true;
+    } else if let (Ok(p), Ok(s)) = (w.outer_position(), w.inner_size()) {
+        saved = SavedWindow { x: p.x, y: p.y, w: s.width, h: s.height, max: false };
+    } else {
+        return;
+    }
+    if let Ok(t) = serde_json::to_string(&saved) {
+        let _ = std::fs::write(window_file(), t);
+    }
+}
+
+fn restore_window(w: &tauri::WebviewWindow) {
+    let Some(saved) = std::fs::read_to_string(window_file())
+        .ok()
+        .and_then(|t| serde_json::from_str::<SavedWindow>(&t).ok())
+    else {
+        return;
+    };
+    if saved.w > 0 && saved.h > 0 {
+        let on_screen = w
+            .available_monitors()
+            .unwrap_or_default()
+            .iter()
+            .any(|m| {
+                let p = m.position();
+                let s = m.size();
+                saved.x + 80 > p.x && saved.x < p.x + s.width as i32 - 80 && saved.y >= p.y - 10 && saved.y < p.y + s.height as i32 - 80
+            });
+        let _ = w.set_size(tauri::PhysicalSize::new(saved.w, saved.h));
+        if on_screen {
+            let _ = w.set_position(tauri::PhysicalPosition::new(saved.x, saved.y));
+        }
+    }
+    if saved.max {
+        let _ = w.maximize();
+    }
+}
+
 fn header<'a>(req: &'a Request<'_>, name: &str) -> Result<&'a str, String> {
     req.headers()
         .get(name)
@@ -191,6 +269,16 @@ pub fn run() {
     }
     #[cfg(windows)]
     wait_for_previous_exit();
+    let _ = std::fs::create_dir_all(data_dir());
+    #[cfg(windows)]
+    {
+        hide_path(&data_dir());
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                hide_path(&dir.join("WebView2Loader.dll"));
+            }
+        }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
@@ -203,13 +291,28 @@ pub fn run() {
                 let _ = app.emit("open-paths", paths);
             }
         }))
-        .plugin(
-            tauri_plugin_window_state::Builder::new()
-                .with_state_flags(tauri_plugin_window_state::StateFlags::all() & !tauri_plugin_window_state::StateFlags::VISIBLE)
-                .build(),
-        )
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            let cfg = app.config().app.windows.first().cloned().ok_or("no window config")?;
+            let main = tauri::WebviewWindowBuilder::from_config(app.handle(), &cfg)?
+                .data_directory(data_dir().join("webview"))
+                .build()?;
+            restore_window(&main);
+            let generation = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let watched = main.clone();
+            main.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::CloseRequested { .. }) {
+                    let id = generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                    let generation = generation.clone();
+                    let watched = watched.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                        if generation.load(std::sync::atomic::Ordering::SeqCst) == id {
+                            save_window(&watched);
+                        }
+                    });
+                }
+            });
             let handle = app.handle().clone();
             let _ = bridge::start(move |v| {
                 let _ = handle.emit("bridge-request", v);

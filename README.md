@@ -1,4 +1,5 @@
 
+<img width="1010" height="479" alt="hrainwindow" src="https://github.com/user-attachments/assets/aeac8db3-2d2c-4382-9753-0290b97b3123" />
 # what is Hrain?
 as a designer and a photographer, I often edit pictures and add grainy and other effects to them.
 To avoid heavy software I used to use online services, but I kept forgetting their names and links. With some AI assistance I basically built an all-in-one alternative for most of them.

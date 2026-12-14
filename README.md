@@ -12,6 +12,7 @@ To avoid heavy software I used to use online services, but I kept forgetting the
 - built-in presets and a whole custom preset function:
   export custom presets as codes, share them and import back on any other device
 - batch photo editing and batch saving
+- carefully tuned interface, useful things only and natural controls
 - can be connected to your AI
 
 ## installation

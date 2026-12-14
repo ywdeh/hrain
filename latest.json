@@ -1,6 +1,6 @@
 {
-  "version": "0.7.9",
-  "notes": "slider smoothing removed",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1RHTFpLUWF2Y2ZlamdqVXNRZFp2VGh2citrcFgxV3dhL01yZW8yUjJkK1NObkM1ZG9yclZ4V3dkYVE3cUdXUVIzZTJyYkFuVlU5VGwwY2paVHpPcWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEwNzYxCWZpbGU6SHJhaW4uZXhlCkd1WVlFM3Jla2doSE5TaW5CZ1pkZGQ3TFB0VDVVTUMrY2RyRHRNaytiUDBoa3JvUXJVNGJTU2tWNFFuZkkrM0Vja2wvdHFxNEF5TVpGRldVL0NkUkJ3PT0K",
+  "version": "0.8.0",
+  "notes": "loupe can live inside the panel, crop zoom and pan",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1gydnJSVzNyOHYwQlBZdGZQaVE0WVdSdlNKT08vcEVscGFwTEliaEFaY2k5VXBMTjhVUmltTFluZ2gxYjUxL20yUTcyNFUwUXdMa2J2aWdCRHlSVXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEyMTkyCWZpbGU6SHJhaW4uZXhlCkM3VEthVWRvRWxTYnRqbjUzSmN3VVIvTlZmRlVxdlFzNFVYNUkxMUdFWDNTY29SVmZQSnNqR1l0aW1sWjVNWkJoRi9GSmxnOGhONjhYYWxJZWI0OUJRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -160,7 +160,6 @@
 	const dpr = () => window.devicePixelRatio || 1;
 
 	type Side = 'left' | 'right';
-	type Corner = 'tl' | 'tr' | 'bl' | 'br';
 	const LAYOUT_KEY = 'hrain.layout.v1';
 	const EDGE = 20;
 	let dockSide = $state<Side>('left');
@@ -175,7 +174,11 @@
 		if (cx > viewW - DOCK_PIN) return { mode: 'full', side: 'right', v: 'top' };
 		return { mode: 'float', side: cx > viewW / 2 ? 'right' : 'left', v: cy > (viewH + TITLE_H) / 2 ? 'bottom' : 'top' };
 	}
-	let loupeCorner = $state<Corner>('br');
+	let inspH = $state(0);
+	let loupeIn = $state(true);
+	$effect(() => {
+		if (!(loupeIn && (showLoupe || showHisto))) inspH = 0;
+	});
 	let dockSize = $state({ w: 0, h: 0 });
 	let headH = $state(0);
 	let viewH = $state(900);
@@ -183,10 +186,10 @@
 	let panelH = $state<Record<string, number>>({});
 	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
 	const bodyH = $derived(panelH[tab] ?? 0);
-	const floatH = $derived(Math.min(collapsed ? headH + 2 : headH + bodyH + FOOT_H + 2, viewH - TITLE_H - EDGE * 2));
+	const floatH = $derived(Math.min((collapsed ? headH + 2 : headH + bodyH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2));
 	const reserve = $derived(dockSize);
 	const pinned = $derived(dockAlign === 'full');
-	let snap = $state<{ kind: 'dock' | 'loupe'; target: string; w: number; h: number; dock?: DockTarget } | null>(null);
+	let snap = $state<DockTarget | null>(null);
 	let loupeFig = $state<HTMLElement>();
 
 	function safeRect() {
@@ -196,7 +199,6 @@
 		return { l: gap, t: TITLE_H + gap, r: W - gap, b: H - gap };
 	}
 
-	let loupeSize = $state({ w: 220, h: 220 });
 	function dockRect() {
 		const { w, h } = reserve;
 		if (pinned) return dockSide === 'left' ? { l: 0, t: TITLE_H, r: w, b: viewH } : { l: viewW - w, t: TITLE_H, r: viewW, b: viewH };
@@ -204,40 +206,14 @@
 		const t = dockV === 'top' ? TITLE_H + EDGE : viewH - EDGE - h;
 		return { l, t, r: l + w, b: t + h };
 	}
-	function loupeAt(corner: Corner) {
-		const M = 16;
-		const G = 12;
-		const { w, h } = loupeSize;
-		const minT = TITLE_H + M;
-		const maxT = viewH - M - h;
-		const minL = M;
-		const maxL = viewW - M - w;
-		let left = corner[1] === 'l' ? minL : maxL;
-		let top = corner[0] === 't' ? minT : maxT;
-		const d = dockRect();
-		const hit = left < d.r + G && left + w > d.l - G && top < d.b + G && top + h > d.t - G;
-		if (hit) {
-			const moves = [
-				{ top: d.t - G - h, left },
-				{ top: d.b + G, left },
-				{ top, left: d.l - G - w },
-				{ top, left: d.r + G }
-			].filter((m) => m.top >= minT && m.top <= maxT && m.left >= minL && m.left <= maxL);
-			moves.sort((a, b) => Math.hypot(a.top - top, a.left - left) - Math.hypot(b.top - top, b.left - left));
-			if (moves[0]) ({ top, left } = moves[0]);
-		}
-		return { top: Math.round(top), left: Math.round(left) };
-	}
 	const css = (r: Record<string, number | null>) =>
 		Object.entries(r)
 			.filter(([, v]) => v !== null)
 			.map(([k, v]) => `${k}: ${v}px`)
 			.join('; ');
-	const loupeStyle = $derived(css(loupeAt(loupeCorner)));
 
 	const VERTICAL_W = 348;
-	function ghostAt(kind: 'dock' | 'loupe', target: string, w: number, h: number, dock?: DockTarget) {
-		if (kind === 'loupe') return css({ ...loupeAt(target as Corner), width: w, height: h });
+	function ghostAt(dock?: DockTarget) {
 		if (!dock) return '';
 		if (dock.mode === 'full') return `${css({ top: TITLE_H, [dock.side]: 0, width: VERTICAL_W, height: viewH - TITLE_H })}; border-radius: 0`;
 		const top = dock.v === 'top' ? TITLE_H + EDGE : Math.max(TITLE_H + EDGE, viewH - floatH - EDGE);
@@ -246,7 +222,7 @@
 
 	function storeLayout() {
 		try {
-			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, align: dockAlign, v: dockV, loupe: loupeCorner }));
+			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, align: dockAlign, v: dockV, loupeIn }));
 		} catch {
 			return;
 		}
@@ -257,7 +233,7 @@
 			if (['left', 'right'].includes(l.dock)) dockSide = l.dock;
 			if (['float', 'full'].includes(l.align)) dockAlign = l.align;
 			if (['top', 'bottom'].includes(l.v)) dockV = l.v;
-			if (['tl', 'tr', 'bl', 'br'].includes(l.loupe)) loupeCorner = l.loupe;
+			if (typeof l.loupeIn === 'boolean') loupeIn = l.loupeIn;
 		} catch {
 			return;
 		}
@@ -272,31 +248,22 @@
 		requestAnimationFrame(step);
 	}
 
-	function dragPanel(e: PointerEvent, el: HTMLElement | undefined, kind: 'dock' | 'loupe') {
+	function dragDock(e: PointerEvent, el: HTMLElement | undefined) {
 		if (!el || e.button !== 0) return;
 		e.preventDefault();
 		const sx = e.clientX;
 		const sy = e.clientY;
-		const size = { w: el.offsetWidth, h: el.offsetHeight };
 		let moved = false;
 		const move = (ev: PointerEvent) => {
-			const dx = ev.clientX - sx;
-			const dy = ev.clientY - sy;
-			if (!moved && Math.hypot(dx, dy) < 4) return;
+			if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
 			moved = true;
 			el.style.transition = 'none';
-			el.classList.add('moving');
-			if (kind === 'dock') {
-				el.classList.add('carry');
-				el.style.left = `${ev.clientX - 60}px`;
-				el.style.top = `${ev.clientY - 20}px`;
-				el.style.right = 'auto';
-				el.style.bottom = 'auto';
-				snap = { kind, target: '', ...size, dock: pickDock(ev.clientX, ev.clientY) };
-			} else {
-				el.style.transform = `translate(${dx}px, ${dy}px)`;
-				snap = { kind, target: pickCorner(ev.clientX, ev.clientY), ...size };
-			}
+			el.classList.add('moving', 'carry');
+			el.style.left = `${ev.clientX - 60}px`;
+			el.style.top = `${ev.clientY - 20}px`;
+			el.style.right = 'auto';
+			el.style.bottom = 'auto';
+			snap = pickDock(ev.clientX, ev.clientY);
 			schedule();
 		};
 		const up = async (ev: PointerEvent) => {
@@ -304,45 +271,25 @@
 			window.removeEventListener('pointerup', up);
 			snap = null;
 			if (!moved) return;
-			if (kind === 'dock') {
-				const t = pickDock(ev.clientX, ev.clientY);
-				el.classList.remove('carry', 'moving');
-				el.style.left = '';
-				el.style.top = '';
-				el.style.right = '';
-				el.style.bottom = '';
-				el.style.transition = '';
-				dockAlign = t.mode;
-				dockSide = t.side;
-				dockV = t.v;
-				await tick();
-				el.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: motion(160), easing: 'ease-out' });
-				storeLayout();
-				animateFrames(motion(220) + 40);
-				return;
-			}
-			const first = el.getBoundingClientRect();
-			loupeCorner = pickCorner(ev.clientX, ev.clientY);
-			el.style.transform = '';
+			const t = pickDock(ev.clientX, ev.clientY);
+			el.classList.remove('carry', 'moving');
+			el.style.left = '';
+			el.style.top = '';
+			el.style.right = '';
+			el.style.bottom = '';
+			el.style.transition = '';
+			dockAlign = t.mode;
+			dockSide = t.side;
+			dockV = t.v;
 			await tick();
-			const last = el.getBoundingClientRect();
-			el.style.transform = `translate(${first.left - last.left}px, ${first.top - last.top}px)`;
-			el.getBoundingClientRect();
-			const ms = motion(220);
-			el.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
-			el.style.transform = '';
-			el.classList.remove('moving');
+			el.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: motion(160), easing: 'ease-out' });
 			storeLayout();
-			animateFrames(ms + 40);
-			setTimeout(() => (el.style.transition = ''), ms + 20);
+			animateFrames(motion(220) + 40);
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
 	}
 
-	function pickCorner(x: number, y: number): Corner {
-		return `${y < window.innerHeight / 2 ? 't' : 'b'}${x < window.innerWidth / 2 ? 'l' : 'r'}` as Corner;
-	}
 	const GRAB_CLEAR = 12;
 	let dockGrab = $state(false);
 	function canGrab(e: PointerEvent) {
@@ -357,7 +304,7 @@
 		return true;
 	}
 	function startDockDrag(e: PointerEvent) {
-		if (canGrab(e)) dragPanel(e, dockEl, 'dock');
+		if (canGrab(e)) dragDock(e, dockEl);
 	}
 	function hoverDock(e: PointerEvent) {
 		if (e.buttons) return;
@@ -626,6 +573,14 @@
 			glass.push({ x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, r: radius * d, a });
 		}
 		if (animating) schedule();
+		if (dockEl) {
+			const hole = showLoupe && loupeIn && loupeEl ? loupeEl.getBoundingClientRect() : null;
+			const dr = dockEl.getBoundingClientRect();
+			dockEl.style.setProperty('--hx', hole ? `${hole.left - dr.left}px` : '0px');
+			dockEl.style.setProperty('--hy', hole ? `${hole.top - dr.top}px` : '0px');
+			dockEl.style.setProperty('--hw', hole ? `${hole.width}px` : '0px');
+			dockEl.style.setProperty('--hh', hole ? `${hole.height}px` : '0px');
+		}
 		if (showLoupe && loupeEl) {
 			const l = loupeEl.getBoundingClientRect();
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });
@@ -813,7 +768,7 @@
 		animateFrames(motion(180) + 40);
 	});
 	$effect(() => {
-		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, loupeCorner, reserve.w, reserve.h, bodyH, cropping;
+		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, inspH, loupeIn, reserve.w, reserve.h, bodyH, cropping;
 		schedule();
 	});
 
@@ -1098,6 +1053,42 @@
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
 	let pointerX = -1;
+	let spaceDown = false;
+	$effect(() => {
+		if (!cropping) return;
+		const wheel = (e: WheelEvent) => {
+			if (!doc || (e.target as HTMLElement).closest('.dock, .cropbar, .titlebar')) return;
+			e.preventDefault();
+			const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+			setZoomAt(currentZoom() * Math.pow(1.0018, -delta), e.clientX, e.clientY);
+		};
+		const down = (e: PointerEvent) => {
+			if (!doc || zoom === 'fit' || !(e.button === 1 || (e.button === 0 && spaceDown))) return;
+			e.preventDefault();
+			e.stopPropagation();
+			let from = { x: e.clientX, y: e.clientY };
+			const move = (ev: PointerEvent) => {
+				const z = currentZoom();
+				center.x -= ((ev.clientX - from.x) * dpr()) / z;
+				center.y -= ((ev.clientY - from.y) * dpr()) / z;
+				from = { x: ev.clientX, y: ev.clientY };
+				clampCenter();
+				schedule();
+			};
+			const up = () => {
+				window.removeEventListener('pointermove', move);
+				window.removeEventListener('pointerup', up);
+			};
+			window.addEventListener('pointermove', move);
+			window.addEventListener('pointerup', up);
+		};
+		window.addEventListener('wheel', wheel, { passive: false });
+		window.addEventListener('pointerdown', down, true);
+		return () => {
+			window.removeEventListener('wheel', wheel);
+			window.removeEventListener('pointerdown', down, true);
+		};
+	});
 	function toggleSplit() {
 		if (splitView) {
 			splitView = false;
@@ -1392,6 +1383,7 @@
 			systemMenu(10, 40);
 			return;
 		}
+		if (e.code === 'Space' && !typing) spaceDown = down;
 		if (making || confirm) return;
 		if (down && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n' && !e.shiftKey) {
 			e.preventDefault();
@@ -1786,18 +1778,18 @@
 	</div>
 {/if}
 
-{#if doc && (showLoupe || showHisto)}
-	<div
-		class="inspector corner-{loupeCorner}"
-		bind:this={loupeFig}
-		bind:offsetWidth={loupeSize.w}
-		bind:offsetHeight={loupeSize.h}
-		style={loupeStyle}
-		role="presentation"
-		onpointerdown={(e) => !(e.target as HTMLElement).closest('button') && dragPanel(e, loupeFig, 'loupe')}
-	>
+<Toasts />
+<Tooltip />
+
+{#if doc && (showLoupe || showHisto) && !loupeIn}
+	<div class="inspector out out-{dockSide === 'left' ? 'right' : 'left'}" role="presentation">
+		{@render inspectorBody()}
+	</div>
+{/if}
+
+{#snippet inspectorBody()}
 		{#if showHisto}
-			<div class="histo" data-glass>
+			<div class="histo" data-glass={loupeIn ? undefined : ''}>
 				<canvas bind:this={histCanvas}></canvas>
 			</div>
 		{/if}
@@ -1808,17 +1800,15 @@
 					{#each [1, 2, 4] as z}
 						<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
 					{/each}
+					<button class="where" aria-label={loupeIn ? 'Move the loupe out of the panel' : 'Move the loupe into the panel'} onclick={() => { loupeIn = !loupeIn; storeLayout(); }}>{loupeIn ? 'Float' : 'Dock'}</button>
 					<button class="lock" aria-pressed={lockMode !== 'follow'} aria-label={lockMode === 'follow' ? 'Pin the loupe' : 'Unpin the loupe'} title="{lockMode === 'follow' ? 'Pin to a spot, then click the photo' : 'Follow the pointer again'} (K)" onclick={toggleLock}>
 						{#if lockMode !== 'follow'}<Lock size={14} strokeWidth={2} />{:else}<LockOpen size={14} strokeWidth={2} />{/if}
 					</button>
 				</figcaption>
 			</figure>
 		{/if}
-	</div>
-{/if}
+{/snippet}
 
-<Toasts />
-<Tooltip />
 
 {#snippet subSeg(id: Tab)}
 	<div class="seg fx-seg" role="group" aria-label="{tabs.find((t) => t.id === id)?.label} groups">
@@ -1838,7 +1828,7 @@
 {/snippet}
 
 {#if snap}
-	<div class="snap-ghost" class:loupe-ghost={snap.kind === 'loupe'} style={ghostAt(snap.kind, snap.target, snap.w, snap.h, snap.dock)} aria-hidden="true"></div>
+	<div class="snap-ghost" style={ghostAt(snap)} aria-hidden="true"></div>
 {/if}
 
 <section
@@ -1897,6 +1887,12 @@
 			{#if collapsed}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
 		</button>
 	</div>
+
+	{#if (showLoupe || showHisto) && loupeIn}
+		<div class="inspector" bind:offsetHeight={inspH} data-drag>
+			{@render inspectorBody()}
+		</div>
+	{/if}
 
 	{#if !collapsed}
 		<div class="dock-body" data-drag style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
@@ -2177,32 +2173,51 @@
 	}
 
 	.inspector {
-		position: fixed;
+		flex: none;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		cursor: grab;
+		padding: 12px 22px 0;
+	}
+	.inspector.out {
+		position: fixed;
+		bottom: 20px;
+		width: 280px;
+		padding: 0;
 		z-index: 5;
 	}
-	.inspector.corner-bl,
-	.inspector.corner-br {
-		flex-direction: column-reverse;
+	.inspector.out-right {
+		right: 20px;
 	}
-	.histo {
-		position: relative;
-		width: 220px;
-		height: 96px;
-		padding: 8px;
+	.inspector.out-left {
+		left: 20px;
+	}
+	.inspector.out .histo {
 		border-radius: 16px;
 		background: var(--glass);
 		border: var(--stroke) solid var(--line);
-		box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
+	}
+	.inspector.out .loupe figcaption {
+		padding: 6px 8px 8px;
+		background: var(--glass);
+		border-radius: 0 0 16px 16px;
+	}
+	.inspector.out .loupe {
+		border-radius: 16px;
+		box-shadow: 0 0 0 var(--stroke) var(--line), 0 18px 50px rgb(0 0 0 / 0.35);
+	}
+	.histo {
+		position: relative;
+		height: 84px;
+		padding: 8px;
+		border-radius: 12px;
+		background: rgb(255 255 255 / 0.05);
 	}
 	.histo canvas {
 		display: block;
 		width: 100%;
 		height: 100%;
-		border-radius: 8px;
+		border-radius: 6px;
 	}
 	.guides {
 		position: fixed;
@@ -2227,25 +2242,17 @@
 	.loupe {
 		position: relative;
 		margin: 0;
-		border-radius: 16px;
+		border-radius: 12px;
 		overflow: hidden;
-		box-shadow: 0 0 0 var(--stroke) var(--line), 0 18px 50px rgb(0 0 0 / 0.35);
 	}
 	.lens {
-		width: 220px;
-		height: 220px;
+		width: 100%;
+		height: 200px;
 	}
 	.loupe figcaption {
-		position: absolute;
-		left: 8px;
-		bottom: 8px;
 		display: flex;
 		gap: 2px;
-		padding: 3px;
-		border-radius: 8px;
-		background: rgb(20 20 20 / 0.6);
-		backdrop-filter: blur(12px);
-		-webkit-backdrop-filter: blur(12px);
+		padding: 8px 0 0;
 	}
 	.loupe figcaption button {
 		border: 0;
@@ -2255,6 +2262,9 @@
 		padding: 2px 7px;
 		border-radius: 5px;
 		font-variant-numeric: tabular-nums;
+	}
+	.loupe figcaption .where {
+		margin-left: 2px;
 	}
 	.loupe figcaption .lock {
 		display: grid;
@@ -2297,6 +2307,16 @@
 		border: var(--stroke) solid var(--line);
 		box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
 		container: dock / inline-size;
+		--hx: 0px;
+		--hy: 0px;
+		--hw: 0px;
+		--hh: 0px;
+		mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+		mask-size: 100000px 100000px, var(--hw) var(--hh);
+		mask-position: -50000px -50000px, var(--hx) var(--hy);
+		mask-repeat: no-repeat;
+		mask-composite: exclude;
+		mask-clip: no-clip;
 	}
 	.dock.idle {
 		opacity: 0;
@@ -2335,9 +2355,6 @@
 			width 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
 			height 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 		animation: ghost-in 0.12s ease-out;
-	}
-	.snap-ghost.loupe-ghost {
-		border-radius: 16px;
 	}
 	@keyframes ghost-in {
 		from {
@@ -2851,9 +2868,6 @@
 		.dock-head {
 			flex-wrap: wrap;
 			row-gap: 6px;
-		}
-		.inspector {
-			display: none;
 		}
 	}
 </style>

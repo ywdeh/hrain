@@ -1,6 +1,6 @@
 {
-  "version": "0.8.7",
-  "notes": "layers in their own panel: blend, opacity, drag to reorder, drag out to delete, alt drag to copy; presets hold all layers; rounded preview",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2J2Z3FJU2Rta3JOMXNiczJuN2NQK2I3Uk1xMVBFK0xZYlZHVmRtUnVIZHV0TG5YR2ZhSHpENVhGcCtZTTkxM2x3MFRYSWU1TjU3MTdpV0sxNFdhQmdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjcxMjMwCWZpbGU6aHJhaW4uZXhlCnA4VTVOdStzcnN1YWFXcmxGVkxYSkNWVFA4TXhYamVTdVBRemxJZmh0OHpsMmhTVUROTDFKaVN1THVEUEVsc2RRNlYrMHA5b29lcEVWMm1sa0xtaUNRPT0K",
+  "version": "0.8.8",
+  "notes": "presets change only the selected layer, undo toast on layer delete, layers start collapsed, panels and preview move with you while dragging",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1g4cG1EZlBubUZIbkhxbUlCTTZrS0pkTW1MWGNmWDhPS3NIUDB3ajRpQUxCcldZYnR0U3U4TFIveEpKTzdYeWJTMWJzRjBIcWZ1M01uZlYxbHdpZGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjczMDEwCWZpbGU6aHJhaW4uZXhlCmFaanlObzZIVFF0czVOQ1NTeVZXaE5uWGNaY3V1eWNLUE1lSEl3eFFvNjl3UzhkdFNNdU1ZNlJMaDdHTEJQSXQ4Q1huZ1B1OC9BWkxIbkxjRUlhNUJBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

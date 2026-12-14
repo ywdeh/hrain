@@ -238,11 +238,7 @@ export function newLayer(name: string, params: GrainParams = fresh()): Layer {
 
 export const freshStack = (): Stack => ({ layers: [newLayer('layer 1')], crop: [0, 0, 1, 1] });
 
-const one = (params: Look): StackLook => [{ name: 'layer 1', hidden: false, opacity: 100, mode: 0, params }];
-
-export const BUILT_IN: { name: string; layers: StackLook; stock?: boolean }[] = LOOKS.map((b) => ({ name: b.name, stock: b.stock, layers: one(b.params) }));
-
-export const ORIGINAL: StackLook = one({});
+export const BUILT_IN = LOOKS;
 
 export function toLook(p: GrainParams): Look {
 	return { ...p, mixer: [...p.mixer] };
@@ -266,15 +262,7 @@ const LOOK_KEYS = (Object.keys(DEFAULTS) as (keyof GrainParams)[]).filter((k) =>
 
 export const isEmpty = (p: GrainParams) => sameLook(p, {}, LOOK_KEYS);
 
-export function sameStack(s: Stack, look: StackLook) {
-	return (
-		s.layers.length === look.length &&
-		s.layers.every((l, i) => {
-			const o = look[i];
-			return l.hidden === o.hidden && l.opacity === o.opacity && l.mode === o.mode && sameLook(l.params, o.params, LOOK_KEYS);
-		})
-	);
-}
+export const sameParams = (p: GrainParams, look: Look) => sameLook(p, look, LOOK_KEYS);
 
 export interface RenderLayer {
 	params: GrainParams;
@@ -285,18 +273,18 @@ export interface RenderLayer {
 export const toRender = (layers: Layer[]): RenderLayer[] =>
 	layers.filter((l) => !l.hidden && l.opacity > 0 && !isEmpty(l.params)).map((l) => ({ params: l.params, mode: l.mode, opacity: l.opacity / 100 }));
 
-const KEY = 'hrain.presets.v2';
+const KEY = 'hrain.presets.v3';
 
 export interface UserPreset {
 	name: string;
-	layers: StackLook;
+	params: Look;
 }
 
 export function loadUserPresets(): UserPreset[] {
 	try {
 		const raw = localStorage.getItem(KEY);
 		const list = raw ? JSON.parse(raw) : [];
-		return Array.isArray(list) ? list.filter((p) => p && typeof p.name === 'string' && Array.isArray(p.layers) && p.layers.length) : [];
+		return Array.isArray(list) ? list.filter((p) => p && typeof p.name === 'string' && p.params && typeof p.params === 'object') : [];
 	} catch {
 		return [];
 	}
@@ -345,9 +333,8 @@ function changedOf(look: Look) {
 	return changed;
 }
 
-export async function encodeLook(name: string, layers: StackLook): Promise<string> {
-	const l = layers.map((x) => ({ n: x.name, h: x.hidden ? 1 : 0, o: x.opacity, m: x.mode, p: changedOf(x.params) }));
-	const raw = new TextEncoder().encode(JSON.stringify({ n: name, l }));
+export async function encodeLook(name: string, look: Look): Promise<string> {
+	const raw = new TextEncoder().encode(JSON.stringify({ n: name, p: changedOf(look) }));
 	const packed = await pipe(raw, new CompressionStream('deflate-raw'));
 	let bin = '';
 	for (const b of packed) bin += String.fromCharCode(b);
@@ -374,10 +361,10 @@ function readParams(p: unknown): Look {
 	return out as Look;
 }
 
-export async function decodeLook(code: string): Promise<{ name: string; layers: StackLook }> {
+export async function decodeLook(code: string): Promise<{ name: string; params: Look }> {
 	const text = code.trim();
 	if (!text.startsWith(CODE_PREFIX)) throw new Error('This is not an hrain code');
-	let data: { n?: unknown; l?: unknown };
+	let data: { n?: unknown; p?: unknown };
 	try {
 		const b64 = text.slice(CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
 		const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
@@ -386,16 +373,6 @@ export async function decodeLook(code: string): Promise<{ name: string; layers: 
 	} catch {
 		throw damaged();
 	}
-	if (!Array.isArray(data.l) || !data.l.length || data.l.length > 32) throw damaged();
-	const layers: StackLook = data.l.map((raw: unknown, i: number) => {
-		if (!raw || typeof raw !== 'object') throw damaged();
-		const x = raw as Record<string, unknown>;
-		const o = Number(x.o);
-		const m = Number(x.m);
-		if (!Number.isFinite(o) || o < 0 || o > 100 || !Number.isInteger(m) || m < 0 || m > 17) throw damaged();
-		const name = typeof x.n === 'string' && x.n.trim() ? x.n.trim().slice(0, 40) : `layer ${i + 1}`;
-		return { name, hidden: !!x.h, opacity: o, mode: m, params: readParams(x.p) };
-	});
 	const name = typeof data.n === 'string' && data.n.trim() ? data.n.trim().slice(0, 40) : 'Shared look';
-	return { name, layers };
+	return { name, params: readParams(data.p) };
 }

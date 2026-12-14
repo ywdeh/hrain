@@ -6,7 +6,7 @@
 
 <div class="toasts" role="status" aria-live="polite">
 	{#each toasts as t (t.id)}
-		<p class:error={t.kind === 'error'} data-glass transition:fly={{ y: -6, duration: motion(140), easing: cubicOut }}>{t.text}</p>
+		<p class:error={t.kind === 'error'} data-glass transition:fly={{ y: -6, duration: motion(140), easing: cubicOut }}>{t.text}{#if t.key}<span class="hint"><kbd>{t.key}</kbd> to undo</span>{/if}</p>
 	{/each}
 </div>
 
@@ -35,6 +35,13 @@
 		box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
 		color: var(--ink);
 		text-align: center;
+	}
+	.hint {
+		margin-left: 10px;
+		color: var(--ink-2);
+	}
+	.hint kbd {
+		margin-right: 4px;
 	}
 	.error {
 		color: #f2b3a6;

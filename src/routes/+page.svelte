@@ -12,9 +12,9 @@
 	import { slide, fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import {
-		DEFAULTS, BUILT_IN, ORIGINAL, BANDS, fresh, sameLook, loadUserPresets, storeUserPresets, freshStack, newLayer,
-		buildLayers, stackLook, stackKey, sameStack, toRender, layerId,
-		type GrainParams, type UserPreset, type Stack, type StackLook, type Layer
+		DEFAULTS, BUILT_IN, BANDS, fresh, sameLook, sameParams, isEmpty, applyLook, toLook, loadUserPresets, storeUserPresets, freshStack, newLayer,
+		buildLayers, stackLook, stackKey, toRender, layerId,
+		type GrainParams, type Look, type UserPreset, type Stack, type StackLook, type Layer
 	} from '#lib/grain/params.ts';
 	import { decode, save, pickFolder, saveInto, exportName, isTauri, pickPaths, readPath, fileName, type Format } from '#lib/io.ts';
 	import { prepareWindow, windowReady, systemMenu, isBrowserKey } from '#lib/native.svelte.ts';
@@ -120,7 +120,7 @@
 	}
 	let canvasCount = 0;
 	let collapsed = $state(false);
-	let layersCollapsed = $state(false);
+	let layersCollapsed = $state(true);
 
 	let zoom = $state<'fit' | number>('fit');
 	let center = { x: 0, y: 0 };
@@ -215,7 +215,6 @@
 	let loupeCorner = $state<Corner>('br');
 	let loupeDrop = $state<{ into: boolean; corner: Corner; r?: DOMRect } | null>(null);
 	let loupeDragging = $state(false);
-	let loupeCarry = $state<{ x: number; y: number } | null>(null);
 	const LOUPE_H = 236;
 	function clearCorner(c: Corner): Corner {
 		const side = c[1] === 'l' ? 'left' : 'right';
@@ -238,6 +237,7 @@
 	}
 	function dragLoupe(e: PointerEvent) {
 		if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+		const fig = e.currentTarget as HTMLElement;
 		const sx = e.clientX;
 		const sy = e.clientY;
 		let moved = false;
@@ -246,7 +246,8 @@
 		let ly = sy;
 		const place = () => {
 			raf = 0;
-			loupeCarry = { x: lx - 60, y: Math.max(TITLE_H + 4, ly - 22) };
+			fig.style.transform = `translate3d(${lx - sx}px, ${ly - sy}px, 0)`;
+			schedule();
 		};
 		const move = (ev: PointerEvent) => {
 			lx = ev.clientX;
@@ -266,7 +267,7 @@
 			if (raf) cancelAnimationFrame(raf);
 			loupeDragging = false;
 			loupeDrop = null;
-			loupeCarry = null;
+			fig.style.transform = '';
 			if (!moved) return;
 			const t = pickLoupe(ev.clientX, ev.clientY);
 			loupeIn = t.into;
@@ -325,9 +326,16 @@
 	const VERTICAL_W = 348;
 	function ghostAt(dock?: DockTarget) {
 		if (!dock) return '';
-		if (dock.mode === 'full') return `${css({ top: TITLE_H, [dock.side]: 0, width: VERTICAL_W, height: viewH - TITLE_H })}; border-radius: 0`;
-		const top = dock.v === 'top' ? TITLE_H + EDGE : Math.max(TITLE_H + EDGE, viewH - floatH - EDGE);
+		const lb = layersH ? layersH + (dock.mode === 'full' ? 0 : LAYER_GAP) : 0;
+		if (dock.mode === 'full') return `${css({ top: TITLE_H, [dock.side]: 0, width: VERTICAL_W, height: viewH - TITLE_H - lb })}; border-radius: 0`;
+		const top = dock.v === 'top' ? TITLE_H + EDGE : Math.max(TITLE_H + EDGE, viewH - floatH - EDGE - lb);
 		return css({ top, [dock.side]: EDGE, width: VERTICAL_W, height: floatH });
+	}
+	function layerGhostAt(dock?: DockTarget) {
+		if (!dock || !layersH) return '';
+		if (dock.mode === 'full') return `${css({ top: viewH - layersH, [dock.side]: 0, width: VERTICAL_W, height: layersH })}; border-radius: 0`;
+		const top = dock.v === 'top' ? TITLE_H + EDGE + floatH + LAYER_GAP : viewH - EDGE - layersH;
+		return css({ top, [dock.side]: EDGE, width: VERTICAL_W, height: layersH });
 	}
 
 	function storeLayout() {
@@ -370,7 +378,9 @@
 		let ly = sy;
 		const place = () => {
 			raf = 0;
-			el.style.transform = `translate3d(${lx - 60}px, ${Math.max(TITLE_H + 4, ly - 20)}px, 0)`;
+			const t = `translate3d(${lx - sx}px, ${ly - sy}px, 0)`;
+			el.style.transform = t;
+			if (layerEl) layerEl.style.transform = t;
 			schedule();
 		};
 		const move = (ev: PointerEvent) => {
@@ -380,11 +390,8 @@
 			if (!moved) {
 				moved = true;
 				el.style.transition = 'none';
-				el.classList.add('moving', 'carry');
-				el.style.left = '0px';
-				el.style.top = '0px';
-				el.style.right = 'auto';
-				el.style.bottom = 'auto';
+				el.classList.add('moving');
+				layerEl?.classList.add('moving');
 			}
 			const t = pickDock(lx, ly);
 			if (!snap || snap.mode !== t.mode || snap.side !== t.side || snap.v !== t.v) snap = t;
@@ -398,12 +405,12 @@
 			if (!moved) return;
 			el.style.transform = '';
 			const t = pickDock(ev.clientX, ev.clientY);
-			el.classList.remove('carry', 'moving');
-			el.style.left = '';
-			el.style.top = '';
-			el.style.right = '';
-			el.style.bottom = '';
+			el.classList.remove('moving');
 			el.style.transition = '';
+			if (layerEl) {
+				layerEl.style.transform = '';
+				layerEl.classList.remove('moving');
+			}
 			dockAlign = t.mode;
 			dockSide = t.side;
 			dockV = t.v;
@@ -608,10 +615,19 @@
 		center = { x: r.x + r.w / 2 - dx / z, y: r.y + r.h / 2 - dy / z };
 	}
 
-	let lookPreview = $state.raw<StackLook | null>(null);
+	let lookPreview = $state.raw<Look | null>(null);
 	function effectiveLayers() {
 		let list = ($state.snapshot(stack) as Stack).layers;
-		if (lookPreview) list = buildLayers(lookPreview);
+		const lp = lookPreview;
+		if (lp) {
+			const sel = layer.id;
+			list = list.map((l) => {
+				if (l.id !== sel) return l;
+				const p = fresh();
+				applyLook(p, lp);
+				return { ...l, params: { ...p, seed: l.params.seed } };
+			});
+		}
 		const bp = blendPreview;
 		if (bp) list = list.map((l) => (l.id === bp.id ? { ...l, mode: bp.v } : l));
 		return toRender(list);
@@ -698,15 +714,14 @@
 		}
 		if (animating) schedule();
 		if (dockEl && layerEl) {
-			const moving = dockEl.classList.contains('carry');
-			layerEl.style.visibility = moving ? 'hidden' : '';
+			const moving = dockEl.classList.contains('moving');
 			if (!moving && dockAlign === 'float' && dockV === 'top') {
 				const top = `${Math.round(dockEl.getBoundingClientRect().bottom + LAYER_GAP)}px`;
 				if (layerEl.style.top !== top) layerEl.style.top = top;
 			} else if (layerEl.style.top) layerEl.style.top = '';
 		}
 		if (dockEl) {
-			const hole = showLoupe && loupeIn && loupeEl && !loupeDragging && !dockEl.querySelector('[role=menu]') ? loupeEl.getBoundingClientRect() : null;
+			const hole = showLoupe && loupeIn && loupeEl && !dockEl.querySelector('[role=menu]') ? loupeEl.getBoundingClientRect() : null;
 			const dr = dockEl.getBoundingClientRect();
 			dockEl.style.setProperty('--hx', hole ? `${hole.left - dr.left}px` : '0px');
 			dockEl.style.setProperty('--hy', hole ? `${hole.top - dr.top}px` : '0px');
@@ -718,7 +733,7 @@
 				dockEl.style.setProperty('--hole', shape ? `url("${shape}")` : 'linear-gradient(#000, #000)');
 			}
 		}
-		if (showLoupe && loupeEl && !loupeDragging) {
+		if (showLoupe && loupeEl) {
 			const l = loupeEl.getBoundingClientRect();
 			const round: [number, number] = loupeIn ? [LENS_IN * d, LENS_IN * d] : [LENS_OUT * d, 0];
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y, round });
@@ -1426,14 +1441,14 @@
 	}
 
 	function savePreset(name: string) {
-		const layers = stackLook($state.snapshot(stack) as Stack);
+		const look = toLook($state.snapshot(params) as GrainParams);
 		const rest = userPresets.filter((p) => p.name.toLowerCase() !== name.toLowerCase());
-		userPresets = [{ name, layers }, ...rest];
+		userPresets = [{ name, params: look }, ...rest];
 		storeUserPresets($state.snapshot(userPresets));
 	}
-	function importPreset(name: string, layers: StackLook) {
+	function importPreset(name: string, look: Look) {
 		const rest = userPresets.filter((p) => p.name.toLowerCase() !== name.toLowerCase());
-		userPresets = [{ name, layers }, ...rest];
+		userPresets = [{ name, params: look }, ...rest];
 		storeUserPresets($state.snapshot(userPresets));
 	}
 	function deletePreset(name: string) {
@@ -1444,8 +1459,13 @@
 		stack.layers = buildLayers(look);
 		selId = topId();
 	}
-	function applyPreset(look: StackLook) {
-		setLayers(look);
+	function applyPreset(look: Look) {
+		const seed = layer.params.seed;
+		applyLook(layer.params, look);
+		layer.params.seed = seed;
+	}
+	function resetLayer() {
+		applyPreset({});
 	}
 	function resetAll() {
 		stack = freshStack();
@@ -1483,8 +1503,9 @@
 	function deleteLayer(id: number) {
 		const i = indexOf(id);
 		if (i < 0 || stack.layers.length < 2) return false;
-		stack.layers.splice(i, 1);
+		const [gone] = stack.layers.splice(i, 1);
 		if (selId === id) selId = stack.layers[Math.max(0, i - 1)].id;
+		toast(`Deleted ${gone.name}`, 'info', 4000, keys.undo);
 		return true;
 	}
 	function moveLayer(id: number, to: number) {
@@ -1538,7 +1559,7 @@
 			const lower = name.toLowerCase();
 			const mine = userPresets.find((p) => p.name.toLowerCase() === lower);
 			const found = mine ?? BUILT_IN.find((p) => p.name.toLowerCase() === lower);
-			if (found) return applyPreset(found.layers), true;
+			if (found) return applyPreset(found.params), true;
 			return false;
 		},
 		savePreset,
@@ -1609,10 +1630,10 @@
 		new Set((Object.keys(TAB_KEYS) as Tab[]).filter((t) => !sameLook(params, {}, TAB_KEYS[t])))
 	);
 	const currentPreset = $derived.by(() => {
-		const mine = userPresets.find((u) => sameStack(stack, u.layers));
+		const mine = userPresets.find((u) => sameParams(params, u.params));
 		if (mine) return mine.name;
-		if (sameStack(stack, ORIGINAL)) return 'Original';
-		return BUILT_IN.find((b) => sameStack(stack, b.layers))?.name ?? null;
+		if (isEmpty(params)) return 'Original';
+		return BUILT_IN.find((b) => sameParams(params, b.params))?.name ?? null;
 	});
 
 	function onKey(e: KeyboardEvent, down: boolean) {
@@ -2109,9 +2130,7 @@
 
 {#if snap}
 	<div class="snap-ghost" style={ghostAt(snap)} aria-hidden="true"></div>
-{/if}
-{#if loupeCarry}
-	<div class="loupe-carry" style="transform: translate3d({loupeCarry.x}px, {loupeCarry.y}px, 0)" aria-hidden="true"></div>
+	{#if layersH}<div class="snap-ghost" style={layerGhostAt(snap)} aria-hidden="true"></div>{/if}
 {/if}
 {#if loupeDrop}
 	{#if loupeDrop.into && loupeDrop.r}
@@ -2289,7 +2308,7 @@
 					onsave={savePreset}
 					onimport={importPreset}
 					ondelete={deletePreset}
-					onreset={resetAll}
+					onreset={resetLayer}
 					onpreview={(p) => (lookPreview = p)}
 				/>
 			{/snippet}
@@ -2673,22 +2692,12 @@
 		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
 		z-index: 40;
 	}
-	.loupe.lifted .lens {
-		background: rgb(255 255 255 / 0.05);
-		border-radius: 8px;
-	}
-	.loupe-carry {
-		position: fixed;
-		left: 0;
-		top: 0;
-		z-index: 60;
-		width: 120px;
-		height: 44px;
-		border-radius: 14px;
-		background: rgb(46 46 46);
-		border: var(--stroke) solid rgb(255 255 255 / 0.14);
+	.loupe.lifted {
+		position: relative;
+		z-index: 40;
+		opacity: 0.92;
 		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
-		pointer-events: none;
+		cursor: grabbing;
 	}
 	.loupe-ghost {
 		width: 280px;
@@ -2756,17 +2765,6 @@
 		margin: 0;
 		display: flex;
 		flex-direction: column;
-	}
-	.dock.vertical.carry {
-		width: 120px !important;
-		height: 44px !important;
-		min-height: 0;
-		overflow: hidden;
-		border-radius: 14px;
-		opacity: 0.92;
-	}
-	.dock.vertical.carry > :global(*) {
-		visibility: hidden;
 	}
 	.dock.vertical.align-float.v-bottom {
 		top: auto;

@@ -70,12 +70,12 @@ fn tools() -> Value {
         },
         {
             "name": "apply_preset",
-            "description": "Apply a preset by name. A preset holds a whole layer stack and replaces every layer of the photo; the crop is kept.",
+            "description": "Apply a preset by name to the selected layer. It replaces every setting of that layer; other layers, blend, opacity and the crop are kept.",
             "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] }
         },
         {
             "name": "save_preset",
-            "description": "Save every layer of the photo (settings, blend, opacity, hidden) as a preset. An existing preset with the same name is replaced.",
+            "description": "Save the settings of the selected layer as a preset. An existing preset with the same name is replaced.",
             "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] }
         },
         {

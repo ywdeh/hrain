@@ -2,9 +2,9 @@
 
 By [hedwy](https://hedwy.art).
 
-**[Download for Windows (portable)](https://github.com/ywdeh/hrain/raw/main/Hrain-portable-win64.zip)**
+**[Download for Windows (portable)](https://github.com/ywdeh/hrain/raw/main/hrain-portable-win64.zip)**
 
-Unzip and run `Hrain.exe`. It updates itself.
+Unzip and run `hrain-core.exe` (it adds a `Hrain` shortcut next to itself). It updates itself.
 
 ## Keyboard
 

@@ -249,7 +249,7 @@ fn ensure_shortcut() {
     let Ok(exe) = std::env::current_exe() else { return };
     let Some(dir) = exe.parent() else { return };
     let q = |p: &std::path::Path| p.to_string_lossy().replace('\'', "''");
-    let link = dir.join("hrain.lnk");
+    let link = dir.join("Hrain.lnk");
     let script = format!(
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{link}');if($s.TargetPath -ne '{exe}'){{$s.TargetPath='{exe}';$s.WorkingDirectory='{dir}';$s.IconLocation='{exe},0';$s.Save()}}",
         link = q(&link),

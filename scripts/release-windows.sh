@@ -11,22 +11,22 @@ REL=src-tauri/target/x86_64-pc-windows-gnu/release
 
 npx tauri build --target x86_64-pc-windows-gnu --no-bundle
 
-rm -rf "$OUT" && mkdir -p "$OUT/Hrain"
-cp "$REL/hrain.exe" "$OUT/Hrain.exe"
-cp "$REL/hrain.exe" "$OUT/Hrain/hrain-core.exe"
-cp "$REL/WebView2Loader.dll" "$OUT/Hrain/"
-(cd "$OUT" && zip -qr "Hrain-$VERSION-portable-win64.zip" Hrain && rm -rf Hrain)
+rm -rf "$OUT" && mkdir -p "$OUT/hrain"
+cp "$REL/hrain.exe" "$OUT/hrain.exe"
+cp "$REL/hrain.exe" "$OUT/hrain/hrain-core.exe"
+cp "$REL/WebView2Loader.dll" "$OUT/hrain/"
+(cd "$OUT" && zip -qr "hrain-$VERSION-portable-win64.zip" hrain && rm -rf hrain)
 
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$HRAIN_KEY")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
-	npx tauri signer sign "$OUT/Hrain.exe" >/dev/null
-SIG=$(cat "$OUT/Hrain.exe.sig")
-rm "$OUT/Hrain.exe.sig"
+	npx tauri signer sign "$OUT/hrain.exe" >/dev/null
+SIG=$(cat "$OUT/hrain.exe.sig")
+rm "$OUT/hrain.exe.sig"
 
 node -e '
 const [version, notes, sig, repo] = process.argv.slice(1);
 console.log(JSON.stringify({
   version, notes, signature: sig,
-  url: `https://raw.githubusercontent.com/${repo}/main/Hrain.exe`
+  url: `https://raw.githubusercontent.com/${repo}/main/hrain.exe`
 }, null, 2));' "$VERSION" "$NOTES" "$SIG" "$REPO" > "$OUT/latest.json"
 
 echo "Release files in $OUT:"

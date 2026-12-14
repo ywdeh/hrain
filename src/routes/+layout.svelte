@@ -122,7 +122,7 @@
 		background-image: var(--noise);
 		background-size: 160px 160px;
 		mix-blend-mode: overlay;
-		opacity: 0.1;
+		opacity: 0.15;
 		pointer-events: none;
 		z-index: 1;
 	}

@@ -161,6 +161,8 @@
 		width: 280px;
 		max-height: min(82vh, 720px);
 		overflow-y: auto;
+		scrollbar-width: none;
+		overscroll-behavior: contain;
 		padding: 8px;
 		border-radius: 14px;
 		background: var(--glass-strong);
@@ -198,7 +200,13 @@
 		outline: none;
 		border-color: var(--ink-3);
 	}
+	.menu::-webkit-scrollbar {
+		display: none;
+	}
 	.save button {
+		flex: none;
+		width: 72px;
+		text-align: center;
 		border: 0;
 		border-radius: 6px;
 		padding: 0 12px;

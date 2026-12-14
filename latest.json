@@ -1,6 +1,6 @@
 {
-  "version": "0.8.0",
-  "notes": "loupe can live inside the panel, crop zoom and pan",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1gydnJSVzNyOHYwQlBZdGZQaVE0WVdSdlNKT08vcEVscGFwTEliaEFaY2k5VXBMTjhVUmltTFluZ2gxYjUxL20yUTcyNFUwUXdMa2J2aWdCRHlSVXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEyMTkyCWZpbGU6SHJhaW4uZXhlCkM3VEthVWRvRWxTYnRqbjUzSmN3VVIvTlZmRlVxdlFzNFVYNUkxMUdFWDNTY29SVmZQSnNqR1l0aW1sWjVNWkJoRi9GSmxnOGhONjhYYWxJZWI0OUJRPT0K",
+  "version": "0.8.1",
+  "notes": "f1 menu, interface grain, loupe drag, preset menu cleanup",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2F6OE45MFd0TXNNZ2JxdDFIeVlOQ3NoZWxRWUhDOHdhU012ZTIwZklMYVhGNTQrRzllaVNkWWRKUWFJN3FCYWErQ0hBaDl3NjA0N2trNVVQc1IyK1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEzODExCWZpbGU6SHJhaW4uZXhlCnk4UTB4dDRGNURCUGlJUW9DanZINEQ2dTRLNk9MNWdRY2s0TlhyRjdtaHVxaU5nUFMzYmN2TEtpZ1d1SFREcEZvRFppUkg0ZTZHcEJ6clBtTGFRTkNnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

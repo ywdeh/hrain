@@ -176,8 +176,49 @@
 	}
 	let inspH = $state(0);
 	let loupeIn = $state(true);
+	type Corner = 'tl' | 'tr' | 'bl' | 'br';
+	let loupeCorner = $state<Corner>('br');
+	let loupeDrop = $state<{ into: boolean; corner: Corner; r?: DOMRect } | null>(null);
+	let loupeDragging = $state(false);
+	function pickLoupe(cx: number, cy: number) {
+		if (dockEl) {
+			const r = dockEl.getBoundingClientRect();
+			if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) return { into: true, corner: loupeCorner, r };
+		}
+		const corner = `${cy > (viewH + TITLE_H) / 2 ? 'b' : 't'}${cx > viewW / 2 ? 'r' : 'l'}` as Corner;
+		return { into: false, corner };
+	}
+	function dragLoupe(e: PointerEvent) {
+		if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+		const sx = e.clientX;
+		const sy = e.clientY;
+		let moved = false;
+		const move = (ev: PointerEvent) => {
+			if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+			if (!moved) {
+				moved = true;
+				loupeDragging = true;
+			}
+			loupeDrop = pickLoupe(ev.clientX, ev.clientY);
+		};
+		const up = (ev: PointerEvent) => {
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', up);
+			loupeDragging = false;
+			loupeDrop = null;
+			if (!moved) return;
+			const t = pickLoupe(ev.clientX, ev.clientY);
+			loupeIn = t.into;
+			loupeCorner = t.corner;
+			storeLayout();
+			schedule();
+			animateFrames(motion(220) + 40);
+		};
+		window.addEventListener('pointermove', move);
+		window.addEventListener('pointerup', up);
+	}
 	$effect(() => {
-		if (!(loupeIn && (showLoupe || showHisto))) inspH = 0;
+		if (!(loupeIn && !collapsed && (showLoupe || histoInDock))) inspH = 0;
 	});
 	let dockSize = $state({ w: 0, h: 0 });
 	let headH = $state(0);
@@ -186,6 +227,9 @@
 	let panelH = $state<Record<string, number>>({});
 	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
 	const bodyH = $derived(panelH[tab] ?? 0);
+	const inspSpace = $derived(viewH - TITLE_H - EDGE * 2 - (headH + bodyH + FOOT_H + 2));
+	const histoInDock = $derived(showHisto && (!showLoupe || inspSpace - 154 >= 110));
+	const lensH = $derived(Math.max(70, Math.min(200, inspSpace - 60 - (histoInDock ? 94 : 0))));
 	const floatH = $derived(Math.min((collapsed ? headH + 2 : headH + bodyH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2));
 	const reserve = $derived(dockSize);
 	const pinned = $derived(dockAlign === 'full');
@@ -222,7 +266,7 @@
 
 	function storeLayout() {
 		try {
-			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, align: dockAlign, v: dockV, loupeIn }));
+			localStorage.setItem(LAYOUT_KEY, JSON.stringify({ dock: dockSide, align: dockAlign, v: dockV, loupeIn, corner: loupeCorner }));
 		} catch {
 			return;
 		}
@@ -234,6 +278,7 @@
 			if (['float', 'full'].includes(l.align)) dockAlign = l.align;
 			if (['top', 'bottom'].includes(l.v)) dockV = l.v;
 			if (typeof l.loupeIn === 'boolean') loupeIn = l.loupeIn;
+			if (['tl', 'tr', 'bl', 'br'].includes(l.corner)) loupeCorner = l.corner;
 		} catch {
 			return;
 		}
@@ -574,7 +619,7 @@
 		}
 		if (animating) schedule();
 		if (dockEl) {
-			const hole = showLoupe && loupeIn && loupeEl ? loupeEl.getBoundingClientRect() : null;
+			const hole = showLoupe && loupeIn && loupeEl && !dockEl.querySelector('[role=menu]') ? loupeEl.getBoundingClientRect() : null;
 			const dr = dockEl.getBoundingClientRect();
 			dockEl.style.setProperty('--hx', hole ? `${hole.left - dr.left}px` : '0px');
 			dockEl.style.setProperty('--hy', hole ? `${hole.top - dr.top}px` : '0px');
@@ -1445,7 +1490,7 @@
 			redo();
 		} else if (mod && ['r', 'p', 'f', 'g', 'u', 'j'].includes(key)) {
 			e.preventDefault();
-		} else if (['f5', 'f7', 'f3'].includes(key) || (e.key === 'F12' && !import.meta.env.DEV)) {
+		} else if (['f1', 'f5', 'f7', 'f3'].includes(key) || (e.key === 'F12' && !import.meta.env.DEV)) {
 			e.preventDefault();
 		} else if (cropping && !typing && (e.key === 'Enter' || e.key === 'Escape')) {
 			e.preventDefault();
@@ -1782,25 +1827,24 @@
 <Tooltip />
 
 {#if doc && (showLoupe || showHisto) && !loupeIn}
-	<div class="inspector out out-{dockSide === 'left' ? 'right' : 'left'}" role="presentation">
+	<div class="inspector out c-{loupeCorner}" role="presentation">
 		{@render inspectorBody()}
 	</div>
 {/if}
 
 {#snippet inspectorBody()}
-		{#if showHisto}
+		{#if showHisto && (!loupeIn || histoInDock)}
 			<div class="histo" data-glass={loupeIn ? undefined : ''}>
 				<canvas bind:this={histCanvas}></canvas>
 			</div>
 		{/if}
 		{#if showLoupe}
-			<figure class="loupe">
-				<div class="lens" bind:this={loupeEl}></div>
+			<figure class="loupe" onpointerdown={dragLoupe}>
+				<div class="lens" bind:this={loupeEl} style:height={loupeIn ? `${lensH}px` : undefined}></div>
 				<figcaption>
 					{#each [1, 2, 4] as z}
 						<button aria-pressed={loupeZoom === z} onclick={() => (loupeZoom = z)}>{z * 100}%</button>
 					{/each}
-					<button class="where" aria-label={loupeIn ? 'Move the loupe out of the panel' : 'Move the loupe into the panel'} onclick={() => { loupeIn = !loupeIn; storeLayout(); }}>{loupeIn ? 'Float' : 'Dock'}</button>
 					<button class="lock" aria-pressed={lockMode !== 'follow'} aria-label={lockMode === 'follow' ? 'Pin the loupe' : 'Unpin the loupe'} title="{lockMode === 'follow' ? 'Pin to a spot, then click the photo' : 'Follow the pointer again'} (K)" onclick={toggleLock}>
 						{#if lockMode !== 'follow'}<Lock size={14} strokeWidth={2} />{:else}<LockOpen size={14} strokeWidth={2} />{/if}
 					</button>
@@ -1829,6 +1873,14 @@
 
 {#if snap}
 	<div class="snap-ghost" style={ghostAt(snap)} aria-hidden="true"></div>
+{/if}
+{#if loupeDrop}
+	{#if loupeDrop.into && loupeDrop.r}
+		{@const r = loupeDrop.r}
+		<div class="snap-ghost" style="left: {r.left}px; top: {r.top}px; width: {r.width}px; height: {r.height}px" aria-hidden="true"></div>
+	{:else}
+		<div class="snap-ghost loupe-ghost c-{loupeDrop.corner}" aria-hidden="true"></div>
+	{/if}
 {/if}
 
 <section
@@ -1887,12 +1939,6 @@
 			{#if collapsed}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
 		</button>
 	</div>
-
-	{#if (showLoupe || showHisto) && loupeIn}
-		<div class="inspector" bind:offsetHeight={inspH} data-drag>
-			{@render inspectorBody()}
-		</div>
-	{/if}
 
 	{#if !collapsed}
 		<div class="dock-body" data-drag style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
@@ -1967,6 +2013,12 @@
 				</div>
 			</div>
 		</div>
+		{#if (showLoupe || histoInDock) && loupeIn}
+			<div class="inspector" bind:offsetHeight={inspH} data-drag>
+				{@render inspectorBody()}
+			</div>
+		{/if}
+
 		<div class="dock-foot" data-drag>
 			{@render resetButton(tab)}
 			{#if tab === 'grain'}
@@ -2186,11 +2238,18 @@
 		padding: 0;
 		z-index: 5;
 	}
-	.inspector.out-right {
+	.inspector.out.c-tl,
+	.inspector.out.c-bl {
+		left: 20px;
+	}
+	.inspector.out.c-tr,
+	.inspector.out.c-br {
 		right: 20px;
 	}
-	.inspector.out-left {
-		left: 20px;
+	.inspector.out.c-tl,
+	.inspector.out.c-tr {
+		top: 62px;
+		bottom: auto;
 	}
 	.inspector.out .histo {
 		border-radius: 16px;
@@ -2262,9 +2321,6 @@
 		padding: 2px 7px;
 		border-radius: 5px;
 		font-variant-numeric: tabular-nums;
-	}
-	.loupe figcaption .where {
-		margin-left: 2px;
 	}
 	.loupe figcaption .lock {
 		display: grid;
@@ -2339,6 +2395,29 @@
 		opacity: 0.88;
 		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
 		z-index: 40;
+	}
+	.loupe-ghost {
+		width: 280px;
+		height: 236px;
+	}
+	.loupe-ghost.c-tl,
+	.loupe-ghost.c-bl {
+		left: 20px;
+	}
+	.loupe-ghost.c-tr,
+	.loupe-ghost.c-br {
+		right: 20px;
+	}
+	.loupe-ghost.c-tl,
+	.loupe-ghost.c-tr {
+		top: 62px;
+	}
+	.loupe-ghost.c-bl,
+	.loupe-ghost.c-br {
+		bottom: 20px;
+	}
+	.loupe {
+		cursor: grab;
 	}
 	.snap-ghost {
 		position: fixed;

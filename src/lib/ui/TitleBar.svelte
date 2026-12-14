@@ -130,7 +130,7 @@
 
 <svelte:window
 	onpointerdown={(e) => menuOpen && menuRoot && !menuRoot.contains(e.target as Node) && (menuOpen = false)}
-	onkeydown={(e) => menuOpen && e.key === 'Escape' && (menuOpen = false)}
+	onkeydown={(e) => { if (e.key === 'Escape' && menuOpen) menuOpen = false; else if (e.key === 'F1') { e.preventDefault(); menuOpen = !menuOpen; } }}
 	oncontextmenu={(e) => {
 		const t = e.target as HTMLElement;
 		if (t.hasAttribute?.('data-tauri-drag-region') && t.closest('.titlebar')) systemMenu(e.clientX, e.clientY);
@@ -143,7 +143,7 @@
 	data-glass={native.mica ? undefined : ''}
 >
 	<div class="appmenu" bind:this={menuRoot}>
-		<button class="app" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain{#if update}<i class="upd" aria-label="Update available"></i>{/if}</button>
+		<button class="app" title="Menu (F1)" aria-haspopup="true" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><img src={appIcon} alt="" draggable="false" />hrain{#if update}<i class="upd" aria-label="Update available"></i>{/if}</button>
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>

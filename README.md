@@ -1,4 +1,4 @@
-<img width="1010" height="479" alt="hrainwindow" src="https://github.com/user-attachments/assets/41a5ce29-38e3-48ef-84c9-9fc40acbc086" /><br />
+<img width="1010" height="479" alt="hrainwindow" src="https://github.com/user-attachments/assets/595ae002-c9cf-424a-a3e0-595052549820" /><br />
 
 # what is Hrain?
 as a designer and a photographer, I often edit pictures and add grainy and other effects to them.

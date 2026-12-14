@@ -116,7 +116,24 @@
 				const rf = (reset - min) / (max - min);
 				if (Math.abs(f - rf) * usable < SNAP) v = reset;
 			}
-			value = v === reset ? v : fine(v);
+			target = v === reset ? v : fine(v);
+			if (!raf) raf = requestAnimationFrame(glide);
+		};
+		let target = value;
+		let raf = 0;
+		let last = 0;
+		const glide = (now: number) => {
+			raf = 0;
+			const dt = last ? Math.min(100, now - last) : 16;
+			last = now;
+			const diff = target - value;
+			if (Math.abs(diff) <= (max - min) * 0.0008) {
+				value = target;
+				last = 0;
+				return;
+			}
+			value += diff * (1 - Math.exp(-dt / 55));
+			raf = requestAnimationFrame(glide);
 		};
 		apply();
 		const move = (ev: PointerEvent) => {
@@ -283,6 +300,7 @@
 	.rail::after {
 		content: '';
 		position: absolute;
+		pointer-events: none;
 		top: calc((var(--t) - var(--h)) / 2);
 		height: var(--h);
 		border-radius: 7px;
@@ -319,8 +337,8 @@
 		appearance: none;
 		display: block;
 		width: 100%;
-		height: var(--t);
-		margin: 0;
+		height: 34px;
+		margin: -6px 0;
 		padding: 0;
 		background: transparent;
 		cursor: default;

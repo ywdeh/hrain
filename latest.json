@@ -1,6 +1,6 @@
 {
-  "version": "0.7.7",
-  "notes": "picture stays put when the dock moves, simpler menu",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1V2RkFYTlVjV1Jvd00yVTFaS2JHY1FsTysxcEVvRTNyNDRpcFhucG9MQ210WGhVYlArYU5Jck41b0VVSkZFaVk1dTNpL21JNEhTdVpIVTRwR3pad1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjA2ODg5CWZpbGU6SHJhaW4uZXhlCmFJVlpxY3YwZVlWSGc0cGhRakxqWVowMDhtOGR3VEdIQmxlK0hNbHFkT0JuN0ZEdExNZVZhcjZxOWtrdThXVzZubFBQbHY5RmxxQUE3MUw0V2xiWENBPT0K",
+  "version": "0.7.8",
+  "notes": "slider click fix, bigger hit area, smooth glide",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1hZSURDbGZMckM2TmFzVkRFa2dua2JJZ1plT2NvUEoxNDR2aHhjZXZEZ1JqZkZjSSt6KzJzWVduZ0pFOG9aT21VODJ4cmlkSjNzeW40WUV2MkVWU0FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEwNDU3CWZpbGU6SHJhaW4uZXhlCkhuc2pyTXNQVTNxNUFjM1FKQS9DemFVamJqbVRWQTlYVXBwTHpCV0hpaTI5WHVXUkpuN3BYSThBVGJ3a1cwcGtOM2RVYS8xMEh5Z0NVMXZBd3J6T0RBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

@@ -180,6 +180,7 @@
 	let loupeCorner = $state<Corner>('br');
 	let loupeDrop = $state<{ into: boolean; corner: Corner; r?: DOMRect } | null>(null);
 	let loupeDragging = $state(false);
+	let loupeCarry = $state<{ x: number; y: number } | null>(null);
 	function pickLoupe(cx: number, cy: number) {
 		if (dockEl) {
 			const r = dockEl.getBoundingClientRect();
@@ -193,19 +194,32 @@
 		const sx = e.clientX;
 		const sy = e.clientY;
 		let moved = false;
+		let raf = 0;
+		let lx = sx;
+		let ly = sy;
+		const place = () => {
+			raf = 0;
+			loupeCarry = { x: lx - 60, y: Math.max(TITLE_H + 4, ly - 22) };
+		};
 		const move = (ev: PointerEvent) => {
-			if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+			lx = ev.clientX;
+			ly = ev.clientY;
+			if (!moved && Math.hypot(lx - sx, ly - sy) < 6) return;
 			if (!moved) {
 				moved = true;
 				loupeDragging = true;
 			}
-			loupeDrop = pickLoupe(ev.clientX, ev.clientY);
+			const t = pickLoupe(lx, ly);
+			if (!loupeDrop || loupeDrop.into !== t.into || loupeDrop.corner !== t.corner) loupeDrop = t;
+			if (!raf) raf = requestAnimationFrame(place);
 		};
 		const up = (ev: PointerEvent) => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
+			if (raf) cancelAnimationFrame(raf);
 			loupeDragging = false;
 			loupeDrop = null;
+			loupeCarry = null;
 			if (!moved) return;
 			const t = pickLoupe(ev.clientX, ev.clientY);
 			loupeIn = t.into;
@@ -299,23 +313,38 @@
 		const sx = e.clientX;
 		const sy = e.clientY;
 		let moved = false;
-		const move = (ev: PointerEvent) => {
-			if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
-			moved = true;
-			el.style.transition = 'none';
-			el.classList.add('moving', 'carry');
-			el.style.left = `${ev.clientX - 60}px`;
-			el.style.top = `${ev.clientY - 20}px`;
-			el.style.right = 'auto';
-			el.style.bottom = 'auto';
-			snap = pickDock(ev.clientX, ev.clientY);
+		let raf = 0;
+		let lx = sx;
+		let ly = sy;
+		const place = () => {
+			raf = 0;
+			el.style.transform = `translate3d(${lx - 60}px, ${Math.max(TITLE_H + 4, ly - 20)}px, 0)`;
 			schedule();
+		};
+		const move = (ev: PointerEvent) => {
+			lx = ev.clientX;
+			ly = ev.clientY;
+			if (!moved && Math.hypot(lx - sx, ly - sy) < 4) return;
+			if (!moved) {
+				moved = true;
+				el.style.transition = 'none';
+				el.classList.add('moving', 'carry');
+				el.style.left = '0px';
+				el.style.top = '0px';
+				el.style.right = 'auto';
+				el.style.bottom = 'auto';
+			}
+			const t = pickDock(lx, ly);
+			if (!snap || snap.mode !== t.mode || snap.side !== t.side || snap.v !== t.v) snap = t;
+			if (!raf) raf = requestAnimationFrame(place);
 		};
 		const up = async (ev: PointerEvent) => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
+			if (raf) cancelAnimationFrame(raf);
 			snap = null;
 			if (!moved) return;
+			el.style.transform = '';
 			const t = pickDock(ev.clientX, ev.clientY);
 			el.classList.remove('carry', 'moving');
 			el.style.left = '';
@@ -619,14 +648,14 @@
 		}
 		if (animating) schedule();
 		if (dockEl) {
-			const hole = showLoupe && loupeIn && loupeEl && !dockEl.querySelector('[role=menu]') ? loupeEl.getBoundingClientRect() : null;
+			const hole = showLoupe && loupeIn && loupeEl && !loupeDragging && !dockEl.querySelector('[role=menu]') ? loupeEl.getBoundingClientRect() : null;
 			const dr = dockEl.getBoundingClientRect();
 			dockEl.style.setProperty('--hx', hole ? `${hole.left - dr.left}px` : '0px');
 			dockEl.style.setProperty('--hy', hole ? `${hole.top - dr.top}px` : '0px');
 			dockEl.style.setProperty('--hw', hole ? `${hole.width}px` : '0px');
 			dockEl.style.setProperty('--hh', hole ? `${hole.height}px` : '0px');
 		}
-		if (showLoupe && loupeEl) {
+		if (showLoupe && loupeEl && !loupeDragging) {
 			const l = loupeEl.getBoundingClientRect();
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y });
 		}
@@ -813,7 +842,7 @@
 		animateFrames(motion(180) + 40);
 	});
 	$effect(() => {
-		void zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, inspH, loupeIn, reserve.w, reserve.h, bodyH, cropping;
+		void loupeDragging, zoom, loupeZoom, comparing, showLoupe, tab, collapsed, loupeEl, dockSide, inspH, loupeIn, reserve.w, reserve.h, bodyH, cropping;
 		schedule();
 	});
 
@@ -1839,7 +1868,7 @@
 			</div>
 		{/if}
 		{#if showLoupe}
-			<figure class="loupe" onpointerdown={dragLoupe}>
+			<figure class="loupe" class:lifted={loupeDragging} onpointerdown={dragLoupe}>
 				<div class="lens" bind:this={loupeEl} style:height={loupeIn ? `${lensH}px` : undefined}></div>
 				<figcaption>
 					{#each [1, 2, 4] as z}
@@ -1873,6 +1902,9 @@
 
 {#if snap}
 	<div class="snap-ghost" style={ghostAt(snap)} aria-hidden="true"></div>
+{/if}
+{#if loupeCarry}
+	<div class="loupe-carry" style="transform: translate3d({loupeCarry.x}px, {loupeCarry.y}px, 0)" aria-hidden="true"></div>
 {/if}
 {#if loupeDrop}
 	{#if loupeDrop.into && loupeDrop.r}
@@ -2395,6 +2427,23 @@
 		opacity: 0.88;
 		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
 		z-index: 40;
+	}
+	.loupe.lifted .lens {
+		background: rgb(255 255 255 / 0.05);
+		border-radius: 8px;
+	}
+	.loupe-carry {
+		position: fixed;
+		left: 0;
+		top: 0;
+		z-index: 60;
+		width: 120px;
+		height: 44px;
+		border-radius: 14px;
+		background: rgb(46 46 46);
+		border: var(--stroke) solid rgb(255 255 255 / 0.14);
+		box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+		pointer-events: none;
 	}
 	.loupe-ghost {
 		width: 280px;

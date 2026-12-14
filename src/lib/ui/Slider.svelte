@@ -116,24 +116,7 @@
 				const rf = (reset - min) / (max - min);
 				if (Math.abs(f - rf) * usable < SNAP) v = reset;
 			}
-			target = v === reset ? v : fine(v);
-			if (!raf) raf = requestAnimationFrame(glide);
-		};
-		let target = value;
-		let raf = 0;
-		let last = 0;
-		const glide = (now: number) => {
-			raf = 0;
-			const dt = last ? Math.min(100, now - last) : 16;
-			last = now;
-			const diff = target - value;
-			if (Math.abs(diff) <= (max - min) * 0.0008) {
-				value = target;
-				last = 0;
-				return;
-			}
-			value += diff * (1 - Math.exp(-dt / 55));
-			raf = requestAnimationFrame(glide);
+			value = v === reset ? v : fine(v);
 		};
 		apply();
 		const move = (ev: PointerEvent) => {

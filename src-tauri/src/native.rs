@@ -19,7 +19,7 @@ pub fn is_win11() -> bool {
 pub fn tune_webview<R: Runtime>(w: &WebviewWindow<R>) {
     let _ = w.with_webview(|wv| unsafe {
         use webview2_com::Microsoft::Web::WebView2::Win32::{
-            ICoreWebView2Settings3, ICoreWebView2Settings5, ICoreWebView2Settings6,
+            ICoreWebView2Settings3, ICoreWebView2Settings4, ICoreWebView2Settings5, ICoreWebView2Settings6,
         };
         use windows::core::Interface;
         let Ok(core) = wv.controller().CoreWebView2() else { return };
@@ -28,6 +28,10 @@ pub fn tune_webview<R: Runtime>(w: &WebviewWindow<R>) {
         let _ = settings.SetAreDefaultContextMenusEnabled(true);
         if let Ok(s3) = settings.cast::<ICoreWebView2Settings3>() {
             let _ = s3.SetAreBrowserAcceleratorKeysEnabled(false);
+        }
+        if let Ok(s4) = settings.cast::<ICoreWebView2Settings4>() {
+            let _ = s4.SetIsPasswordAutosaveEnabled(false);
+            let _ = s4.SetIsGeneralAutofillEnabled(false);
         }
         if let Ok(s5) = settings.cast::<ICoreWebView2Settings5>() {
             let _ = s5.SetIsPinchZoomEnabled(false);

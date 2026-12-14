@@ -20,14 +20,29 @@ pub fn data_dir() -> std::path::PathBuf {
         .unwrap_or_else(|| std::path::PathBuf::from("data"))
 }
 
-#[cfg(windows)]
-fn hide_path(path: &Path) {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, GetFileAttributesW, SetFileAttributesW};
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    let attrs = unsafe { GetFileAttributesW(wide.as_ptr()) };
-    if attrs != u32::MAX && attrs & FILE_ATTRIBUTE_HIDDEN == 0 {
-        unsafe { SetFileAttributesW(wide.as_ptr(), attrs | FILE_ATTRIBUTE_HIDDEN) };
+const WEBVIEW_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeTranslate,msAutofillEdgeCoupons,msShoppingExp,msEdgeShoppingAssistant,AutofillServerCommunication,SpellCheck,OptimizationHints,MediaRouter,Translate --disable-component-update --disable-background-networking --disable-sync --disable-domain-reliability --no-pings --disable-breakpad --disable-crash-reporter --no-first-run";
+
+fn trim_webview_data() {
+    let root = data_dir().join("webview").join("EBWebView");
+    let Ok(entries) = std::fs::read_dir(&root) else { return };
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() && e.file_name() != "Default" {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+    let profile = root.join("Default");
+    let Ok(entries) = std::fs::read_dir(&profile) else { return };
+    for e in entries.flatten() {
+        let name = e.file_name();
+        if name != "Local Storage" && name != "Preferences" {
+            let p = e.path();
+            if p.is_dir() {
+                let _ = std::fs::remove_dir_all(&p);
+            } else {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
     }
 }
 
@@ -244,7 +259,17 @@ fn ensure_shortcut() {
     let _ = std::process::Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
         .creation_flags(0x0800_0000)
-        .spawn();
+        .status();
+    refresh_icon(&exe);
+    refresh_icon(&link);
+}
+
+#[cfg(windows)]
+fn refresh_icon(path: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::{SHCNE_UPDATEITEM, SHCNF_PATHW, SHChangeNotify};
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe { SHChangeNotify(SHCNE_UPDATEITEM as i32, SHCNF_PATHW, wide.as_ptr().cast(), std::ptr::null()) };
 }
 
 #[tauri::command]
@@ -270,15 +295,6 @@ pub fn run() {
     #[cfg(windows)]
     wait_for_previous_exit();
     let _ = std::fs::create_dir_all(data_dir());
-    #[cfg(windows)]
-    {
-        hide_path(&data_dir());
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(dir) = exe.parent() {
-                hide_path(&dir.join("WebView2Loader.dll"));
-            }
-        }
-    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
@@ -293,9 +309,11 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            trim_webview_data();
             let cfg = app.config().app.windows.first().cloned().ok_or("no window config")?;
             let main = tauri::WebviewWindowBuilder::from_config(app.handle(), &cfg)?
                 .data_directory(data_dir().join("webview"))
+                .additional_browser_args(WEBVIEW_ARGS)
                 .build()?;
             restore_window(&main);
             let generation = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));

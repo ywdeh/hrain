@@ -29,12 +29,10 @@
 		onpasteall?: () => void;
 		onexportall?: (format: 'png' | 'jpeg') => void;
 		exportFormat?: 'png' | 'jpeg';
-		exportScale?: number;
-		exportDims?: string;
 		onbeforeupdate?: (go: () => void) => void;
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, exportScale = $bindable(1), exportDims = '', onbeforeupdate, oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, onbeforeupdate, oncopy, onpaste, onpasteall, onexportall, children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -149,7 +147,6 @@
 		{#if menuOpen}
 			<div class="menu" role="menu" data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 				<p class="ver">hrain {version}</p>
-				<p class="cap">File</p>
 				<button role="menuitem" class="item" onclick={() => { menuOpen = false; onopen(); }}>
 					<span>Open photos</span>
 					<kbd class="host">Ctrl O</kbd>
@@ -158,7 +155,7 @@
 					<span>New canvas</span>
 					<kbd class="host">Ctrl N</kbd>
 				</button>
-				<p class="cap">Export</p>
+				<div class="rule" role="separator"></div>
 				<div class="item inline" role="group" aria-label="Save as">
 					<span>Save as</span>
 					<span class="opts">
@@ -176,18 +173,7 @@
 						</span>
 					</div>
 				{/if}
-				<div class="item inline" role="group" aria-label="Export size">
-					<span>Size</span>
-					<span class="opts">
-						{#each [[1, '100%'], [0.75, '75%'], [0.5, '50%'], [0.25, '25%']] as [v, l]}
-							<button aria-pressed={exportScale === v} onclick={() => (exportScale = v as number)}>{l}</button>
-						{/each}
-					</span>
-				</div>
-				{#if exportDims}
-					<p class="dims">{exportDims} px</p>
-				{/if}
-				<p class="cap">Settings</p>
+				<div class="rule" role="separator"></div>
 				<button role="menuitem" class="item" disabled={!oncopy} onclick={() => { menuOpen = false; oncopy?.(); }}>
 					<span>Copy settings</span>
 					<kbd class="host">Ctrl Shift C</kbd>
@@ -201,7 +187,7 @@
 						<span>Paste settings to all photos</span>
 					</button>
 				{/if}
-				<p class="cap">App</p>
+				<div class="rule" role="separator"></div>
 				{#if desktop}
 					{#if update}
 						<button role="menuitem" class="item strong" disabled={updating} title={update.notes} onclick={() => (onbeforeupdate ? onbeforeupdate(installUpdate) : installUpdate())}>
@@ -369,16 +355,10 @@
 		border-radius: 50%;
 		corner-shape: round;
 	}
-	.cap {
-		margin: 12px 10px 4px;
-		color: var(--ink-3);
-		font-size: 12px;
-	}
-	.dims {
-		margin: -2px 10px 0;
-		color: var(--ink-3);
-		font-size: 12px;
-		font-variant-numeric: tabular-nums;
+	.rule {
+		height: 2px;
+		margin: 6px 4px;
+		background: var(--rule);
 	}
 	.item.inline {
 		min-height: 38px;
@@ -403,10 +383,6 @@
 	}
 	.item.inline .opts button:hover:not(:disabled) {
 		background: rgb(255 255 255 / 0.14);
-		color: var(--ink);
-	}
-	.item.inline .opts button[aria-pressed='true'] {
-		background: rgb(255 255 255 / 0.16);
 		color: var(--ink);
 	}
 	.item.inline .opts button:disabled {

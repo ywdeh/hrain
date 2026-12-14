@@ -1,6 +1,6 @@
 {
-  "version": "0.7.6",
-  "notes": "dock snaps to four corners or two sides, footer resets",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2ZzakVFOC9vK3VLZDdaZVRlVHpESlpVY0hSUG40aHFybzRBMGZxZEhwTzB1UXl6NWdDNFJOQ1dFZGpweGJSUmh4S25BS2d4eStXYTBycmhJQ3ZJWGcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjA2NjI1CWZpbGU6SHJhaW4uZXhlCjNIbXpSMllCWkxNOThoTy8rcldBZHUzaGJaV0NLTnFoSHZ4aVV3TmhQZ1pSUGordnZsRk5XMWRPY3ZPMHNySmNCT1MySTg1QWx4cmZnRkZtSzhxTUN3PT0K",
+  "version": "0.7.7",
+  "notes": "picture stays put when the dock moves, simpler menu",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1V2RkFYTlVjV1Jvd00yVTFaS2JHY1FsTysxcEVvRTNyNDRpcFhucG9MQ210WGhVYlArYU5Jck41b0VVSkZFaVk1dTNpL21JNEhTdVpIVTRwR3pad1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjA2ODg5CWZpbGU6SHJhaW4uZXhlCmFJVlpxY3YwZVlWSGc0cGhRakxqWVowMDhtOGR3VEdIQmxlK0hNbHFkT0JuN0ZEdExNZVZhcjZxOWtrdThXVzZubFBQbHY5RmxxQUE3MUw0V2xiWENBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/Hrain.exe"
 }

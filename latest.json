@@ -1,6 +1,6 @@
 {
-  "version": "0.8.6",
-  "notes": "layers with blend and opacity, presets hold all layers, rounded preview",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1c2VWdIcUMrZU5URk1PMThsUVJPVHpnN25la3VzMXNRMDJaZXl1bERJV0hoaEhQQm9rVTRNcDBiSEJsUGRuYTFjeE1tS2MxV3lWZUpueFA3dk0rbEFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjY3ODQzCWZpbGU6aHJhaW4uZXhlClhEQmN1cUNQK3htVVp6ZGR5UVZiUFhpdXZnT3ZBSEF3R211c0ZiYUFRbkdLSXZhWGVuTWJQM0lYLzExMTBPaU42TE1kZll4RHNDRWo4Sjlkb3FBVkNRPT0K",
+  "version": "0.8.7",
+  "notes": "layers in their own panel: blend, opacity, drag to reorder, drag out to delete, alt drag to copy; presets hold all layers; rounded preview",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2J2Z3FJU2Rta3JOMXNiczJuN2NQK2I3Uk1xMVBFK0xZYlZHVmRtUnVIZHV0TG5YR2ZhSHpENVhGcCtZTTkxM2x3MFRYSWU1TjU3MTdpV0sxNFdhQmdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjcxMjMwCWZpbGU6aHJhaW4uZXhlCnA4VTVOdStzcnN1YWFXcmxGVkxYSkNWVFA4TXhYamVTdVBRemxJZmh0OHpsMmhTVUROTDFKaVN1THVEUEVsc2RRNlYrMHA5b29lcEVWMm1sa0xtaUNRPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

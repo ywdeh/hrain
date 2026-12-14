@@ -1,25 +1,28 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
-	import { Eye, EyeOff, Plus, Copy, Trash2, Lock } from '@lucide/svelte';
+	import { Eye, EyeOff, Plus, Lock, ChevronUp, ChevronDown } from '@lucide/svelte';
+	import { slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import { motion } from '#lib/toast.svelte.ts';
 	import { BLEND_MODES } from '#lib/ui/Blend.svelte';
 	import type { Layer } from '#lib/grain/params.ts';
 
 	interface Props {
 		layers: Layer[];
 		selected: number;
-		image: string;
+		collapsed: boolean;
 		head: Snippet;
 		controls: Snippet;
 		onselect: (id: number) => void;
 		onadd: () => void;
-		onduplicate: (id: number) => void;
+		onduplicate: (id: number) => number | null;
 		ondelete: (id: number) => void;
 		onrename: (id: number, name: string) => void;
 		ontoggle: (id: number) => void;
 		onmove: (id: number, to: number) => void;
 	}
-	let { layers, selected, image, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onmove }: Props = $props();
+	let { layers, selected, collapsed = $bindable(), head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onmove }: Props = $props();
 
 	const ROW = 36;
 	const shown = $derived([...layers].reverse());
@@ -44,41 +47,63 @@
 	}
 
 	let list = $state<HTMLDivElement>();
-	let drag = $state<{ id: number; from: number; dy: number; to: number } | null>(null);
+	let root = $state<HTMLDivElement>();
+	type Drag = { id: number; name: string; from: number; to: number; x: number; y: number; w: number; out: boolean; copy: boolean };
+	let drag = $state<Drag | null>(null);
 	function press(e: PointerEvent, l: Layer, i: number) {
 		if (e.button !== 0 || (e.target as HTMLElement).closest('button, input')) return;
 		e.stopPropagation();
 		onselect(l.id);
+		const row = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const ox = e.clientX - row.left;
+		const oy = e.clientY - row.top;
+		const x0 = e.clientX;
 		const y0 = e.clientY;
 		let moved = false;
 		const move = (ev: PointerEvent) => {
-			const dy = ev.clientY - y0;
-			if (!moved && Math.abs(dy) < 4) return;
+			if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
 			moved = true;
-			const to = Math.max(0, Math.min(shown.length - 1, i + Math.round(dy / ROW)));
-			drag = { id: l.id, from: i, dy, to };
+			const box = root!.getBoundingClientRect();
+			const out = ev.clientX < box.left - 24 || ev.clientX > box.right + 24 || ev.clientY < box.top - 24 || ev.clientY > box.bottom + 24;
+			const to = out ? i : Math.max(0, Math.min(shown.length - 1, i + Math.round((ev.clientY - y0) / ROW)));
+			drag = { id: l.id, name: l.name, from: i, to, x: ev.clientX - ox, y: ev.clientY - oy, w: row.width, out, copy: ev.altKey };
 		};
 		const up = () => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
 			window.removeEventListener('pointercancel', up);
-			if (drag && drag.to !== drag.from) onmove(drag.id, layers.length - 1 - drag.to);
+			const d = drag;
 			drag = null;
+			if (!d) return;
+			if (d.out) {
+				if (!d.copy) ondelete(d.id);
+				return;
+			}
+			if (d.copy) {
+				const id = onduplicate(d.id);
+				if (id !== null) onmove(id, layers.length - 1 - d.to);
+			} else if (d.to !== d.from) onmove(d.id, layers.length - 1 - d.to);
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
 		window.addEventListener('pointercancel', up);
 	}
 	function shift(i: number) {
-		if (!drag) return 0;
-		if (i === drag.from) return drag.dy;
+		if (!drag || drag.copy || drag.out || i === drag.from) return 0;
 		if (drag.from < drag.to && i > drag.from && i <= drag.to) return -ROW;
 		if (drag.from > drag.to && i < drag.from && i >= drag.to) return ROW;
 		return 0;
 	}
+	const canDelete = $derived(layers.length > 1);
 	function rowKey(e: KeyboardEvent, l: Layer, i: number) {
 		if (renaming !== null) return;
-		if (e.key === 'Enter' || e.key === ' ') {
+		if (e.key === 'Delete') {
+			e.preventDefault();
+			ondelete(l.id);
+		} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+			e.preventDefault();
+			onduplicate(l.id);
+		} else if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault();
 			onselect(l.id);
 		} else if (e.key === 'F2') {
@@ -99,13 +124,25 @@
 	}
 </script>
 
-<div class="layers" data-drag>
+{#if drag}
+	<div class="ghost" class:out={drag.out && !drag.copy} class:dead={drag.out && !drag.copy && !canDelete} style="transform: translate3d({drag.x}px, {drag.y}px, 0); width: {drag.w}px" aria-hidden="true">
+		<span class="name" data-keep-case>{drag.name}</span>
+		<span class="hint">{drag.out ? (drag.copy ? 'Cancel' : canDelete ? 'Release to delete' : 'The last layer stays') : drag.copy ? 'Copy' : ''}</span>
+	</div>
+{/if}
+
+<div class="layers" data-drag bind:this={root}>
 	<div class="head" data-drag>
 		{@render head()}
 		<button class="icon" aria-label="Add layer" title="Add layer" onclick={onadd}>
 			<Plus size={18} strokeWidth={1.9} />
 		</button>
+		<button class="icon chev" aria-label={collapsed ? 'Show layers' : 'Hide layers'} title="{collapsed ? 'Show' : 'Hide'} layers" onclick={() => (collapsed = !collapsed)}>
+			{#if collapsed}<ChevronDown size={18} strokeWidth={1.9} />{:else}<ChevronUp size={18} strokeWidth={1.9} />{/if}
+		</button>
 	</div>
+	{#if !collapsed}
+	<div class="body" data-drag transition:slide={{ duration: motion(160), easing: cubicOut }}>
 	<div class="controls">
 		{@render controls()}
 	</div>
@@ -115,7 +152,7 @@
 				class="row"
 				class:sel={l.id === selected}
 				class:off={l.hidden}
-				class:lifted={drag?.id === l.id}
+				class:lifted={drag?.id === l.id && !drag.copy}
 				role="option"
 				aria-selected={l.id === selected}
 				tabindex={l.id === selected ? 0 : -1}
@@ -125,9 +162,6 @@
 				ondblclick={(e) => !(e.target as HTMLElement).closest('button') && startRename(l)}
 				onkeydown={(e) => rowKey(e, l, i)}
 			>
-				<button class="eye" aria-label={l.hidden ? `Show ${l.name}` : `Hide ${l.name}`} aria-pressed={!l.hidden} onclick={() => ontoggle(l.id)}>
-					{#if l.hidden}<EyeOff size={16} strokeWidth={1.9} />{:else}<Eye size={16} strokeWidth={1.9} />{/if}
-				</button>
 				{#if renaming === l.id}
 					<input class="rename" bind:this={field} bind:value={draft} maxlength="40" aria-label="Layer name" onblur={commitRename} onkeydown={renameKey} />
 				{:else}
@@ -136,31 +170,29 @@
 						{#if l.mode}{BLEND_MODES[l.mode]}{/if}
 						{#if l.opacity < 100}<span class="num">{l.opacity}%</span>{/if}
 					</span>
-					<span class="acts">
-						<button aria-label="Duplicate {l.name}" title="Duplicate" onclick={() => onduplicate(l.id)}>
-							<Copy size={14} strokeWidth={1.9} />
-						</button>
-						<button aria-label="Delete {l.name}" title="Delete" disabled={layers.length < 2} onclick={() => ondelete(l.id)}>
-							<Trash2 size={14} strokeWidth={1.9} />
-						</button>
-					</span>
 				{/if}
+				<button class="eye" aria-label={l.hidden ? `Show ${l.name}` : `Hide ${l.name}`} aria-pressed={!l.hidden} onclick={() => ontoggle(l.id)}>
+					{#if l.hidden}<EyeOff size={16} strokeWidth={1.9} />{:else}<Eye size={16} strokeWidth={1.9} />{/if}
+				</button>
 			</div>
 		{/each}
 	</div>
-	<div class="row base" aria-label="Photo, locked">
+	<div class="row base" aria-label="Image, locked">
+		<span class="name">image</span>
 		<span class="eye lock" aria-hidden="true"><Lock size={14} strokeWidth={1.9} /></span>
-		<span class="name" data-keep-case>{image}</span>
 	</div>
+	</div>
+	{/if}
 </div>
 
 <style>
 	.layers {
-		flex: none;
+		padding: 9px 9px 9px 12px;
+	}
+	.body {
 		display: grid;
 		gap: 10px;
-		padding: 12px 12px 14px;
-		border-top: var(--stroke) solid var(--line);
+		padding: 10px 3px 5px 0;
 	}
 	.head {
 		display: flex;
@@ -173,6 +205,10 @@
 	}
 	.head > :global(.presets .trigger) {
 		width: 100%;
+	}
+	.icon.chev {
+		background: none;
+		margin-left: -4px;
 	}
 	.icon {
 		display: grid;
@@ -192,13 +228,8 @@
 	}
 	.controls {
 		display: grid;
-		grid-template-columns: 128px 1fr;
-		align-items: start;
-		gap: 14px;
-		padding: 2px 10px 4px;
-	}
-	.controls > :global(.blend) {
-		padding-top: 6px;
+		grid-template-columns: 1fr 84px;
+		gap: 6px;
 	}
 	.list {
 		display: grid;
@@ -217,7 +248,7 @@
 		align-items: center;
 		gap: 6px;
 		height: 36px;
-		padding: 0 4px 0 2px;
+		padding: 0 2px 0 12px;
 		border-radius: 10px;
 		color: var(--ink-2);
 		cursor: default;
@@ -239,10 +270,43 @@
 		transition: transform 0.12s ease-out;
 	}
 	.dragging .row.lifted {
-		z-index: 1;
+		opacity: 0;
 		transition: none;
+	}
+	.ghost {
+		position: fixed;
+		left: 0;
+		top: 0;
+		z-index: 70;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: 36px;
+		padding: 0 12px;
+		border-radius: 10px;
 		background: rgb(56 56 56);
-		box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+		color: var(--ink);
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+		pointer-events: none;
+		transition: background-color 0.12s ease-out;
+	}
+	.ghost .hint {
+		flex: none;
+		font-size: 12px;
+		color: var(--ink-2);
+	}
+	.ghost.out {
+		background: rgb(40 40 40);
+		color: var(--ink-3);
+		opacity: 0.7;
+		box-shadow: 0 8px 20px rgb(0 0 0 / 0.3);
+	}
+	.ghost.out .name {
+		text-decoration: line-through;
+	}
+	.ghost.dead {
+		background: rgb(56 56 56);
+		opacity: 0.8;
 	}
 	.row.off .name,
 	.row.off .meta {
@@ -283,39 +347,6 @@
 	}
 	.num {
 		font-variant-numeric: tabular-nums;
-	}
-	.acts {
-		display: none;
-		flex: none;
-		gap: 2px;
-	}
-	.row:hover .acts,
-	.row.sel .acts,
-	.row:focus-within .acts {
-		display: flex;
-	}
-	.row:hover .meta,
-	.row.sel .meta,
-	.row:focus-within .meta {
-		display: none;
-	}
-	.acts button {
-		display: grid;
-		place-items: center;
-		width: 28px;
-		height: 28px;
-		padding: 0;
-		border: 0;
-		border-radius: 8px;
-		background: none;
-		color: var(--ink-3);
-	}
-	.acts button:hover:not(:disabled) {
-		color: var(--ink);
-		background: rgb(255 255 255 / 0.1);
-	}
-	.acts button:disabled {
-		opacity: 0.35;
 	}
 	.rename {
 		flex: 1;

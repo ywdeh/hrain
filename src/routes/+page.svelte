@@ -31,6 +31,7 @@
 	import NewCanvas from '#lib/ui/NewCanvas.svelte';
 	import Blend, { BLEND_MODES } from '#lib/ui/Blend.svelte';
 	import Layers from '#lib/ui/Layers.svelte';
+	import Scrub from '#lib/ui/Scrub.svelte';
 	import { handleBridge, type BridgeApi } from '#lib/bridge.ts';
 
 	interface Doc {
@@ -119,6 +120,7 @@
 	}
 	let canvasCount = 0;
 	let collapsed = $state(false);
+	let layersCollapsed = $state(false);
 
 	let zoom = $state<'fit' | number>('fit');
 	let center = { x: 0, y: 0 };
@@ -282,15 +284,19 @@
 	let dockSize = $state({ w: 0, h: 0 });
 	let headH = $state(0);
 	let layersH = $state(0);
+	let layerEl = $state<HTMLElement>();
+	let layerGrab = $state(false);
+	const LAYER_GAP = 10;
+	const below = $derived(layersH ? layersH + (dockAlign === 'full' ? 0 : LAYER_GAP) : 0);
 	let viewH = $state(900);
 	let viewW = $state(1440);
 	let panelH = $state<Record<string, number>>({});
 	const maxPanel = $derived(Math.max(0, ...Object.values(panelH)));
 	const bodyH = $derived(panelH[tab] ?? 0);
-	const inspSpace = $derived(viewH - TITLE_H - EDGE * 2 - (headH + bodyH + layersH + FOOT_H + 2));
+	const inspSpace = $derived(viewH - TITLE_H - EDGE * 2 - (headH + bodyH + FOOT_H + 2) - below);
 	const histoInDock = $derived(showHisto && (!showLoupe || inspSpace - 154 >= 110));
 	const lensH = $derived(Math.max(70, Math.min(200, inspSpace - 60 - (histoInDock ? 94 : 0))));
-	const floatH = $derived(Math.min((collapsed ? headH + 2 : headH + bodyH + layersH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2));
+	const floatH = $derived(Math.min((collapsed ? headH + 2 : headH + bodyH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2 - below));
 	const reserve = $derived(dockSize);
 	const pinned = $derived(dockAlign === 'full');
 	let snap = $state<DockTarget | null>(null);
@@ -412,9 +418,9 @@
 
 	const GRAB_CLEAR = 12;
 	let dockGrab = $state(false);
-	function canGrab(e: PointerEvent) {
-		if (!dockEl || !(e.target as HTMLElement).hasAttribute?.('data-drag')) return false;
-		const hits = dockEl.querySelectorAll('button, input, select, textarea, a, label, [role="slider"], [tabindex]:not([tabindex="-1"])');
+	function canGrab(e: PointerEvent, root: HTMLElement | undefined = dockEl) {
+		if (!root || !(e.target as HTMLElement).hasAttribute?.('data-drag')) return false;
+		const hits = root.querySelectorAll('button, input, select, textarea, a, label, [role="slider"], [tabindex]:not([tabindex="-1"])');
 		for (const n of hits) {
 			if (n.closest('[inert]')) continue;
 			const r = n.getBoundingClientRect();
@@ -691,6 +697,14 @@
 			glass.push({ x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, r: radius * d, a });
 		}
 		if (animating) schedule();
+		if (dockEl && layerEl) {
+			const moving = dockEl.classList.contains('carry');
+			layerEl.style.visibility = moving ? 'hidden' : '';
+			if (!moving && dockAlign === 'float' && dockV === 'top') {
+				const top = `${Math.round(dockEl.getBoundingClientRect().bottom + LAYER_GAP)}px`;
+				if (layerEl.style.top !== top) layerEl.style.top = top;
+			} else if (layerEl.style.top) layerEl.style.top = '';
+		}
 		if (dockEl) {
 			const hole = showLoupe && loupeIn && loupeEl && !loupeDragging && !dockEl.querySelector('[role=menu]') ? loupeEl.getBoundingClientRect() : null;
 			const dr = dockEl.getBoundingClientRect();
@@ -887,7 +901,7 @@
 		schedule();
 	});
 	$effect(() => {
-		const prefs = { format, collapsed, showLoupe, showHisto, clipWarn, guides };
+		const prefs = { format, collapsed, layersCollapsed, showLoupe, showHisto, clipWarn, guides };
 		try {
 			localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 		} catch {
@@ -899,6 +913,7 @@
 			const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
 			if (p.format === 'jpeg' || p.format === 'png') format = p.format;
 			if (typeof p.collapsed === 'boolean') collapsed = p.collapsed;
+			if (typeof p.layersCollapsed === 'boolean') layersCollapsed = p.layersCollapsed;
 			if (typeof p.showLoupe === 'boolean') showLoupe = p.showLoupe;
 			if (typeof p.showHisto === 'boolean') showHisto = p.showHisto;
 			if (typeof p.clipWarn === 'boolean') clipWarn = p.clipWarn;
@@ -913,7 +928,7 @@
 		schedule(true);
 	});
 	$effect(() => {
-		void bodyH, collapsed;
+		void bodyH, collapsed, layersCollapsed;
 		animateFrames(motion(180) + 40);
 	});
 	$effect(() => {
@@ -2109,6 +2124,7 @@
 
 <section
 	class="dock vertical side-{dockSide} align-{dockAlign} v-{dockV}"
+	style:--below="{below}px"
 	class:collapsed
 	class:idle={!doc}
 	inert={!doc}
@@ -2223,44 +2239,13 @@
 				</div>
 			</div>
 		</div>
-		<div class="layers-wrap" bind:offsetHeight={layersH}>
-			<Layers
-				layers={stack.layers}
-				selected={layer.id}
-				image={doc?.name ?? ""}
-				onselect={selectLayer}
-				onadd={() => addLayer()}
-				onduplicate={duplicateLayer}
-				ondelete={deleteLayer}
-				onrename={(id, name) => updateLayer(id, { name })}
-				ontoggle={(id) => updateLayer(id, { hidden: !stack.layers.find((l) => l.id === id)?.hidden })}
-				onmove={(id, to) => moveLayer(id, to)}
-			>
-				{#snippet head()}
-					<Presets
-						user={userPresets}
-						current={currentPreset}
-						onapply={applyPreset}
-						onsave={savePreset}
-						onimport={importPreset}
-						ondelete={deletePreset}
-						onreset={resetAll}
-						onpreview={(p) => (lookPreview = p)}
-					/>
-				{/snippet}
-				{#snippet controls()}
-					<Blend bind:value={layer.mode} onpreview={(v) => (blendPreview = v === null ? null : { id: layer.id, v })} />
-					<Slider label="Opacity" bind:value={layer.opacity} min={0} max={100} unit="%" reset={100} />
-				{/snippet}
-			</Layers>
-		</div>
 		{#if (showLoupe || histoInDock) && loupeIn}
-			<div class="inspector" bind:offsetHeight={inspH} data-drag>
+			<div class="inspector" bind:offsetHeight={inspH} data-drag transition:slide={{ duration: motion(160), easing: cubicOut }}>
 				{@render inspectorBody()}
 			</div>
 		{/if}
 
-		<div class="dock-foot" data-drag>
+		<div class="dock-foot" data-drag transition:slide={{ duration: motion(160), easing: cubicOut }}>
 			{@render resetButton(tab)}
 			<button class="ghost" disabled={pristine} onclick={askResetAll}>Reset all</button>
 			{#if tab === 'grain'}
@@ -2268,6 +2253,51 @@
 			{/if}
 		</div>
 	{/if}
+</section>
+
+<section
+	class="layer-panel side-{dockSide} align-{dockAlign} v-{dockV}"
+	class:idle={!doc}
+	inert={!doc}
+	bind:this={layerEl}
+	bind:offsetHeight={layersH}
+	aria-label="Layers"
+	data-glass
+	data-drag
+	class:grab={layerGrab}
+	onpointerdown={(e) => canGrab(e, layerEl) && dragDock(e, dockEl)}
+	onpointermove={(e) => !e.buttons && (layerGrab = canGrab(e, layerEl))}
+	onpointerleave={() => (layerGrab = false)}
+>
+		<Layers
+			layers={stack.layers}
+			selected={layer.id}
+			bind:collapsed={layersCollapsed}
+			onselect={selectLayer}
+			onadd={() => addLayer()}
+			onduplicate={duplicateLayer}
+			ondelete={deleteLayer}
+			onrename={(id, name) => updateLayer(id, { name })}
+			ontoggle={(id) => updateLayer(id, { hidden: !stack.layers.find((l) => l.id === id)?.hidden })}
+			onmove={(id, to) => moveLayer(id, to)}
+		>
+			{#snippet head()}
+				<Presets
+					user={userPresets}
+					current={currentPreset}
+					onapply={applyPreset}
+					onsave={savePreset}
+					onimport={importPreset}
+					ondelete={deletePreset}
+					onreset={resetAll}
+					onpreview={(p) => (lookPreview = p)}
+				/>
+			{/snippet}
+			{#snippet controls()}
+				<Blend bare label="Blend" bind:value={layer.mode} onpreview={(v) => (blendPreview = v === null ? null : { id: layer.id, v })} />
+				<Scrub label="Opacity" bind:value={layer.opacity} />
+			{/snippet}
+		</Layers>
 </section>
 
 {#if editingKeys}
@@ -2722,7 +2752,7 @@
 		bottom: auto;
 		width: 348px;
 		max-width: none;
-		max-height: calc(100vh - 82px);
+		max-height: calc(100vh - 82px - var(--below));
 		margin: 0;
 		display: flex;
 		flex-direction: column;
@@ -2740,12 +2770,12 @@
 	}
 	.dock.vertical.align-float.v-bottom {
 		top: auto;
-		bottom: 20px;
+		bottom: calc(20px + var(--below));
 	}
 	.dock.vertical.align-full {
 		top: 42px;
-		bottom: 0;
-		height: calc(100vh - 42px);
+		bottom: var(--below);
+		height: calc(100vh - 42px - var(--below));
 		max-height: none;
 		border-radius: 0;
 		box-shadow: none;
@@ -2764,6 +2794,50 @@
 	.dock.align-full .dock-body {
 		flex: 1 1 auto;
 		height: auto !important;
+	}
+	.layer-panel {
+		position: fixed;
+		z-index: 2;
+		bottom: 20px;
+		width: 348px;
+		border-radius: 20px;
+		background: var(--glass);
+		border: var(--stroke) solid var(--line);
+		box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
+		transition: opacity 0.16s ease-out, visibility 0s;
+	}
+	.layer-panel.idle {
+		opacity: 0;
+		visibility: hidden;
+	}
+	.layer-panel.side-left {
+		left: 20px;
+	}
+	.layer-panel.side-right {
+		right: 20px;
+	}
+	.layer-panel.align-float.v-top {
+		bottom: auto;
+	}
+	.layer-panel.align-full {
+		bottom: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.layer-panel.align-full.side-left {
+		left: 0;
+		border-color: var(--rule) var(--rule) transparent transparent;
+	}
+	.layer-panel.align-full.side-right {
+		right: 0;
+		border-color: var(--rule) transparent transparent var(--rule);
+	}
+	.layer-panel :global(:not([data-drag])) {
+		cursor: default;
+	}
+	.layer-panel.grab[data-drag],
+	.layer-panel.grab :global([data-drag]) {
+		cursor: grab;
 	}
 	.dock-foot .push {
 		margin-left: auto;

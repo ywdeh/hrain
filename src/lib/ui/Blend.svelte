@@ -17,9 +17,10 @@
 	interface Props {
 		value: number;
 		label?: string;
+		bare?: boolean;
 		onpreview?: (v: number | null) => void;
 	}
-	let { value = $bindable(), label = 'Blend', onpreview }: Props = $props();
+	let { value = $bindable(), label = 'Blend', bare = false, onpreview }: Props = $props();
 
 	let open = $state(false);
 	let trigger: HTMLButtonElement;
@@ -79,8 +80,8 @@
 />
 
 <div class="blend">
-	<span class="label">{label}</span>
-	<button class="pick" bind:this={trigger} aria-haspopup="true" aria-expanded={open} onclick={toggle}>
+	{#if !bare}<span class="label">{label}</span>{/if}
+	<button class="pick" bind:this={trigger} aria-label={bare ? label : undefined} title={bare ? label : undefined} aria-haspopup="true" aria-expanded={open} onclick={toggle}>
 		<span>{BLEND_MODES[value] ?? BLEND_MODES[0]}</span>
 		<ChevronDown size={14} strokeWidth={2} />
 	</button>
@@ -127,11 +128,11 @@
 		gap: 6px;
 		justify-content: space-between;
 		width: 100%;
-		height: 30px;
-		padding: 0 8px 0 12px;
+		height: 34px;
+		padding: 0 8px 0 10px;
 		border: 0;
-		border-radius: 9px;
-		background: rgb(255 255 255 / 0.06);
+		border-radius: 10px;
+		background: rgb(255 255 255 / 0.05);
 		color: var(--ink);
 		white-space: nowrap;
 	}

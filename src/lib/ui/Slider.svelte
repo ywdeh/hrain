@@ -99,9 +99,11 @@
 		value = Math.min(max, Math.max(min, parseFloat((value - notches * unit).toFixed(digits))));
 	}
 
+	let held = $state(false);
 	function press(e: PointerEvent) {
 		if (e.button !== 0) return;
 		e.preventDefault();
+		held = true;
 		const el = e.currentTarget as HTMLInputElement;
 		el.focus();
 		el.setPointerCapture(e.pointerId);
@@ -128,6 +130,7 @@
 			apply();
 		};
 		const up = () => {
+			held = false;
 			el.removeEventListener('pointermove', move);
 			el.removeEventListener('pointerup', up);
 			el.removeEventListener('pointercancel', up);
@@ -166,6 +169,7 @@
 	<div
 		class="rail"
 		class:tinted={!!track}
+		class:held
 		style="--f: {(value - min) / (max - min)}; --fill: {track ? `linear-gradient(rgb(30 30 30 / ${dim}), rgb(30 30 30 / ${dim})), ${track}` : fill}"
 	>
 		<input
@@ -279,7 +283,13 @@
 		color: var(--ink);
 		background: rgb(255 255 255 / 0.1);
 	}
+	@property --cut {
+		syntax: '<length>';
+		inherits: true;
+		initial-value: 15px;
+	}
 	.rail {
+		transition: --cut 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
 		--h: 14px;
 		--t: 22px;
 		--cx: calc(11px + (100% - 22px) * var(--f));
@@ -351,7 +361,16 @@
 		border: 0;
 		border-radius: 8px;
 		background: #dcdcdc;
-		transition: background-color 0.12s ease-out;
+		transition:
+			background-color 0.12s ease-out,
+			transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	.held {
+		--cut: 13px;
+	}
+	.held .range::-webkit-slider-thumb {
+		transform: scale(0.8, 1.14);
+		background-color: #fff;
 	}
 	.range:hover::-webkit-slider-thumb,
 	.range:active::-webkit-slider-thumb {

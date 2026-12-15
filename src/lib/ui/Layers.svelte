@@ -13,7 +13,6 @@
 		selected: number;
 		selectedIds: number[];
 		collapsed: boolean;
-		canFold: boolean;
 		onfold: () => void;
 		ongrip: (e: PointerEvent) => void;
 		head: Snippet;
@@ -28,7 +27,7 @@
 		load?: { value: number; ms: number; busy: boolean } | null;
 		onmove: (id: number, to: number) => void;
 	}
-	let { layers, selected, selectedIds, collapsed, canFold, onfold, ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
+	let { layers, selected, selectedIds, collapsed, onfold, ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
 
 	const ROW = 36;
 	const shown = $derived([...layers].reverse());
@@ -162,6 +161,10 @@
 		if (drag.from > drag.to && i < drag.from && i >= drag.to) return ROW;
 		return 0;
 	}
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return { destroy: () => node.remove() };
+	}
 	const canDelete = $derived(layers.length > (drag?.count ?? 1));
 	function rowKey(e: KeyboardEvent, l: Layer, i: number) {
 		if (renaming !== null) return;
@@ -194,7 +197,7 @@
 </script>
 
 {#if drag}
-	<div class="ghost" class:out={drag.out && !drag.copy} class:dead={drag.out && !drag.copy && !canDelete} style="transform: translate3d({drag.x}px, {drag.y}px, 0); width: {drag.w}px" aria-hidden="true">
+	<div class="ghost" use:portal class:out={drag.out && !drag.copy} class:dead={drag.out && !drag.copy && !canDelete} style="transform: translate3d({drag.x}px, {drag.y}px, 0); width: {drag.w}px" aria-hidden="true">
 		<span class="name" data-keep-case>{drag.count > 1 ? `${drag.count} layers` : drag.name}</span>
 		<span class="hint">{drag.out ? (drag.copy ? 'Cancel' : canDelete ? 'Release to delete' : 'The last layer stays') : drag.copy ? 'Copy' : ''}</span>
 	</div>
@@ -206,7 +209,7 @@
 		<button class="icon" aria-label="Add layer" title="Add layer" onclick={onadd}>
 			<Plus size={18} strokeWidth={1.9} />
 		</button>
-		<button class="icon chev" aria-label="Move layers" title={canFold ? `Drag to move, click to ${collapsed ? 'show' : 'hide'}` : 'Drag to move'} onpointerdown={ongrip} onclick={(e) => e.detail === 0 && onfold()}>
+		<button class="icon chev" aria-label="Move layers" title={`Drag to move, click to ${collapsed ? 'show' : 'hide'}`} onpointerdown={ongrip} onclick={(e) => e.detail === 0 && onfold()}>
 			<GripVertical size={18} strokeWidth={1.9} />
 		</button>
 	</div>

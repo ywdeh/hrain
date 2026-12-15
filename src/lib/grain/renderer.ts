@@ -10,6 +10,7 @@ export interface View {
 	cx: number;
 	cy: number;
 	round?: [number, number];
+	clip?: [number, number, number, number];
 }
 
 export interface Glass {
@@ -533,7 +534,14 @@ export class GrainRenderer {
 		if (w <= 0 || h <= 0) return;
 		const zoom = v.zoom * scale;
 		gl.viewport(x, y, w, h);
-		gl.scissor(x, y, w, h);
+		if (v.clip) {
+			const cx0 = Math.max(x, Math.round(v.clip[0] * scale));
+			const cx1 = Math.min(x + w, Math.round((v.clip[0] + v.clip[2]) * scale));
+			const cy1 = Math.min(y + h, canvasH - Math.round(v.clip[1] * scale));
+			const cy0 = Math.max(y, canvasH - Math.round((v.clip[1] + v.clip[3]) * scale));
+			if (cx1 <= cx0 || cy1 <= cy0) return;
+			gl.scissor(cx0, cy0, cx1 - cx0, cy1 - cy0);
+		} else gl.scissor(x, y, w, h);
 		gl.uniform2f(u.uOrigin, x, y);
 		gl.uniform2f(u.uViewSize, w, h);
 		gl.uniform2f(u.uRound, (v.round?.[0] ?? 0) * scale, (v.round?.[1] ?? 0) * scale);

@@ -1,6 +1,6 @@
 {
-  "version": "0.9.2",
-  "notes": "the interface stays smooth while the preview renders, esc cancels drags, new layer shortcuts and list keys",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1grVGJhQVZxendmL0RmZkxjV2NkMTk2WkdJcEpPRi91Q0NuT2FuOTQ2dTFKTVF5RDAyK1drSHM1SHd0VVhicGxpa1cyY2cweWtvM1VHUjY1UVRqS2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzM3NzEzCWZpbGU6aHJhaW4uZXhlCldmaWNKUDF4czNraWVnYWVsc2M3OFhYeHdVeEQ5UW12MVk2MEN3bEsxejR0c0FlUlJVRXlmSkVpdzRFMnlOTUlLQWRITmJLSklIZng0bzBOamp3NUJBPT0K",
+  "version": "0.9.3",
+  "notes": "multiple selected layers edit together, reset layer button, collapsible full-height panels, preview collapses with settings, cleaner layer drag",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1Z4YWIrSVVDNTJkWGVKVXh5NWFWWXNYL3hHM1JlWVNmUTZyQllKZXN2QlpsdjA5bGpaMHFrNjJaZWtYZjBaVFdCK2s1M2RybmlmWFFiRytibXhObGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzQyMTk3CWZpbGU6aHJhaW4uZXhlCjFSbHllMlRCNGM2MWk5SWE1N2JFVVY0VnhtRnNhL1R1K096ZHFQYllaK0pxaktCZEwyeWU3NldTMFlFYzFoSFMrY1A4WllETE5Md0dUVFJKWUVmb0NBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

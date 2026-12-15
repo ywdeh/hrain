@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { GrainRenderer, type View, type Glass } from '#lib/grain/renderer.ts';
 	import {
 		Sun, Blend as BlendIcon, PaintBucket, Orbit, CircleDotDashed, Lock, LockOpen,
@@ -198,18 +198,20 @@
 	let places = $state<Places>({ dock: { side: 'left', slot: 'top', order: 0 }, layers: { side: 'left', slot: 'top', order: 1 } });
 	const dockSide = $derived(places.dock.side);
 	const sameSide = $derived(places.dock.side === places.layers.side);
-	const dockShut = $derived(collapsed && places.dock.slot !== 'full');
-	const layersShut = $derived(layersCollapsed && places.layers.slot !== 'full');
+	const dockShut = $derived(collapsed);
+	const layersShut = $derived(layersCollapsed);
 	const folded = $derived({ dock: dockShut, layers: layersShut });
 	function foldDock() {
-		if (places.dock.slot !== 'full') collapsed = !collapsed;
+		collapsed = !collapsed;
 	}
 	function foldLayers() {
-		if (places.layers.slot !== 'full') layersCollapsed = !layersCollapsed;
+		layersCollapsed = !layersCollapsed;
 	}
 	const isPinned = (pl: Places, side: Side) => WINS.some((w) => pl[w].side === side && pl[w].slot === 'full');
 	function fillerOf(pl: Places, side: Side, f: Record<Win, boolean>): Win | undefined {
-		const full = WINS.filter((w) => pl[w].side === side && pl[w].slot === 'full' && !f[w]);
+		const all = WINS.filter((w) => pl[w].side === side && pl[w].slot === 'full');
+		const full = all.filter((w) => !f[w]);
+		if (!full.length) return [...all].sort((a, b) => pl[a].order - pl[b].order).pop();
 		return full.includes('dock') ? 'dock' : full[0];
 	}
 	function columns(pl: Places, h: Record<Win, number>, f: Record<Win, boolean>): Record<Win, Box> {
@@ -731,16 +733,16 @@
 		let list = ($state.snapshot(stack) as Stack).layers;
 		const lp = lookPreview;
 		if (lp) {
-			const sel = layer.id;
+			const sel = picked;
 			list = list.map((l) => {
-				if (l.id !== sel) return l;
+				if (!sel.includes(l.id)) return l;
 				const p = fresh();
 				applyLook(p, lp);
 				return { ...l, params: { ...p, seed: l.params.seed } };
 			});
 		}
 		const bp = blendPreview;
-		if (bp) list = list.map((l) => (l.id === bp.id ? { ...l, mode: bp.v } : l));
+		if (bp) list = list.map((l) => (l.id === bp.id || (picked.includes(bp.id) && picked.includes(l.id)) ? { ...l, mode: bp.v } : l));
 		return toRender(list);
 	}
 	let blendPreview = $state<{ id: number; v: number } | null>(null);
@@ -839,6 +841,18 @@
 		placeWindows();
 		const fig = showLoupe && loupeEl ? (loupeIn ? loupeEl : loupeEl.closest('figure')) : null;
 		const lensBox = fig ? fig.getBoundingClientRect() : null;
+		let lensClip: DOMRect | null = null;
+		if (lensBox && loupeIn && fig) {
+			let c = lensBox;
+			for (const n of [fig.closest('.inspector'), dockEl]) {
+				if (!n) continue;
+				const r = n.getBoundingClientRect();
+				const l = Math.max(c.left, r.left);
+				const t = Math.max(c.top, r.top);
+				c = new DOMRect(l, t, Math.max(0, Math.min(c.right, r.right) - l), Math.max(0, Math.min(c.bottom, r.bottom) - t));
+			}
+			if (c.width < lensBox.width - 0.5 || c.height < lensBox.height - 0.5) lensClip = c;
+		}
 		for (const el of [dockEl, layerEl]) {
 			if (!el) continue;
 			const er = el.getBoundingClientRect();
@@ -851,7 +865,8 @@
 				'--hh': hole ? `${hole.height}px` : '0px'
 			};
 			for (const k in vals) if (el.style.getPropertyValue(k) !== vals[k]) el.style.setProperty(k, vals[k]);
-			const shape = hole ? squircle(Math.round(hole.width), Math.round(hole.height), loupeIn ? LENS_IN : LENS_OUT) : '';
+			const cut = hole && lensClip ? [lensClip.left - hole.left, lensClip.top - hole.top, lensClip.width, lensClip.height].map(Math.round) : undefined;
+			const shape = hole ? squircle(Math.round(hole.width), Math.round(hole.height), loupeIn ? LENS_IN : LENS_OUT, cut) : '';
 			if (shape !== (holeShapes.get(el) ?? '')) {
 				holeShapes.set(el, shape);
 				el.style.setProperty('--hole', shape ? `url("${shape}")` : 'linear-gradient(#000, #000)');
@@ -860,7 +875,8 @@
 		if (showLoupe && loupeEl) {
 			const l = loupeEl.getBoundingClientRect();
 			const round: [number, number] = loupeIn ? [LENS_IN * d, LENS_IN * d] : [LENS_OUT * d, 0];
-			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y, round });
+			const clip: [number, number, number, number] | undefined = lensClip ? [lensClip.left * d, lensClip.top * d, lensClip.width * d, lensClip.height * d] : undefined;
+			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y, round, clip });
 		}
 		const look = { clip: clipWarn && !comparing, mono: monoView, split: splitView && !cropping && !comparing ? splitAt : null, band: comparing ? null : mixPicking ? mixUnder : (mixHover ?? null) };
 		const key = JSON.stringify([renderer.version, cw, ch, renderer.crop, comparing, views, glass, look]);
@@ -873,7 +889,7 @@
 	const LENS_IN = 12;
 	const LENS_OUT = 16;
 	const holeShapes = new WeakMap<HTMLElement, string>();
-	function squircle(w: number, h: number, r: number) {
+	function squircle(w: number, h: number, r: number, cut?: number[]) {
 		const pts: string[] = [];
 		const corner = (cx: number, cy: number, sx: number, sy: number, from: number) => {
 			for (let i = 0; i <= 12; i++) {
@@ -889,7 +905,8 @@
 		corner(r, r, -1, -1, 1);
 		corner(r, h - r, -1, 1, 2);
 		corner(w - r, h - r, 1, 1, 3);
-		const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><path d='M${pts.join('L')}Z'/></svg>`;
+		const clip = cut ? `<clipPath id='c'><rect x='${cut[0]}' y='${cut[1]}' width='${cut[2]}' height='${cut[3]}'/></clipPath>` : '';
+		const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${clip}<path${cut ? " clip-path='url(#c)'" : ''} d='M${pts.join('L')}Z'/></svg>`;
 		return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 	}
 
@@ -1591,9 +1608,11 @@
 		selId = topId();
 	}
 	function applyPreset(look: Look) {
-		const seed = layer.params.seed;
-		applyLook(layer.params, look);
-		layer.params.seed = seed;
+		for (const l of pickedLayers) {
+			const seed = l.params.seed;
+			applyLook(l.params, look);
+			l.params.seed = seed;
+		}
 	}
 	function resetLayer() {
 		applyPreset({});
@@ -1647,25 +1666,37 @@
 		return true;
 	}
 	const groupOf = (id: number) => (picked.length > 1 && picked.includes(id) ? picked : [id]);
-	let prevSel = 0;
-	let prevOpacity = 0;
-	let prevMode = 0;
+	let syncFrom: Layer | null = null;
+	let syncSel = '';
+	let syncWas: Record<string, string> = {};
 	$effect(() => {
-		const id = layer.id;
-		const op = layer.opacity;
-		const mo = layer.mode;
-		const others = extraIds;
-		if (id === prevSel && others.length) {
-			for (const l of stack.layers) {
-				if (l.id === id || !others.includes(l.id)) continue;
-				if (op !== prevOpacity) l.opacity = op;
-				if (mo !== prevMode) l.mode = mo;
-			}
+		const l = layer;
+		const now: Record<string, string> = { opacity: JSON.stringify(l.opacity), mode: JSON.stringify(l.mode) };
+		for (const [k, v] of Object.entries(l.params)) if (k !== 'seed') now[k] = JSON.stringify(v);
+		const sel = extraIds.join(',');
+		if (l === syncFrom && sel === syncSel && extraIds.length) {
+			const diff = Object.keys(now).filter((k) => now[k] !== syncWas[k]);
+			if (diff.length)
+				untrack(() => {
+					for (const o of stack.layers) {
+						if (o === l || !extraIds.includes(o.id)) continue;
+						for (const k of diff) {
+							const v = JSON.parse(now[k]);
+							if (k === 'opacity') o.opacity = v;
+							else if (k === 'mode') o.mode = v;
+							else (o.params as unknown as Record<string, unknown>)[k] = v;
+						}
+					}
+				});
 		}
-		prevSel = id;
-		prevOpacity = op;
-		prevMode = mo;
+		syncFrom = l;
+		syncSel = sel;
+		syncWas = now;
 	});
+	const pickedLayers = $derived(stack.layers.filter((l) => picked.includes(l.id)));
+	function newPattern() {
+		for (const l of pickedLayers) l.params.seed = (Math.random() * 2 ** 31) | 0;
+	}
 	function addLayer(name?: string) {
 		const l = newLayer(name?.trim().slice(0, 40) || nextName());
 		stack.layers.splice(indexOf(layer.id) + 1, 0, l);
@@ -1746,15 +1777,7 @@
 		const full = passMs * toRender(stack.layers).length;
 		return { value: Math.min(1, full / LOAD_FULL), ms: Math.round(full), busy: rendering };
 	});
-	const pristine = $derived(stackKey(stack) === stackKey(freshStack()));
-	function askResetAll() {
-		const n = stack.layers.length;
-		confirm = {
-			title: 'Reset all settings?',
-			body: `${n === 1 ? 'The layer' : `All ${n} layers`} on ${doc?.name ?? 'this photo'} go back to one empty layer and the crop is removed. You can undo this.`,
-			actions: [{ label: 'Reset all', kind: 'danger', run: () => { confirm = null; resetAll(); } }]
-		};
-	}
+	const layersDirty = $derived(pickedLayers.some((l) => !sameLook(l.params, {})));
 
 	const TAB_KEYS: Record<Tab, (keyof GrainParams)[]> = {
 		light: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'clarity', 'sharpen', 'fade'],
@@ -1764,9 +1787,11 @@
 		grain: ['amount', 'size', 'roughness', 'softness', 'color', 'grainTint', 'grainTintAmount', 'grainShadows', 'grainMidtones', 'grainHighlights']
 	};
 	function resetTab(id: Tab = tab) {
-		const f = fresh() as unknown as Record<string, unknown>;
-		const p = params as unknown as Record<string, unknown>;
-		for (const k of TAB_KEYS[id]) p[k] = f[k];
+		for (const l of pickedLayers) {
+			const f = fresh() as unknown as Record<string, unknown>;
+			const p = l.params as unknown as Record<string, unknown>;
+			for (const k of TAB_KEYS[id]) p[k] = f[k];
+		}
 	}
 	const bridgeApi: BridgeApi = {
 		photo: () => doc?.name ?? null,
@@ -1842,12 +1867,12 @@
 		],
 		grain: [
 			{ id: 'texture', label: 'Texture', keys: ['amount', 'size', 'roughness', 'softness', 'color', 'grainTint', 'grainTintAmount'] },
-			{ id: 'response', label: 'Where it shows', keys: ['grainShadows', 'grainMidtones', 'grainHighlights'] }
+			{ id: 'response', label: 'Tones', keys: ['grainShadows', 'grainMidtones', 'grainHighlights'] }
 		]
 	};
 	let sub = $state<Record<string, string>>({ light: 'tone', glow: 'glow', grain: 'texture' });
 	const changedTabs = $derived(
-		new Set((Object.keys(TAB_KEYS) as Tab[]).filter((t) => !sameLook(params, {}, TAB_KEYS[t])))
+		new Set((Object.keys(TAB_KEYS) as Tab[]).filter((t) => pickedLayers.some((l) => !sameLook(l.params, {}, TAB_KEYS[t]))))
 	);
 	const currentPreset = $derived.by(() => {
 		const mine = userPresets.find((u) => sameParams(params, u.params));
@@ -2412,7 +2437,7 @@
 				<Redo2 size={18} strokeWidth={1.9} />
 			</button>
 		</div>
-		<button class="icon chev-btn grip" aria-label="Move adjustments" title={places.dock.slot === 'full' ? 'Drag to move' : `Drag to move, click to ${dockShut ? 'show' : 'hide'}`} onpointerdown={(e) => dragWin(e, 'dock', foldDock)} onclick={(e) => e.detail === 0 && foldDock()}>
+		<button class="icon chev-btn grip" aria-label="Move adjustments" title={`Drag to move, click to ${dockShut ? 'show' : 'hide'}`} onpointerdown={(e) => dragWin(e, 'dock', foldDock)} onclick={(e) => e.detail === 0 && foldDock()}>
 			<GripVertical size={18} strokeWidth={1.9} />
 		</button>
 	</div>
@@ -2488,16 +2513,16 @@
 			</div>
 		</div>
 		{#if (showLoupe || histoInDock) && loupeIn}
-			<div class="inspector" bind:offsetHeight={inspH} data-drag transition:slide={{ duration: motion(160), easing: cubicOut }}>
+			<div class="inspector" bind:offsetHeight={inspH} data-drag transition:slide|global={{ duration: motion(160), easing: cubicOut }}>
 				{@render inspectorBody(1)}
 			</div>
 		{/if}
 
 		<div class="dock-foot" data-drag transition:slide={{ duration: motion(160), easing: cubicOut }}>
+			<button class="ghost" disabled={!layersDirty} onclick={resetLayer}>{pickedLayers.length > 1 ? 'Reset layers' : 'Reset layer'}</button>
 			{@render resetButton(tab)}
-			<button class="ghost" disabled={pristine} onclick={askResetAll}>Reset all</button>
 			{#if tab === 'grain'}
-				<button class="ghost push" disabled={!params.amount} onclick={() => (params.seed = (Math.random() * 2 ** 31) | 0)}>New pattern</button>
+				<button class="ghost push" disabled={!pickedLayers.some((l) => l.params.amount)} onclick={newPattern}>New pattern</button>
 			{/if}
 		</div>
 	{/if}
@@ -2521,7 +2546,6 @@
 			selected={layer.id}
 			selectedIds={picked}
 			collapsed={layersShut}
-			canFold={places.layers.slot !== 'full'}
 			onfold={foldLayers}
 			ongrip={(e) => dragWin(e, 'layers', foldLayers)}
 			onselect={selectLayer}
@@ -3063,14 +3087,17 @@
 	.dock-foot .push {
 		margin-left: auto;
 	}
+	.dock-foot .ghost {
+		padding: 0 11px;
+	}
 	.dock-foot {
 		flex: none;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		gap: 6px;
 		min-height: 62px;
-		padding: 13px 22px 14px;
+		padding: 13px 18px 14px;
 		border-top: var(--stroke) solid var(--line);
 	}
 	.dock.side-left {
@@ -3100,6 +3127,23 @@
 	.vertical .tabs {
 		grid-area: tabs;
 		justify-content: space-between;
+		gap: 2px;
+		margin-right: 10px;
+		padding: 3px;
+		border-radius: 13px;
+		background: rgb(255 255 255 / 0.04);
+	}
+	.vertical .tabs button {
+		height: 34px;
+	}
+	.vertical .tools {
+		gap: 0;
+	}
+	.vertical .tools .icon {
+		color: var(--ink-3);
+	}
+	.vertical .tools .icon:not(:disabled):hover {
+		color: var(--ink);
 	}
 	.vertical .tabs button span {
 		display: none;

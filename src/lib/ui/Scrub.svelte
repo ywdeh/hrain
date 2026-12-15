@@ -11,6 +11,7 @@
 
 	let field = $state<HTMLInputElement>();
 	let editing = $state(false);
+	let held = $state(false);
 	let text = $state('');
 	const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)));
 
@@ -20,6 +21,7 @@
 		const x0 = e.clientX;
 		const v0 = value;
 		let moved = false;
+		held = true;
 		const el = e.currentTarget as HTMLElement;
 		el.setPointerCapture(e.pointerId);
 		const move = (ev: PointerEvent) => {
@@ -29,6 +31,7 @@
 			value = clamp(v0 + dx / 2);
 		};
 		const stop = () => {
+			held = false;
 			el.removeEventListener('pointermove', move);
 			el.removeEventListener('pointerup', up);
 			el.removeEventListener('pointercancel', up);
@@ -80,7 +83,7 @@
 	}
 </script>
 
-<div class="scrub" class:editing role="group" aria-label={label} title={editing ? undefined : label} onpointerdown={press} onwheel={wheel}>
+<div class="scrub" class:editing class:held role="group" aria-label={label} title={editing ? undefined : label} onpointerdown={press} onwheel={wheel}>
 	<span class="icon" aria-hidden="true"></span>
 	{#if editing}
 		<input bind:this={field} bind:value={text} aria-label={label} inputmode="numeric" onblur={commit} onkeydown={key} />
@@ -104,6 +107,7 @@
 		touch-action: none;
 	}
 	.scrub:hover,
+	.scrub.held,
 	.scrub.editing {
 		background: rgb(255 255 255 / 0.1);
 	}
@@ -115,6 +119,10 @@
 		background:
 			conic-gradient(rgb(255 255 255 / 0.55) 25%, transparent 0 50%, rgb(255 255 255 / 0.55) 0 75%, transparent 0) 0 0 / 6px 6px;
 		box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55);
+		transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	.held .icon {
+		transform: scale(1.25) rotate(90deg);
 	}
 	button,
 	input {

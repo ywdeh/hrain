@@ -21,7 +21,9 @@ export type Action =
 	| 'clipping'
 	| 'mono'
 	| 'guides'
-	| 'hidePanel';
+	| 'hidePanel'
+	| 'addLayer'
+	| 'duplicateLayer';
 
 export const ACTIONS: { id: Action; label: string; def: string; group: string }[] = [
 	{ id: 'menu', label: 'Open the hrain menu', def: 'F1', group: 'App' },
@@ -34,6 +36,8 @@ export const ACTIONS: { id: Action; label: string; def: string; group: string }[
 	{ id: 'undo', label: 'Undo', def: 'Ctrl Z', group: 'Edit' },
 	{ id: 'redo', label: 'Redo', def: 'Ctrl Shift Z', group: 'Edit' },
 	{ id: 'crop', label: 'Crop', def: 'C', group: 'Edit' },
+	{ id: 'addLayer', label: 'New layer', def: 'Ctrl Shift N', group: 'Edit' },
+	{ id: 'duplicateLayer', label: 'Duplicate layer', def: 'Ctrl J', group: 'Edit' },
 	{ id: 'hidePanel', label: 'Hide or show adjustments', def: 'H', group: 'Edit' },
 	{ id: 'fit', label: 'Fit to window', def: 'Ctrl 0', group: 'Zoom' },
 	{ id: 'actualSize', label: 'Switch between fit and 100%', def: 'Z', group: 'Zoom' },

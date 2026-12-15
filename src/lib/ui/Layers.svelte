@@ -13,6 +13,8 @@
 		selected: number;
 		selectedIds: number[];
 		collapsed: boolean;
+		canFold: boolean;
+		onfold: () => void;
 		ongrip: (e: PointerEvent) => void;
 		head: Snippet;
 		controls: Snippet;
@@ -23,10 +25,10 @@
 		onrename: (id: number, name: string) => void;
 		ontoggle: (id: number, hidden: boolean) => void;
 		onsweep: (on: boolean) => void;
-		load?: { value: number; ms: number } | null;
+		load?: { value: number; ms: number; busy: boolean } | null;
 		onmove: (id: number, to: number) => void;
 	}
-	let { layers, selected, selectedIds, collapsed = $bindable(), ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
+	let { layers, selected, selectedIds, collapsed, canFold, onfold, ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
 
 	const ROW = 36;
 	const shown = $derived([...layers].reverse());
@@ -69,16 +71,29 @@
 		let moved = false;
 		const move = (ev: PointerEvent) => {
 			if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+			if (!moved) document.documentElement.classList.add('grabbing');
 			moved = true;
 			const box = root!.getBoundingClientRect();
 			const out = ev.clientX < box.left - 24 || ev.clientX > box.right + 24 || ev.clientY < box.top - 24 || ev.clientY > box.bottom + 24;
 			const to = out ? i : Math.max(0, Math.min(shown.length - 1, i + Math.round((ev.clientY - y0) / ROW)));
 			drag = { id: l.id, name: l.name, count: selectedIds.length > 1 && selectedIds.includes(l.id) ? selectedIds.length : 1, from: i, to, x: ev.clientX - ox, y: ev.clientY - oy, w: row.width, out, copy: ev.altKey };
 		};
-		const up = () => {
+		const stop = () => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
 			window.removeEventListener('pointercancel', up);
+			window.removeEventListener('keydown', esc, true);
+			document.documentElement.classList.remove('grabbing');
+		};
+		const esc = (ev: KeyboardEvent) => {
+			if (ev.key !== 'Escape') return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			stop();
+			drag = null;
+		};
+		const up = () => {
+			stop();
 			const d = drag;
 			drag = null;
 			if (!d) {
@@ -97,12 +112,24 @@
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
 		window.addEventListener('pointercancel', up);
+		window.addEventListener('keydown', esc, true);
 	}
+	$effect(() => {
+		const id = selected;
+		tick().then(() => list?.querySelector<HTMLElement>(`[data-layer="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
+	});
 	let sweeping = $state(false);
 	function sweep(e: PointerEvent, l: Layer, i: number) {
 		if (e.button !== 0) return;
 		e.preventDefault();
 		e.stopPropagation();
+		if (e.altKey) {
+			const alone = !l.hidden && layers.every((x) => x.id === l.id || x.hidden);
+			onsweep(true);
+			for (const x of layers) ontoggle(x.id, alone ? false : x.id !== l.id);
+			onsweep(false);
+			return;
+		}
 		const hide = !l.hidden;
 		let last = i;
 		sweeping = true;
@@ -141,9 +168,10 @@
 		if (e.key === 'Delete') {
 			e.preventDefault();
 			ondelete(l.id);
-		} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+		} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
 			e.preventDefault();
-			onduplicate(l.id);
+			onselect(shown[0].id, 'one');
+			if (shown.length > 1) onselect(shown[shown.length - 1].id, 'range');
 		} else if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault();
 			onselect(l.id);
@@ -158,7 +186,7 @@
 			e.preventDefault();
 			const next = shown[i + (e.key === 'ArrowUp' ? -1 : 1)];
 			if (next) {
-				onselect(next.id);
+				onselect(next.id, e.shiftKey ? 'range' : 'one');
 				tick().then(() => list?.querySelector<HTMLElement>(`[data-layer="${next.id}"]`)?.focus());
 			}
 		}
@@ -178,7 +206,7 @@
 		<button class="icon" aria-label="Add layer" title="Add layer" onclick={onadd}>
 			<Plus size={18} strokeWidth={1.9} />
 		</button>
-		<button class="icon chev" aria-label={collapsed ? 'Show layers' : 'Hide layers'} title="Drag to move, click to {collapsed ? 'show' : 'hide'}" onpointerdown={ongrip} onclick={(e) => e.detail === 0 && (collapsed = !collapsed)}>
+		<button class="icon chev" aria-label="Move layers" title={canFold ? `Drag to move, click to ${collapsed ? 'show' : 'hide'}` : 'Drag to move'} onpointerdown={ongrip} onclick={(e) => e.detail === 0 && onfold()}>
 			<GripVertical size={18} strokeWidth={1.9} />
 		</button>
 	</div>
@@ -226,7 +254,7 @@
 	</div>
 	{#if load}
 		<div class="load" title="Estimated time to redraw every layer on this computer, {load.ms} ms">
-			<span class="meter" class:high={load.value > 0.75}><span style:width="{load.value > 0 ? Math.max(4, Math.round(load.value * 100)) : 0}%"></span></span>
+			<span class="meter" class:high={load.value > 0.75} class:busy={load.busy}><span style:width="{load.value > 0 || load.busy ? Math.max(4, Math.round(load.value * 100)) : 0}%"></span></span>
 		</div>
 	{/if}
 	</div>
@@ -460,5 +488,13 @@
 	}
 	.meter.high > span {
 		background: rgb(255 255 255 / 0.6);
+	}
+	.meter.busy > span {
+		animation: busy 0.7s ease-in-out 0.15s infinite alternate;
+	}
+	@keyframes busy {
+		to {
+			opacity: 0.35;
+		}
 	}
 </style>

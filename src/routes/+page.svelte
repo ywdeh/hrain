@@ -177,6 +177,7 @@
 	const PREFS_KEY = 'hrain.prefs.v1';
 
 	let needProcess = false;
+	let needDraw = false;
 	let frame = 0;
 
 	const TITLE_H = 42;
@@ -197,7 +198,15 @@
 	let places = $state<Places>({ dock: { side: 'left', slot: 'top', order: 0 }, layers: { side: 'left', slot: 'top', order: 1 } });
 	const dockSide = $derived(places.dock.side);
 	const sameSide = $derived(places.dock.side === places.layers.side);
-	const folded = $derived({ dock: collapsed, layers: layersCollapsed });
+	const dockShut = $derived(collapsed && places.dock.slot !== 'full');
+	const layersShut = $derived(layersCollapsed && places.layers.slot !== 'full');
+	const folded = $derived({ dock: dockShut, layers: layersShut });
+	function foldDock() {
+		if (places.dock.slot !== 'full') collapsed = !collapsed;
+	}
+	function foldLayers() {
+		if (places.layers.slot !== 'full') layersCollapsed = !layersCollapsed;
+	}
 	const isPinned = (pl: Places, side: Side) => WINS.some((w) => pl[w].side === side && pl[w].slot === 'full');
 	function fillerOf(pl: Places, side: Side, f: Record<Win, boolean>): Win | undefined {
 		const full = WINS.filter((w) => pl[w].side === side && pl[w].slot === 'full' && !f[w]);
@@ -309,9 +318,24 @@
 			if (r?.top !== loupeDrop?.top || r?.left !== loupeDrop?.left) loupeDrop = r;
 			if (!raf) raf = requestAnimationFrame(place);
 		};
+		const esc = (ev: KeyboardEvent) => {
+			if (ev.key !== 'Escape') return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', up);
+			window.removeEventListener('keydown', esc, true);
+			if (raf) cancelAnimationFrame(raf);
+			loupeDragging = false;
+			loupeDrop = null;
+			el.style.transform = '';
+			document.documentElement.classList.remove('grabbing');
+			schedule();
+		};
 		const up = async (ev: PointerEvent) => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
+			window.removeEventListener('keydown', esc, true);
 			if (raf) cancelAnimationFrame(raf);
 			loupeDragging = false;
 			loupeDrop = null;
@@ -336,9 +360,10 @@
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
+		window.addEventListener('keydown', esc, true);
 	}
 	$effect(() => {
-		if (!(loupeIn && !collapsed && (showLoupe || histoInDock))) inspH = 0;
+		if (!(loupeIn && !dockShut && (showLoupe || histoInDock))) inspH = 0;
 	});
 	let dockSize = $state({ w: 0, h: 0 });
 	let headH = $state(0);
@@ -360,7 +385,7 @@
 	const inspSpace = $derived(viewH - TITLE_H - EDGE * 2 - (headH + bodyH + FOOT_H + 2) - below);
 	const histoInDock = $derived(showHisto && (!showLoupe || inspSpace - 154 >= 110));
 	const lensH = $derived(Math.max(70, Math.min(200, inspSpace - 60 - (histoInDock ? 94 : 0))));
-	const dockNat = $derived(Math.min((collapsed ? headH + 2 : headH + bodyH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2 - below));
+	const dockNat = $derived(Math.min((dockShut ? headH + 2 : headH + bodyH + FOOT_H + 2) + inspH, viewH - TITLE_H - EDGE * 2 - below));
 	const shape = $derived(columns(places, { dock: dockNat, layers: layersNat }, folded));
 	const reserve = $derived(dockSize);
 	let moving = $state<{ win: Win; to: Places } | null>(null);
@@ -392,6 +417,8 @@
 
 	function placeWindows() {
 		if (!dockEl || !layerEl) return;
+		if (viewH !== window.innerHeight) viewH = window.innerHeight;
+		if (viewW !== window.innerWidth) viewW = window.innerWidth;
 		const els: Record<Win, HTMLElement> = { dock: dockEl, layers: layerEl };
 		const boxes = columns(places, { dock: dockEl.offsetHeight, layers: layerEl.offsetHeight }, folded);
 		for (const w of WINS) {
@@ -486,9 +513,25 @@
 			if (!moving || JSON.stringify(moving.to) !== JSON.stringify(to)) moving = { win: w, to };
 			if (!raf) raf = requestAnimationFrame(place);
 		};
+		const esc = (ev: KeyboardEvent) => {
+			if (ev.key !== 'Escape') return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', up);
+			window.removeEventListener('keydown', esc, true);
+			if (raf) cancelAnimationFrame(raf);
+			moving = null;
+			el.style.transform = '';
+			el.classList.remove('moving');
+			el.style.transition = '';
+			document.documentElement.classList.remove('grabbing');
+			schedule();
+		};
 		const up = async (ev: PointerEvent) => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
+			window.removeEventListener('keydown', esc, true);
 			if (raf) cancelAnimationFrame(raf);
 			moving = null;
 			document.documentElement.classList.remove('grabbing');
@@ -509,6 +552,7 @@
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
+		window.addEventListener('keydown', esc, true);
 	}
 
 
@@ -707,11 +751,14 @@
 
 	function schedule(process = false) {
 		needProcess ||= process;
+		needDraw = true;
 		if (!frame) frame = requestAnimationFrame(render);
 	}
 
 	function renderNow() {
 		if (frame) cancelAnimationFrame(frame);
+		frame = 0;
+		needDraw = true;
 		render();
 	}
 
@@ -724,23 +771,22 @@
 		if (canvas.width !== cw || canvas.height !== ch) {
 			canvas.width = cw;
 			canvas.height = ch;
+			needDraw = true;
 		}
 		if (!doc) {
 			renderer.draw([]);
+			drawnKey = '';
 			return;
 		}
 		renderer.crop = cropping ? null : [...stack.crop];
 		if (needProcess) {
-			const t0 = performance.now();
-			renderer.process(effectiveLayers(), stack.crop);
-			if (!layersCollapsed && renderer.lastPasses > 0) {
-				renderer.measure();
-				const per = (performance.now() - t0) / renderer.lastPasses;
-				passMs = passMs ? passMs * 0.6 + per * 0.4 : per;
-			}
+			renderer.begin(effectiveLayers(), stack.crop);
 			needProcess = false;
-			needHist = true;
 		}
+		renderer.work();
+		if (rendering !== renderer.busy) rendering = renderer.busy;
+		if (!needDraw) return;
+		needDraw = false;
 		if (needHist && showHisto && histCanvas) {
 			const now = performance.now();
 			if (now - histAt >= HIST_EVERY) {
@@ -816,8 +862,13 @@
 			const round: [number, number] = loupeIn ? [LENS_IN * d, LENS_IN * d] : [LENS_OUT * d, 0];
 			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: loupeZoom, cx: loupe.x, cy: loupe.y, round });
 		}
-		renderer.draw(views, comparing, glass, { clip: clipWarn && !comparing, mono: monoView, split: splitView && !cropping && !comparing ? splitAt : null, band: comparing ? null : mixPicking ? mixUnder : (mixHover ?? null) });
+		const look = { clip: clipWarn && !comparing, mono: monoView, split: splitView && !cropping && !comparing ? splitAt : null, band: comparing ? null : mixPicking ? mixUnder : (mixHover ?? null) };
+		const key = JSON.stringify([renderer.version, cw, ch, renderer.crop, comparing, views, glass, look]);
+		if (key === drawnKey) return;
+		drawnKey = key;
+		renderer.draw(views, comparing, glass, look);
 	}
+	let drawnKey = '';
 
 	const LENS_IN = 12;
 	const LENS_OUT = 16;
@@ -1022,7 +1073,7 @@
 		schedule(true);
 	});
 	$effect(() => {
-		void bodyH, collapsed, layersCollapsed;
+		void bodyH, dockShut, layersShut;
 		animateFrames(motion(180) + 40);
 	});
 	$effect(() => {
@@ -1564,6 +1615,7 @@
 		const at = indexOf(id);
 		if (at < 0) return false;
 		if (mode === 'range') {
+			if (indexOf(anchorId) < 0) anchorId = selId;
 			const from = indexOf(anchorId);
 			if (from < 0) {
 				selId = id;
@@ -1618,6 +1670,8 @@
 		const l = newLayer(name?.trim().slice(0, 40) || nextName());
 		stack.layers.splice(indexOf(layer.id) + 1, 0, l);
 		selId = l.id;
+		extraIds = [];
+		anchorId = l.id;
 		return l.id;
 	}
 	function duplicateLayer(id: number) {
@@ -1687,9 +1741,10 @@
 		return true;
 	}
 	let passMs = $state(0);
+	let rendering = $state(false);
 	const layerLoad = $derived.by(() => {
 		const full = passMs * toRender(stack.layers).length;
-		return { value: Math.min(1, full / LOAD_FULL), ms: Math.round(full) };
+		return { value: Math.min(1, full / LOAD_FULL), ms: Math.round(full), busy: rendering };
 	});
 	const pristine = $derived(stackKey(stack) === stackKey(freshStack()));
 	function askResetAll() {
@@ -1909,6 +1964,12 @@
 		}
 		if (cropping) return false;
 		switch (a) {
+			case 'addLayer':
+				addLayer();
+				break;
+			case 'duplicateLayer':
+				duplicateLayer(selId);
+				break;
 			case 'actualSize':
 				zoomTo(zoom === 'fit' ? 1 : 'fit');
 				break;
@@ -1936,7 +1997,7 @@
 				break;
 			}
 			case 'hidePanel':
-				collapsed = !collapsed;
+				foldDock();
 				break;
 		}
 		return true;
@@ -1988,7 +2049,13 @@
 			});
 		}
 		try {
-			renderer = new GrainRenderer(canvas);
+			const r = new GrainRenderer(canvas);
+			r.oncommit = () => {
+				needHist = true;
+				if (r.lastPasses > 0) passMs = r.lastMs;
+				schedule();
+			};
+			renderer = r;
 		} catch (err) {
 			error = err instanceof Error ? err.message : String(err);
 		}
@@ -2021,7 +2088,11 @@
 			if (!isTauri() && dirtyIds.size) e.preventDefault();
 		};
 		window.addEventListener('beforeunload', beforeUnload);
-		const onResize = () => tick().then(renderNow);
+		const onResize = () => {
+			viewH = window.innerHeight;
+			viewW = window.innerWidth;
+			tick().then(renderNow);
+		};
 		window.addEventListener('resize', onResize);
 		return () => {
 			undrop?.();
@@ -2306,7 +2377,7 @@
 	class:pinned={shape.dock?.pinned}
 	class:fill={shape.dock?.fill}
 	class:follow={shape.dock?.follow}
-	class:collapsed
+	class:collapsed={dockShut}
 	class:idle={!doc}
 	inert={!doc}
 	bind:this={dockEl}
@@ -2341,12 +2412,12 @@
 				<Redo2 size={18} strokeWidth={1.9} />
 			</button>
 		</div>
-		<button class="icon chev-btn grip" aria-label={collapsed ? 'Show adjustments' : 'Hide adjustments'} title="Drag to move, click to {collapsed ? 'show' : 'hide'}" onpointerdown={(e) => dragWin(e, 'dock', () => (collapsed = !collapsed))} onclick={(e) => e.detail === 0 && (collapsed = !collapsed)}>
+		<button class="icon chev-btn grip" aria-label="Move adjustments" title={places.dock.slot === 'full' ? 'Drag to move' : `Drag to move, click to ${dockShut ? 'show' : 'hide'}`} onpointerdown={(e) => dragWin(e, 'dock', foldDock)} onclick={(e) => e.detail === 0 && foldDock()}>
 			<GripVertical size={18} strokeWidth={1.9} />
 		</button>
 	</div>
 
-	{#if !collapsed}
+	{#if !dockShut}
 		<div class="dock-body" data-drag data-scroll class:fade-top={fadeTop} class:fade-bottom={fadeBottom} bind:this={bodyEl} onscroll={updateFade} style:height="{bodyH}px" transition:slide={{ duration: motion(160), easing: cubicOut }}>
 			<div class="panels" data-drag>
 				<div class="panel" data-drag class:on={tab === 'light'} bind:offsetHeight={panelH.light} role="tabpanel" aria-label={tabs.find((t) => t.id === 'light')?.label} inert={tab !== 'light'}>
@@ -2449,8 +2520,10 @@
 			layers={stack.layers}
 			selected={layer.id}
 			selectedIds={picked}
-			bind:collapsed={layersCollapsed}
-			ongrip={(e) => dragWin(e, 'layers', () => (layersCollapsed = !layersCollapsed))}
+			collapsed={layersShut}
+			canFold={places.layers.slot !== 'full'}
+			onfold={foldLayers}
+			ongrip={(e) => dragWin(e, 'layers', foldLayers)}
 			onselect={selectLayer}
 			onadd={() => addLayer()}
 			onduplicate={duplicateLayer}

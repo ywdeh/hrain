@@ -52,6 +52,28 @@ function program(gl: WebGL2RenderingContext, frag: string, names: string[]) {
 
 const needsMips = (p: GrainParams) => p.clarity !== 0 || p.sharpen !== 0 || p.edgeSoftness > 0 || p.aberration > 0 || p.fisheye > 0 || p.bloom > 0 || p.halation > 0;
 
+type Step =
+	| { kind: 'glow'; layer: RenderLayer; input: number }
+	| { kind: 'pass'; layer: RenderLayer; input: number; out: number; y: number }
+	| { kind: 'mips'; out: number };
+
+interface Job {
+	keys: string[];
+	frame: number[];
+	steps: Step[];
+	out: number;
+	cache: number;
+	cacheAt: number;
+	passes: number;
+	t0: number;
+}
+
+const START_BUDGET = 2e6;
+const MIN_BUDGET = 3e4;
+const CHUNK_MS = 24;
+const MAX_BUDGET = 2e8;
+const MIN_ROWS = 8;
+
 const levels = (w: number, h: number) => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
 export class GrainRenderer {
@@ -242,68 +264,184 @@ export class GrainRenderer {
 	private keys: string[] = [];
 	private cacheAt = 0;
 	private cacheIdx = -1;
+	private outIdx = -1;
+	private job: Job | null = null;
+	private next: { layers: RenderLayer[]; frame: number[] } | null = null;
+	private fence: WebGLSync | null = null;
+	private sent = 0;
+
+	private used = 0;
+	private budget = START_BUDGET;
 	lastPasses = 0;
-	lastMs = 0;
+	version = 0;
 
-	measure() {
-		const gl = this.gl;
-		if (!this.fbo) return 0;
-		gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-		gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.probe);
-		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		return 1;
+	get busy() {
+		return !!this.job;
 	}
-	private probe = new Uint8Array(4);
 
-	process(layers: RenderLayer[], frame: number[] = [0, 0, 1, 1]) {
-		if (!this.src || !this.srcFbo) return;
-		const gl = this.gl;
+	lastMs = 0;
+	oncommit: (() => void) | null = null;
+
+	private keysOf(layers: RenderLayer[], frame: number[]) {
 		const fk = frame.join(',');
-		const keys = layers.map((l) => fk + JSON.stringify(l));
+		return layers.map((l) => fk + JSON.stringify(l));
+	}
+
+	private plan(layers: RenderLayer[], frame: number[]): Job | null {
+		const keys = this.keysOf(layers, frame);
 		let f = 0;
 		while (f < keys.length && f < this.keys.length && keys[f] === this.keys[f]) f++;
-		if (f === keys.length && keys.length === this.keys.length && this.out) {
-			this.lastPasses = 0;
-			return;
-		}
+		if (f === keys.length && keys.length === this.keys.length && this.out) return null;
 		const start = this.cacheAt > 0 && this.cacheAt <= f ? this.cacheAt : 0;
 		let cache = start ? this.cacheIdx : -1;
 		let ti = start ? cache : -1;
-		let tex = start ? this.target(cache).tex : this.src;
-		let fbo = start ? this.target(cache).fbo : this.srcFbo;
+		const steps: Step[] = [];
 		for (let i = start; i < layers.length; i++) {
 			const toCache = i === f - 1;
-			const ni = [0, 1, 2].find((k) => k !== ti && (toCache || k !== cache))!;
-			const t = this.target(ni);
-			this.pass(layers[i], tex, t.fbo, frame);
+			const ni = [0, 1, 2, 3].find((k) => k !== ti && k !== this.outIdx && (toCache || k !== cache))!;
+			const layer = layers[i];
+			if (layer.params.bloom > 0 || layer.params.halation > 0) steps.push({ kind: 'glow', layer, input: ti });
+			steps.push({ kind: 'pass', layer, input: ti, out: ni, y: 0 });
 			if (toCache) cache = ni;
-			if (toCache || i === layers.length - 1 || needsMips(layers[i + 1].params)) {
-				gl.bindTexture(gl.TEXTURE_2D, t.tex);
-				gl.generateMipmap(gl.TEXTURE_2D);
-			}
+			if (toCache || i === layers.length - 1 || needsMips(layers[i + 1].params)) steps.push({ kind: 'mips', out: ni });
 			ti = ni;
-			tex = t.tex;
-			fbo = t.fbo;
 		}
-		this.cacheIdx = cache;
-		this.cacheAt = f > start ? f : start;
-		this.keys = keys;
-		this.lastPasses = layers.length - start;
-		this.out = tex;
-		this.fbo = fbo;
+		return { keys, frame, steps, out: ti, cache, cacheAt: f > start ? f : start, passes: layers.length - start, t0: performance.now() };
 	}
 
-	private pass(layer: RenderLayer, input: WebGLTexture, target: WebGLFramebuffer, f: number[]) {
+	private tex(i: number) {
+		return i < 0 ? this.src! : this.target(i).tex;
+	}
+
+	begin(layers: RenderLayer[], frame: number[] = [0, 0, 1, 1]) {
+		if (!this.src) return;
+		const keys = this.keysOf(layers, frame);
+		const same = (a: string[]) => a.length === keys.length && a.every((k, i) => k === keys[i]);
+		if (this.job) {
+			if (same(this.job.keys)) {
+				this.next = null;
+				return;
+			}
+			if (same(this.keys)) {
+				this.drop();
+				return;
+			}
+			this.next = { layers, frame };
+			return;
+		}
+		this.job = this.plan(layers, frame);
+	}
+
+	work() {
+		if (this.job && !this.fence) this.pump();
+	}
+
+	private pump() {
+		const gl = this.gl;
+		let left = this.budget;
+		while (this.job && left > 0) {
+			if (this.job.steps.length) left -= this.run(this.job, left);
+			if (!this.job.steps.length) {
+				const job = this.job;
+				this.commit(job);
+				const n = this.next;
+				this.next = null;
+				this.job = n ? this.plan(n.layers, n.frame) : null;
+				this.oncommit?.();
+			}
+		}
+		this.used = this.budget - left;
+		const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+		this.fence = fence;
+		this.sent = performance.now();
+		gl.flush();
+		const poll = () => {
+			if (this.fence !== fence) return;
+			if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) {
+				setTimeout(poll, 1);
+				return;
+			}
+			this.settle(fence);
+			if (this.job) this.pump();
+		};
+		setTimeout(poll, 1);
+	}
+
+	private settle(fence: WebGLSync) {
+		const ms = Math.max(1, performance.now() - this.sent);
+		this.gl.deleteSync(fence);
+		this.fence = null;
+		if (this.used < this.budget * 0.9) return;
+		if (ms < CHUNK_MS * 0.75) this.budget = Math.min(MAX_BUDGET, this.budget * 1.3);
+		else if (ms > CHUNK_MS * 1.25) this.budget = Math.max(MIN_BUDGET, this.budget * Math.max(0.5, CHUNK_MS / ms));
+	}
+
+	private run(job: Job, left: number) {
+		const gl = this.gl;
+		const s = job.steps[0];
+		const px = this.width * this.height;
+		if (s.kind === 'glow') {
+			this.makeGlow(s.layer.params, this.tex(s.input));
+			job.steps.shift();
+			return px * 0.05;
+		}
+		if (s.kind === 'mips') {
+			gl.bindTexture(gl.TEXTURE_2D, this.tex(s.out));
+			gl.generateMipmap(gl.TEXTURE_2D);
+			job.steps.shift();
+			return px * 0.1;
+		}
+		const rows = Math.max(MIN_ROWS, Math.floor(left / this.width));
+		const y1 = Math.min(this.height, s.y + rows);
+		this.pass(s.layer, this.tex(s.input), this.target(s.out).fbo, job.frame, s.y, y1);
+		const cost = (y1 - s.y) * this.width;
+		s.y = y1;
+		if (y1 >= this.height) job.steps.shift();
+		return cost;
+	}
+
+	private commit(job: Job) {
+		this.version++;
+		if (job.passes) this.lastMs = (performance.now() - job.t0) / job.passes;
+		this.keys = job.keys;
+		this.cacheIdx = job.cache;
+		this.cacheAt = job.cacheAt;
+		this.lastPasses = job.passes;
+		this.outIdx = job.out;
+		this.out = this.tex(job.out);
+		this.fbo = job.out < 0 ? this.srcFbo : this.target(job.out).fbo;
+	}
+
+	private drop() {
+		this.job = null;
+		this.next = null;
+		this.cacheAt = 0;
+		this.cacheIdx = -1;
+	}
+
+	process(layers: RenderLayer[], frame: number[] = [0, 0, 1, 1]) {
+		if (!this.src || !this.srcFbo) return;
+		if (this.job) this.drop();
+		const job = this.plan(layers, frame);
+		if (!job) {
+			this.lastPasses = 0;
+			return;
+		}
+		while (job.steps.length) this.run(job, Infinity);
+		this.commit(job);
+	}
+
+	private pass(layer: RenderLayer, input: WebGLTexture, target: WebGLFramebuffer, f: number[], y0: number, y1: number) {
 		const gl = this.gl;
 		const p = layer.params;
 		const glow = p.bloom > 0 || p.halation > 0;
-		if (glow) this.makeGlow(p, input);
 		const { p: prog, u } = this.proc;
 		gl.useProgram(prog);
 		gl.bindVertexArray(this.vao);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, target);
 		gl.viewport(0, 0, this.width, this.height);
-		gl.disable(gl.SCISSOR_TEST);
+		gl.enable(gl.SCISSOR_TEST);
+		gl.scissor(0, y0, this.width, y1 - y0);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, input);
 		gl.uniform1i(u.uSrc, 0);
@@ -355,6 +493,7 @@ export class GrainRenderer {
 		gl.uniform1i(u.uGlow, 1);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.disable(gl.SCISSOR_TEST);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	}
 
@@ -574,8 +713,10 @@ export class GrainRenderer {
 		this.pp = [];
 		this.ppFbo = [];
 		this.keys = [];
-		this.cacheAt = 0;
-		this.cacheIdx = -1;
+		this.drop();
+		this.outIdx = -1;
+		this.lastPasses = 0;
+		this.version++;
 		this.src = this.srcFbo = this.out = this.fbo = null;
 		this.dropGlow();
 	}

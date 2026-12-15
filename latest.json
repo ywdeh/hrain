@@ -1,6 +1,6 @@
 {
-  "version": "0.9.1",
-  "notes": "select several layers with shift and ctrl click, much faster multi-layer editing with the same look",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JDWjNTOU1RYnZaWlAwNGZRekhSejB4MWhTYkEwbktFWmt2STVIU2xGbS9hY2dLRnVnNnFXb2VCNG1zU2xTL25xYVBUQjNnNHFqeU5YemJvR1dkbWdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjc5MDkyCWZpbGU6aHJhaW4uZXhlCjhiZk9uTklKUDE1THIyVmZTUmc5KzdESGh4TC9Wb2dhaitkSEgwLzlGcHJvNUJMM09zRnp4NlY1dHJDVTQvWUYxZ3ZqTE1KT1JwUGpxU0liek1VeUFBPT0K",
+  "version": "0.9.2",
+  "notes": "the interface stays smooth while the preview renders, esc cancels drags, new layer shortcuts and list keys",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1grVGJhQVZxendmL0RmZkxjV2NkMTk2WkdJcEpPRi91Q0NuT2FuOTQ2dTFKTVF5RDAyK1drSHM1SHd0VVhicGxpa1cyY2cweWtvM1VHUjY1UVRqS2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzM3NzEzCWZpbGU6aHJhaW4uZXhlCldmaWNKUDF4czNraWVnYWVsc2M3OFhYeHdVeEQ5UW12MVk2MEN3bEsxejR0c0FlUlJVRXlmSkVpdzRFMnlOTUlLQWRITmJLSklIZng0bzBOamp3NUJBPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

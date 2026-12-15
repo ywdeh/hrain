@@ -28,12 +28,24 @@
 			moved = true;
 			value = clamp(v0 + dx / 2);
 		};
-		const up = () => {
+		const stop = () => {
 			el.removeEventListener('pointermove', move);
 			el.removeEventListener('pointerup', up);
 			el.removeEventListener('pointercancel', up);
+			window.removeEventListener('keydown', esc, true);
+		};
+		const esc = (ev: KeyboardEvent) => {
+			if (ev.key !== 'Escape') return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			value = v0;
+			stop();
+		};
+		const up = () => {
+			stop();
 			if (!moved) edit();
 		};
+		window.addEventListener('keydown', esc, true);
 		el.addEventListener('pointermove', move);
 		el.addEventListener('pointerup', up);
 		el.addEventListener('pointercancel', up);
@@ -46,6 +58,7 @@
 		field?.select();
 	}
 	function commit() {
+		if (!editing) return;
 		const v = parseFloat(text);
 		if (Number.isFinite(v)) value = clamp(v);
 		editing = false;

@@ -23,7 +23,13 @@
 	let open = $state(false);
 	let up = $state(true);
 	let room = $state(600);
+	let pos = $state({ left: 0, edge: 0 });
 	let trigger: HTMLButtonElement;
+	let menuEl = $state<HTMLDivElement>();
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return { destroy: () => node.remove() };
+	}
 	function toggle() {
 		if (open) return (open = false);
 		const r = trigger.getBoundingClientRect();
@@ -31,6 +37,7 @@
 		const below = window.innerHeight - r.bottom - 26;
 		up = above >= below;
 		room = Math.max(200, Math.min(720, up ? above : below));
+		pos = { left: r.left - 6, edge: up ? window.innerHeight - r.top + 14 : r.bottom + 14 };
 		open = true;
 	}
 	let name = $state('');
@@ -71,7 +78,7 @@
 </script>
 
 <svelte:window
-	onpointerdown={(e) => open && !root.contains(e.target as Node) && (open = false)}
+	onpointerdown={(e) => open && !root.contains(e.target as Node) && !menuEl?.contains(e.target as Node) && (open = false)}
 	onkeydown={(e) => open && e.key === 'Escape' && (open = false)}
 />
 
@@ -82,7 +89,7 @@
 	</button>
 
 	{#if open}
-		<div class="menu" class:down={!up} style:max-height="{room}px" role="menu" tabindex="-1" onpointerleave={() => onpreview?.(null)} data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
+		<div class="menu" use:portal bind:this={menuEl} class:down={!up} style:left="{pos.left}px" style:bottom={up ? `${pos.edge}px` : undefined} style:top={up ? undefined : `${pos.edge}px`} style:max-height="{room}px" role="menu" tabindex="-1" onpointerleave={() => onpreview?.(null)} data-glass transition:scale={{ start: 0.97, duration: motion(120), easing: cubicOut }}>
 			<form class="save" onsubmit={save}>
 				<input bind:this={input} bind:value={name} placeholder="Name this look" aria-label="Preset name" maxlength="40" />
 				<button type="submit">{exists ? 'Replace' : 'Save'}</button>
@@ -160,9 +167,7 @@
 		background: rgb(255 255 255 / 0.07);
 	}
 	.menu {
-		position: absolute;
-		left: -6px;
-		bottom: calc(100% + 14px);
+		position: fixed;
 		transform-origin: bottom left;
 		width: 280px;
 		max-height: min(82vh, 720px);
@@ -179,8 +184,6 @@
 		z-index: 20;
 	}
 	.menu.down {
-		bottom: auto;
-		top: calc(100% + 14px);
 		transform-origin: top left;
 	}
 	.save {

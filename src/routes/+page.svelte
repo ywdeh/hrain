@@ -201,10 +201,19 @@
 	const dockShut = $derived(collapsed);
 	const layersShut = $derived(layersCollapsed);
 	const folded = $derived({ dock: dockShut, layers: layersShut });
+	let glide = $state(false);
+	let glideTimer = 0;
+	function glideFor() {
+		glide = true;
+		clearTimeout(glideTimer);
+		glideTimer = window.setTimeout(() => (glide = false), motion(160) + 60);
+	}
 	function foldDock() {
+		glideFor();
 		collapsed = !collapsed;
 	}
 	function foldLayers() {
+		glideFor();
 		layersCollapsed = !layersCollapsed;
 	}
 	const isPinned = (pl: Places, side: Side) => WINS.some((w) => pl[w].side === side && pl[w].slot === 'full');
@@ -411,10 +420,21 @@
 		if (!b) return '';
 		return css({ top: Math.round(b.top), [b.side]: b.pinned ? 0 : EDGE, width: VERTICAL_W, height: Math.round(b.h) }) + (b.pinned ? '; border-radius: 0' : '');
 	}
+	function dropLabel(to: Places, w: Win) {
+		const o: Win = w === 'dock' ? 'layers' : 'dock';
+		const a = to[w];
+		const b = to[o];
+		const name = o === 'dock' ? 'settings' : 'layers';
+		if (a.side === b.side && a.slot === b.slot) return a.order < b.order ? `above ${name}` : `below ${name}`;
+		if (a.slot === 'full') return `pin to the ${a.side}`;
+		return `${a.slot} ${a.side}`;
+	}
+	let dragXY = $state({ x: 0, y: 0 });
+	const dragLabel = $derived(moving ? dropLabel(moving.to, moving.win) : '');
 	const ghosts = $derived.by(() => {
 		if (!moving) return [];
 		const next = columns(moving.to, { dock: dockNat, layers: layersNat }, folded);
-		return WINS.filter((w) => w === moving!.win || JSON.stringify(next[w]) !== JSON.stringify(shape[w])).map((w) => ghostStyle(next[w]));
+		return WINS.filter((w) => w === moving!.win || JSON.stringify(next[w]) !== JSON.stringify(shape[w])).map((w) => ({ style: ghostStyle(next[w]), lead: w === moving!.win }));
 	});
 
 	function placeWindows() {
@@ -422,14 +442,23 @@
 		if (viewH !== window.innerHeight) viewH = window.innerHeight;
 		if (viewW !== window.innerWidth) viewW = window.innerWidth;
 		const els: Record<Win, HTMLElement> = { dock: dockEl, layers: layerEl };
-		const boxes = columns(places, { dock: dockEl.offsetHeight, layers: layerEl.offsetHeight }, folded);
+		const inner = layerEl.firstElementChild as HTMLElement | null;
+		if (inner && !layersFill) {
+			const body = inner.querySelector<HTMLElement>(':scope > .body');
+			const lh = inner.offsetHeight - (body?.offsetHeight ?? 0) + (body?.scrollHeight ?? 0) + 2;
+			if (lh !== layersH) layersH = lh;
+		}
+		const nat = { dock: dockNat, layers: layersNat };
+		const hs = {} as Record<Win, number>;
+		for (const w of WINS) hs[w] = isPinned(places, places[w].side) && nat[w] ? nat[w] : els[w].offsetHeight;
+		const boxes = columns(places, hs, folded);
 		for (const w of WINS) {
 			const el = els[w];
 			const b = boxes[w];
 			if (!b) continue;
 			const top = `${Math.round(b.top)}px`;
 			if (el.style.top !== top) el.style.top = top;
-			const height = b.fill ? `${Math.round(b.h)}px` : '';
+			const height = b.pinned ? `${Math.round(b.h)}px` : '';
 			if (el.style.height !== height) el.style.height = height;
 		}
 		const other = sameSide ? (layersFill ? layersNat : layerEl.offsetHeight) + (boxes.dock?.pinned ? 0 : GAP) : 0;
@@ -478,7 +507,7 @@
 		if (op.side === side && oel) {
 			const r = oel.getBoundingClientRect();
 			const before = cy < r.top + r.height / 2;
-			if (!edge && cy >= r.top && cy <= r.bottom) slot = op.slot === 'full' ? (before ? 'top' : 'bottom') : op.slot;
+			if (cy >= r.top && cy <= r.bottom && cx >= r.left && cx <= r.right && (!edge || op.slot === 'full')) slot = op.slot;
 			order = before ? op.order - 1 : op.order + 1;
 		}
 		next[w] = { side, slot, order };
@@ -499,6 +528,7 @@
 		const place = () => {
 			raf = 0;
 			el.style.transform = `translate3d(${lx - sx}px, ${ly - sy}px, 0)`;
+			dragXY = { x: lx, y: ly };
 			schedule();
 		};
 		const move = (ev: PointerEvent) => {
@@ -542,13 +572,28 @@
 				return;
 			}
 			const to = pickPlace(w, ev.clientX, ev.clientY);
+			const wins = [dockEl, layerEl].filter((x): x is HTMLElement => !!x);
+			const from = wins.map((x) => x.getBoundingClientRect());
 			el.style.transform = '';
 			el.classList.remove('moving');
 			el.style.transition = '';
 			places = to;
 			await tick();
 			placeWindows();
-			el.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: motion(160), easing: 'ease-out' });
+			wins.forEach((x, i) => {
+				const r = x.getBoundingClientRect();
+				const dx = from[i].left - r.left;
+				const dy = from[i].top - r.top;
+				const dh = from[i].height - r.height;
+				if (Math.abs(dx) + Math.abs(dy) + Math.abs(dh) < 1) return;
+				x.animate(
+					[
+						{ transform: `translate3d(${dx}px, ${dy}px, 0)`, height: `${from[i].height}px` },
+						{ transform: 'none', height: `${r.height}px` }
+					],
+					{ duration: motion(240), easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+				);
+			});
 			storeLayout();
 			animateFrames(motion(220) + 40);
 		};
@@ -2389,8 +2434,14 @@
 	</button>
 {/snippet}
 
+{#if moving}
+	{@const pin = moving.to[moving.win]}
+	<div class="pin-zone left" class:on={pin.slot === 'full' && pin.side === 'left'} aria-hidden="true"></div>
+	<div class="pin-zone right" class:on={pin.slot === 'full' && pin.side === 'right'} aria-hidden="true"></div>
+	<div class="drop-label" style="transform: translate3d({Math.min(dragXY.x + 18, viewW - 170)}px, {Math.min(dragXY.y + 20, viewH - 40)}px, 0)" aria-hidden="true">{dragLabel}</div>
+{/if}
 {#each ghosts as g}
-	<div class="snap-ghost" style={g} aria-hidden="true"></div>
+	<div class="snap-ghost" class:lead={g.lead} style={g.style} aria-hidden="true"></div>
 {/each}
 {#if loupeDrop}
 	{@const r = loupeDrop}
@@ -2403,6 +2454,7 @@
 	class:fill={shape.dock?.fill}
 	class:follow={shape.dock?.follow}
 	class:collapsed={dockShut}
+	class:glide
 	class:idle={!doc}
 	inert={!doc}
 	bind:this={dockEl}
@@ -2421,7 +2473,7 @@
 					class:changed={changedTabs.has(t.id)}
 					onclick={() => {
 						tab = t.id;
-						collapsed = false;
+						if (collapsed) foldDock();
 					}}
 				>
 					<t.icon size={20} strokeWidth={1.8} />
@@ -2533,10 +2585,10 @@
 	class:pinned={shape.layers?.pinned}
 	class:fill={layersFill}
 	class:follow={shape.layers?.follow}
+	class:glide
 	class:idle={!doc}
 	inert={!doc}
 	bind:this={layerEl}
-	bind:offsetHeight={layersH}
 	aria-label="Layers"
 	data-glass
 	data-drag
@@ -2953,6 +3005,44 @@
 	.loupe {
 		cursor: grab;
 	}
+	.pin-zone {
+		position: fixed;
+		top: 42px;
+		bottom: 0;
+		width: 96px;
+		z-index: 1;
+		pointer-events: none;
+		background: rgb(255 255 255 / 0.03);
+		transition: background-color 0.12s ease-out;
+		animation: ghost-in 0.12s ease-out;
+	}
+	.pin-zone.left {
+		left: 0;
+	}
+	.pin-zone.right {
+		right: 0;
+	}
+	.pin-zone.on {
+		background: rgb(255 255 255 / 0.07);
+	}
+	.drop-label {
+		position: fixed;
+		left: 0;
+		top: 0;
+		z-index: 80;
+		padding: 6px 11px;
+		border-radius: 10px;
+		background: rgb(56 56 56);
+		color: var(--ink);
+		font-size: 13px;
+		white-space: nowrap;
+		pointer-events: none;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+	}
+	.snap-ghost.lead {
+		border-color: rgb(255 255 255 / 0.55);
+		background: rgb(255 255 255 / 0.1);
+	}
 	.snap-ghost {
 		position: fixed;
 		z-index: 2;
@@ -2995,6 +3085,14 @@
 		margin: 0;
 		display: flex;
 		flex-direction: column;
+	}
+	.dock.glide,
+	.layer-panel.glide {
+		transition:
+			top 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+			height 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+			opacity 0.16s ease-out,
+			visibility 0s;
 	}
 	.dock.vertical.pinned,
 	.layer-panel.pinned {

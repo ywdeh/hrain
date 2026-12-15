@@ -1,6 +1,6 @@
 {
-  "version": "0.9.3",
-  "notes": "multiple selected layers edit together, reset layer button, collapsible full-height panels, preview collapses with settings, cleaner layer drag",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1Z4YWIrSVVDNTJkWGVKVXh5NWFWWXNYL3hHM1JlWVNmUTZyQllKZXN2QlpsdjA5bGpaMHFrNjJaZWtYZjBaVFdCK2s1M2RybmlmWFFiRytibXhObGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzQyMTk3CWZpbGU6aHJhaW4uZXhlCjFSbHllMlRCNGM2MWk5SWE1N2JFVVY0VnhtRnNhL1R1K096ZHFQYllaK0pxaktCZEwyeWU3NldTMFlFYzFoSFMrY1A4WllETE5Md0dUVFJKWUVmb0NBPT0K",
+  "version": "0.9.4",
+  "notes": "panels glide when collapsing and dropping, drop cues while dragging panels, presets menu no longer cut off",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2ZJZCs2dFRsUW5jTnpoNURrM3pHSTlKN2RTZEo1bEhYZ2dFcEhtZXl5U3hqZjdaQXU4RmthakF3ZHhSOHlsRlJCK2JyTkNpaUVHUFE4VzR5WHA5L0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzQzNzY3CWZpbGU6aHJhaW4uZXhlCjNMb2wyUTY2Mm40TFgwOTk1a1RHNnFaV0xYQ3JCQ2s3aDlWZUp6djZ6TDQxeTV4UngxQnpuUm4vci9uV25tVzc2cFYxQWRFYnZNRXl1OStsdU9wTkF3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

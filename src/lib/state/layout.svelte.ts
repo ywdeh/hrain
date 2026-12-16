@@ -9,8 +9,6 @@ import { prefs } from './prefs.svelte.ts';
 const KEY = 'hrain.layout.v2';
 const FOOT_H = 62;
 export const OUT_W = 280;
-export const LENS_IN = 12;
-export const LENS_OUT = 16;
 
 export interface Anchor {
 	ax: 'l' | 'r';
@@ -273,7 +271,6 @@ class Layout {
 			this.loupeDrop = null;
 		};
 		drag(e, {
-			threshold: 6,
 			onStart: () => (this.loupeDragging = true),
 			onMove: (ev) => {
 				lx = ev.clientX;

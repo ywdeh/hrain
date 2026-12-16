@@ -56,8 +56,8 @@
 </script>
 
 <Window win="dock" label="Adjustments" fill={layout.dockFill}>
-	<div class="dock-head" class:open={!shut} data-drag bind:offsetHeight={layout.headH}>
-		<div class="tabs" role="tablist" aria-label="Adjustments" data-drag>
+	<div class="dock-head" class:open={!shut} bind:offsetHeight={layout.headH}>
+		<div class="tabs" role="tablist" aria-label="Adjustments">
 			{#each TABS as t}
 				<button
 					role="tab"
@@ -74,7 +74,7 @@
 				</button>
 			{/each}
 		</div>
-		<div class="tools" data-drag>
+		<div class="tools">
 			<button class="icon" aria-label="Undo" title="Undo" disabled={!editor.doc?.canUndo} onclick={() => editor.undo()}>
 				<Undo2 size={18} strokeWidth={1.9} />
 			</button>
@@ -97,7 +97,6 @@
 		<div
 			class="body"
 			class:fill={layout.dockFill}
-			data-drag
 			data-scroll
 			class:fade-top={fadeTop}
 			class:fade-bottom={fadeBottom}
@@ -106,10 +105,10 @@
 			style:height="{layout.bodyH}px"
 			transition:slide={{ duration: motion(140), easing: cubicOut }}
 		>
-			<div class="panels" data-drag>
+			<div class="panels">
 				{#each TABS as t}
 					{@const Body = bodies[t.id]}
-					<div class="panel" data-drag class:on={editor.tab === t.id} bind:offsetHeight={layout.panelH[t.id]} role="tabpanel" aria-label={t.label} inert={editor.tab !== t.id}>
+					<div class="panel" class:on={editor.tab === t.id} bind:offsetHeight={layout.panelH[t.id]} role="tabpanel" aria-label={t.label} inert={editor.tab !== t.id}>
 						<Body />
 					</div>
 				{/each}
@@ -118,7 +117,7 @@
 		{#if (prefs.showLoupe || layout.histoInDock) && layout.loupeIn}
 			<Inspector />
 		{/if}
-		<div class="foot" data-drag transition:slide={{ duration: motion(140), easing: cubicOut }}>
+		<div class="foot" transition:slide={{ duration: motion(140), easing: cubicOut }}>
 			<button class="ghost" disabled={!editor.layersDirty} onclick={() => editor.resetLayers()}>{editor.picked.length > 1 ? 'Reset layers' : 'Reset layer'}</button>
 			<button class="ghost" disabled={!editor.changedTabs.has(editor.tab)} onclick={() => editor.resetTab()}>
 				Reset {TABS.find((t) => t.id === editor.tab)?.label.toLowerCase()}
@@ -154,10 +153,6 @@
 	}
 	.tools .icon:not(:disabled):hover {
 		color: var(--ink);
-	}
-	.grip {
-		cursor: grab;
-		touch-action: none;
 	}
 	.tabs {
 		display: flex;

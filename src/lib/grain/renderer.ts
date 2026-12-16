@@ -9,8 +9,13 @@ export interface View {
 	zoom: number;
 	cx: number;
 	cy: number;
-	round?: [number, number];
-	clip?: [number, number, number, number];
+}
+
+export interface Look {
+	clip?: boolean;
+	mono?: boolean;
+	band?: number | null;
+	split?: number | null;
 }
 
 export interface Glass {
@@ -568,17 +573,10 @@ export class GrainRenderer {
 		if (w <= 0 || h <= 0) return;
 		const zoom = v.zoom * scale;
 		gl.viewport(x, y, w, h);
-		if (v.clip) {
-			const cx0 = Math.max(x, Math.round(v.clip[0] * scale));
-			const cx1 = Math.min(x + w, Math.round((v.clip[0] + v.clip[2]) * scale));
-			const cy1 = Math.min(y + h, canvasH - Math.round(v.clip[1] * scale));
-			const cy0 = Math.max(y, canvasH - Math.round((v.clip[1] + v.clip[3]) * scale));
-			if (cx1 <= cx0 || cy1 <= cy0) return;
-			gl.scissor(cx0, cy0, cx1 - cx0, cy1 - cy0);
-		} else gl.scissor(x, y, w, h);
+		gl.scissor(x, y, w, h);
 		gl.uniform2f(u.uOrigin, x, y);
 		gl.uniform2f(u.uViewSize, w, h);
-		gl.uniform2f(u.uRound, (v.round?.[0] ?? 0) * scale, (v.round?.[1] ?? 0) * scale);
+		gl.uniform2f(u.uRound, 0, 0);
 		gl.uniform4fv(u.uBg, bg);
 		let ox = v.cx * zoom - w / 2;
 		let oy = v.cy * zoom - h / 2;
@@ -591,7 +589,30 @@ export class GrainRenderer {
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 
-	draw(views: View[], original = false, glass: Glass[] = [], look: { clip?: boolean; mono?: boolean; band?: number | null; split?: number | null } = {}) {
+	private bindDisplay(tex: WebGLTexture | null, look: Look) {
+		const gl = this.gl;
+		gl.useProgram(this.disp.p);
+		gl.bindVertexArray(this.vao);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.uniform1i(this.disp.u.uTex, 0);
+		gl.uniform2f(this.disp.u.uImgSize, this.width, this.height);
+		gl.uniform4fv(this.disp.u.uCrop, this.cropPx());
+		gl.uniform1f(this.disp.u.uClip, look.clip ? 1 : 0);
+		gl.uniform1f(this.disp.u.uMono, look.mono ? 1 : 0);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, this.src);
+		gl.uniform1i(this.disp.u.uOrig, 1);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.uniform1f(this.disp.u.uNeutral, this.blank ? 1 : 0);
+		gl.uniform1f(this.disp.u.uSplit, look.split ?? -1);
+		const b = look.band ?? null;
+		gl.uniform1f(this.disp.u.uBand, b === null ? 0 : 1);
+		gl.uniform1f(this.disp.u.uBandHue, b === null ? 0 : BANDS[b].hue);
+		gl.uniform1f(this.disp.u.uBandWidth, b !== null && b < 3 ? 30 : 45);
+	}
+
+	draw(views: View[], original = false, glass: Glass[] = [], look: Look = {}) {
 		const gl = this.gl;
 		const { width, height } = this.canvas;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -602,27 +623,7 @@ export class GrainRenderer {
 		if (!this.out || !views.length) return;
 
 		const tex = original ? this.src : this.out;
-		const bindDisplay = () => {
-			gl.useProgram(this.disp.p);
-			gl.bindVertexArray(this.vao);
-			gl.activeTexture(gl.TEXTURE0);
-			gl.bindTexture(gl.TEXTURE_2D, tex);
-			gl.uniform1i(this.disp.u.uTex, 0);
-			gl.uniform2f(this.disp.u.uImgSize, this.width, this.height);
-			gl.uniform4fv(this.disp.u.uCrop, this.cropPx());
-			gl.uniform1f(this.disp.u.uClip, look.clip ? 1 : 0);
-			gl.uniform1f(this.disp.u.uMono, look.mono ? 1 : 0);
-			gl.activeTexture(gl.TEXTURE1);
-			gl.bindTexture(gl.TEXTURE_2D, this.src);
-			gl.uniform1i(this.disp.u.uOrig, 1);
-			gl.activeTexture(gl.TEXTURE0);
-			gl.uniform1f(this.disp.u.uNeutral, this.blank ? 1 : 0);
-			gl.uniform1f(this.disp.u.uSplit, look.split ?? -1);
-			const b = look.band ?? null;
-			gl.uniform1f(this.disp.u.uBand, b === null ? 0 : 1);
-			gl.uniform1f(this.disp.u.uBandHue, b === null ? 0 : BANDS[b].hue);
-			gl.uniform1f(this.disp.u.uBandWidth, b !== null && b < 3 ? 30 : 45);
-		};
+		const bindDisplay = () => this.bindDisplay(tex, look);
 		const none = [0, 0, 0, 0];
 
 		bindDisplay();
@@ -679,6 +680,43 @@ export class GrainRenderer {
 		gl.uniform1f(this.disp.u.uSplit, -1);
 		for (const v of views.slice(1)) this.drawView(v, height, 1, none);
 		gl.disable(gl.SCISSOR_TEST);
+	}
+
+	private lensFbo: WebGLFramebuffer | null = null;
+	private lensTex: WebGLTexture | null = null;
+	private lensW = 0;
+	private lensH = 0;
+
+	lensPixels(v: View, original: boolean, look: Look): Uint8ClampedArray | null {
+		const gl = this.gl;
+		if (!this.out) return null;
+		const w = Math.max(1, Math.round(v.w));
+		const h = Math.max(1, Math.round(v.h));
+		if (!this.lensFbo || this.lensW !== w || this.lensH !== h) {
+			if (this.lensFbo) gl.deleteFramebuffer(this.lensFbo);
+			if (this.lensTex) gl.deleteTexture(this.lensTex);
+			this.lensTex = gl.createTexture()!;
+			gl.bindTexture(gl.TEXTURE_2D, this.lensTex);
+			gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+			this.lensFbo = gl.createFramebuffer()!;
+			gl.bindFramebuffer(gl.FRAMEBUFFER, this.lensFbo);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.lensTex, 0);
+			this.lensW = w;
+			this.lensH = h;
+		}
+		gl.bindFramebuffer(gl.FRAMEBUFFER, this.lensFbo);
+		this.bindDisplay(original ? this.src : this.out, { ...look, split: null });
+		gl.enable(gl.SCISSOR_TEST);
+		this.drawView({ x: 0, y: 0, w, h, zoom: v.zoom, cx: v.cx, cy: v.cy }, h, 1, [0, 0, 0, 0]);
+		gl.disable(gl.SCISSOR_TEST);
+		const px = new Uint8Array(w * h * 4);
+		gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
+		gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		const out = new Uint8ClampedArray(w * h * 4);
+		const row = w * 4;
+		for (let y = 0; y < h; y++) out.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+		return out;
 	}
 
 	private histFbo: WebGLFramebuffer | null = null;

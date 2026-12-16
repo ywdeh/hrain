@@ -87,6 +87,19 @@
 	outline: 2px solid var(--focus);
 	outline-offset: 0;
 }
+.grip {
+	position: relative;
+	cursor: grab;
+	touch-action: none;
+}
+.grip::before {
+	content: '';
+	position: absolute;
+	inset: -4px 0;
+}
+.grip:active {
+	cursor: grabbing;
+}
 .sep {
 	flex: none;
 	width: 2px;

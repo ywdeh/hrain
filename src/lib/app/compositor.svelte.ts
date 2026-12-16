@@ -1,10 +1,10 @@
 import { animateFor, frame } from '#lib/core/frame.ts';
 import { dpr, sameRect } from '#lib/core/geometry.ts';
 import { fresh, applyLook, toRender, type Stack } from '#lib/grain/params.ts';
-import type { Glass, GrainRenderer, View } from '#lib/grain/renderer.ts';
+import type { Glass, GrainRenderer, Look, View } from '#lib/grain/renderer.ts';
 import { editor } from '#lib/state/editor.svelte.ts';
 import { engine } from '#lib/state/engine.svelte.ts';
-import { LENS_IN, LENS_OUT, layout } from '#lib/state/layout.svelte.ts';
+import { layout } from '#lib/state/layout.svelte.ts';
 import { mix } from '#lib/state/mixer.svelte.ts';
 import { prefs } from '#lib/state/prefs.svelte.ts';
 import { presets } from '#lib/state/presets.svelte.ts';
@@ -93,6 +93,32 @@ class Compositor {
 				this.schedule();
 			});
 		});
+	}
+
+	private lensKey = '';
+
+	private drawLens(renderer: GrainRenderer, d: number, comparing: boolean, look: Look) {
+		const el = prefs.showLoupe ? layout.lensEl : undefined;
+		const c = el?.querySelector('canvas');
+		if (!el || !c) {
+			this.lensKey = '';
+			return;
+		}
+		const r = el.getBoundingClientRect();
+		const w = Math.round(r.width * d);
+		const h = Math.round(r.height * d);
+		if (w < 1 || h < 1) return;
+		if (c.width !== w || c.height !== h) {
+			c.width = w;
+			c.height = h;
+			this.lensKey = '';
+		}
+		const key = JSON.stringify([renderer.version, w, h, view.loupeZoom, view.lx, view.ly, comparing, renderer.crop, look.clip, look.mono, look.band]);
+		if (key === this.lensKey) return;
+		const px = renderer.lensPixels({ x: 0, y: 0, w, h, zoom: view.loupeZoom, cx: view.lx, cy: view.ly }, comparing, look);
+		if (!px) return;
+		this.lensKey = key;
+		c.getContext('2d')?.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
 	}
 
 	private placeGuides() {
@@ -194,36 +220,6 @@ class Compositor {
 		const { glass, animating } = this.collectGlass(d);
 		if (animating) this.schedule();
 		layout.placeWindows();
-		const lensEl = layout.lensEl;
-		const fig = prefs.showLoupe && lensEl ? (layout.loupeIn ? lensEl : lensEl.closest('figure')) : null;
-		const lensBox = fig ? fig.getBoundingClientRect() : null;
-		let lensClip: DOMRect | null = null;
-		let lens: { c: HTMLCanvasElement | null; x: number; y: number; w: number; h: number } | null = null;
-		if (lensBox && layout.loupeIn && fig) {
-			let c = lensBox;
-			for (const n of [fig.closest('.inspector'), layout.dockEl]) {
-				if (!n) continue;
-				const r = n.getBoundingClientRect();
-				const l = Math.max(c.left, r.left);
-				const t = Math.max(c.top, r.top);
-				c = new DOMRect(l, t, Math.max(0, Math.min(c.right, r.right) - l), Math.max(0, Math.min(c.bottom, r.bottom) - t));
-			}
-			if (c.width < lensBox.width - 0.5 || c.height < lensBox.height - 0.5) lensClip = c;
-		}
-		if (prefs.showLoupe && lensEl) {
-			const l = lensEl.getBoundingClientRect();
-			const round: [number, number] = layout.loupeIn ? [LENS_IN * d, LENS_IN * d] : [LENS_OUT * d, 0];
-			const clip: [number, number, number, number] | undefined = lensClip ? [lensClip.left * d, lensClip.top * d, lensClip.width * d, lensClip.height * d] : undefined;
-			if (l.width > 0) {
-				views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: view.loupeZoom, cx: view.lx, cy: view.ly, round, clip });
-				lens = { c: lensEl.querySelector('canvas'), x: Math.round(l.left * d), y: Math.round(l.top * d), w: Math.round(l.width * d), h: Math.round(l.height * d) };
-				if (lens.c && (lens.c.width !== lens.w || lens.c.height !== lens.h)) {
-					lens.c.width = lens.w;
-					lens.c.height = lens.h;
-					this.drawnKey = '';
-				}
-			}
-		}
 		const comparing = ui.comparing;
 		const look = {
 			clip: prefs.clipWarn && !comparing,
@@ -232,14 +228,11 @@ class Compositor {
 			band: comparing ? null : mix.picking ? mix.under : (mix.hover ?? null)
 		};
 		const key = JSON.stringify([renderer.version, cw, ch, renderer.crop, comparing, views, glass, look]);
-		if (key === this.drawnKey) return;
-		this.drawnKey = key;
-		renderer.draw(views, comparing, glass, look);
-		const copy = lens?.c?.getContext('2d');
-		if (lens && copy) {
-			copy.clearRect(0, 0, lens.w, lens.h);
-			copy.drawImage(canvas, lens.x, lens.y, lens.w, lens.h, 0, 0, lens.w, lens.h);
+		if (key !== this.drawnKey) {
+			this.drawnKey = key;
+			renderer.draw(views, comparing, glass, look);
 		}
+		this.drawLens(renderer, d, comparing, look);
 	}
 }
 

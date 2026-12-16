@@ -1,6 +1,6 @@
 {
-  "version": "0.9.6",
-  "notes": "native feel, in-dock preview",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2Y0ay9VMlA1NjdvSUNxRFAwTnplNUdJc2QwWVl4cTF2cy9Ec1p5Njh3Q0NnQWxHMEUrZzlhNGFVMUsvN0JLMlRkRGV4UUp0SlZ3Qk9jZGQrc2I0WWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU5ODUwCWZpbGU6aHJhaW4uZXhlCjZWVDRhTjhHTW1vVUFPU09jcWFRWCsvb3ptcElIRzBEM2ZuRGROQlBXN2tIUDV3TWxYU3ZzUEc0V0w0cHo4Nzk3WVdkaXBWZHlKVjdoTE1vV1lBeUF3PT0K",
+  "version": "0.9.7",
+  "notes": "preview fix, drag handles",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2JuTUFvYXhTQ0orRXhTeUlOcTdUaHJ4a2g2MlA4Tzg4TzhuQk9xWnZjN3c2YXhvVnpBUVhuRlhLUDVJT3gweW1sL2RIREw4Wkd1aTY5UTZGY0p2TXdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDYxMzAyCWZpbGU6aHJhaW4uZXhlCmRWWmJkSWRwMkNiTFd3UWlZeTc1NVFmeVlvNEFjWGF2RXZNdkhlbTB4V0F3U1RQdHpmdlh2ZEVpY3Qza2tEZ3BGc1I1UFpVQXlrTTN2bVZ2eGJ6dURnPT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

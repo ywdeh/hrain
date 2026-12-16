@@ -35,7 +35,6 @@
 	bind:this={el}
 	aria-label={label}
 	data-glass
-	data-drag
 >
 	{@render children()}
 </section>
@@ -74,9 +73,6 @@
 			height 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
 			opacity 0.14s ease-out,
 			visibility 0s;
-	}
-	.win :global(:not([data-drag])) {
-		cursor: default;
 	}
 	.win.pinned {
 		border-radius: 0;

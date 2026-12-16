@@ -46,7 +46,7 @@
 		{@render body()}
 	</div>
 {:else}
-	<div class="inspector" bind:offsetHeight={layout.inspH} data-drag transition:slide|global={{ duration: motion(140), easing: cubicOut }}>
+	<div class="inspector" bind:offsetHeight={layout.inspH} transition:slide|global={{ duration: motion(140), easing: cubicOut }}>
 		{@render body()}
 	</div>
 {/if}
@@ -122,6 +122,9 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+	}
+	.loupe:active {
+		cursor: grabbing;
 	}
 	.loupe figcaption {
 		display: flex;

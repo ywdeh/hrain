@@ -204,18 +204,18 @@
 	<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />
 {/if}
 
-<div class="layers" data-drag bind:this={root}>
-	<div class="head" data-drag>
+<div class="layers" bind:this={root}>
+	<div class="head">
 		{@render head()}
 		<button class="icon" aria-label="Add layer" title="Add layer" onclick={onadd}>
 			<Plus size={18} strokeWidth={1.9} />
 		</button>
-		<button class="icon chev" aria-label="Move layers" title={`Drag to move, click to ${collapsed ? 'show' : 'hide'}`} onpointerdown={ongrip} onclick={(e) => e.detail === 0 && onfold()}>
+		<button class="icon grip" aria-label="Move layers" title={`Drag to move, click to ${collapsed ? 'show' : 'hide'}`} onpointerdown={ongrip} onclick={(e) => e.detail === 0 && onfold()}>
 			<GripVertical size={18} strokeWidth={1.9} />
 		</button>
 	</div>
 	{#if !collapsed}
-	<div class="body" data-drag transition:slide={{ duration: motion(140), easing: cubicOut }}>
+	<div class="body" transition:slide={{ duration: motion(140), easing: cubicOut }}>
 	<div class="controls">
 		{@render controls()}
 	</div>
@@ -287,11 +287,9 @@
 	.head > :global(.presets .trigger) {
 		width: 100%;
 	}
-	.icon.chev {
+	.icon.grip {
 		background: none;
 		margin-left: -4px;
-		cursor: grab;
-		touch-action: none;
 	}
 	.icon {
 		display: grid;

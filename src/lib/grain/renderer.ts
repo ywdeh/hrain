@@ -314,8 +314,10 @@ export class GrainRenderer {
 		return i < 0 ? this.src! : this.target(i).tex;
 	}
 
+	exporting = false;
+
 	begin(layers: RenderLayer[], frame: number[] = [0, 0, 1, 1]) {
-		if (!this.src) return;
+		if (!this.src || this.exporting) return;
 		const keys = this.keysOf(layers, frame);
 		const same = (a: string[]) => a.length === keys.length && a.every((k, i) => k === keys[i]);
 		if (this.job) {
@@ -334,7 +336,39 @@ export class GrainRenderer {
 	}
 
 	work() {
-		if (this.job && !this.fence) this.pump();
+		if (this.job && !this.fence && !this.exporting) this.pump();
+	}
+
+	async renderAsync(layers: RenderLayer[], frame: number[] = [0, 0, 1, 1]) {
+		if (!this.src || !this.srcFbo) return;
+		this.exporting = true;
+		try {
+			this.drop();
+			const job = this.plan(layers, frame);
+			if (!job) {
+				this.lastPasses = 0;
+				return;
+			}
+			const gl = this.gl;
+			while (job.steps.length) {
+				let left = this.budget;
+				while (job.steps.length && left > 0) left -= this.run(job, left);
+				const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+				gl.flush();
+				await new Promise<void>((done) => {
+					const poll = () => {
+						if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED) {
+							gl.deleteSync(fence);
+							done();
+						} else setTimeout(poll, 1);
+					};
+					poll();
+				});
+			}
+			this.commit(job);
+		} finally {
+			this.exporting = false;
+		}
 	}
 
 	private pump() {

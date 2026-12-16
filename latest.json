@@ -1,6 +1,6 @@
 {
-  "version": "0.9.4",
-  "notes": "panels glide when collapsing and dropping, drop cues while dragging panels, presets menu no longer cut off",
-  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL2ZJZCs2dFRsUW5jTnpoNURrM3pHSTlKN2RTZEo1bEhYZ2dFcEhtZXl5U3hqZjdaQXU4RmthakF3ZHhSOHlsRlJCK2JyTkNpaUVHUFE4VzR5WHA5L0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzQzNzY3CWZpbGU6aHJhaW4uZXhlCjNMb2wyUTY2Mm40TFgwOTk1a1RHNnFaV0xYQ3JCQ2s3aDlWZUp6djZ6TDQxeTV4UngxQnpuUm4vci9uV25tVzc2cFYxQWRFYnZNRXl1OStsdU9wTkF3PT0K",
+  "version": "0.9.5",
+  "notes": "rewrite",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUm5mcnVkeDlHL1NPdHpCWUJYanU1L1BET2M5c0w3bEtjT3BsLzY4YVN2RnhlcGszd1ZPdkMxdU5ZaHl4ZGxuWlVoZnFkbWVtNGRqVEtMZlhIckRoQUFITTZLSWZXUVE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDQzMTQ0CWZpbGU6aHJhaW4uZXhlCm9zckRSbXZXU3B6REVISDJmR2JiNGVwUFhQVnd4RTdxWTFlTzdMQ2RkdmswVDd2ZUdLTFAvYktGM1ppQTlQL0FNZHp5anI5RW1xcFAyK1BoR3ZpK0N3PT0K",
   "url": "https://raw.githubusercontent.com/ywdeh/hrain/main/hrain.exe"
 }

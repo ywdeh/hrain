@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.png';
+	import '#lib/ui/controls.css';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();

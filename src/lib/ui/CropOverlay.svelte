@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { drag } from '#lib/core/drag.ts';
 	interface Props {
 		rect: { left: number; top: number; width: number; height: number };
 		imgW: number;
@@ -27,60 +28,61 @@
 		e.preventDefault();
 		e.stopPropagation();
 		const el = e.currentTarget as HTMLElement;
-		el.setPointerCapture(e.pointerId);
 		active = h;
 		const sx = e.clientX;
 		const sy = e.clientY;
+		const before = [...crop];
 		const c0 = { x: crop[0] * imgW, y: crop[1] * imgH, w: crop[2] * imgW, h: crop[3] * imgH };
 		const min = Math.max(16, 40 / scale);
-		const move = (ev: PointerEvent) => {
-			const dx = (ev.clientX - sx) / scale;
-			const dy = (ev.clientY - sy) / scale;
-			const c = h === 'move' ? moveBy(c0, dx, dy) : ratio ? resizeLocked(c0, h, dx, dy, ratio, min) : resizeFree(c0, h, dx, dy, min);
-			crop = [c.x / imgW, c.y / imgH, c.w / imgW, c.h / imgH];
-		};
-		const up = () => {
-			active = null;
-			el.removeEventListener('pointermove', move);
-			el.removeEventListener('pointerup', up);
-			el.removeEventListener('pointercancel', up);
-		};
-		el.addEventListener('pointermove', move);
-		el.addEventListener('pointerup', up);
-		el.addEventListener('pointercancel', up);
+		drag(e, {
+			threshold: 0,
+			grab: false,
+			capture: el,
+			onMove: (ev) => {
+				const dx = (ev.clientX - sx) / scale;
+				const dy = (ev.clientY - sy) / scale;
+				const c = h === 'move' ? moveBy(c0, dx, dy) : ratio ? resizeLocked(c0, h, dx, dy, ratio, min) : resizeFree(c0, h, dx, dy, min);
+				crop = [c.x / imgW, c.y / imgH, c.w / imgW, c.h / imgH];
+			},
+			onCancel: () => {
+				crop = before;
+				active = null;
+			},
+			onEnd: () => (active = null)
+		});
 	}
 
 	function draw(e: PointerEvent) {
 		if (e.button !== 0 || ratio) return;
 		e.preventDefault();
-		const el = e.currentTarget as HTMLElement;
-		el.setPointerCapture(e.pointerId);
 		const ax = clamp((e.clientX - rect.left) / scale, 0, imgW);
 		const ay = clamp((e.clientY - rect.top) / scale, 0, imgH);
 		const min = Math.max(16, 40 / scale);
-		const move = (ev: PointerEvent) => {
-			const bx = clamp((ev.clientX - rect.left) / scale, 0, imgW);
-			const by = clamp((ev.clientY - rect.top) / scale, 0, imgH);
-			if (!armed && Math.hypot(bx - ax, by - ay) * scale < 4) return;
-			const l = Math.min(ax, bx);
-			const t = Math.min(ay, by);
-			const w = Math.max(min, Math.abs(bx - ax));
-			const h = Math.max(min, Math.abs(by - ay));
-			const x = clamp(l, 0, imgW - w);
-			const y = clamp(t, 0, imgH - h);
-			crop = [x / imgW, y / imgH, w / imgW, h / imgH];
-			armed = true;
-			drawing = true;
-		};
-		const up = () => {
-			drawing = false;
-			el.removeEventListener('pointermove', move);
-			el.removeEventListener('pointerup', up);
-			el.removeEventListener('pointercancel', up);
-		};
-		el.addEventListener('pointermove', move);
-		el.addEventListener('pointerup', up);
-		el.addEventListener('pointercancel', up);
+		const before = [...crop];
+		const wasArmed = armed;
+		drag(e, {
+			threshold: 0,
+			grab: false,
+			capture: e.currentTarget as Element,
+			onMove: (ev) => {
+				const bx = clamp((ev.clientX - rect.left) / scale, 0, imgW);
+				const by = clamp((ev.clientY - rect.top) / scale, 0, imgH);
+				if (!armed && Math.hypot(bx - ax, by - ay) * scale < 4) return;
+				const w = Math.max(min, Math.abs(bx - ax));
+				const h = Math.max(min, Math.abs(by - ay));
+				const x = clamp(Math.min(ax, bx), 0, imgW - w);
+				const y = clamp(Math.min(ay, by), 0, imgH - h);
+				crop = [x / imgW, y / imgH, w / imgW, h / imgH];
+				armed = true;
+				drawing = true;
+			},
+			onCancel: () => {
+				crop = before;
+				armed = wasArmed;
+				drawing = false;
+			},
+			onEnd: () => (drawing = false)
+		});
 	}
 	let drawing = $state(false);
 

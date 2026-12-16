@@ -1,6 +1,6 @@
 <script lang="ts">
-
 	import type { Snippet } from 'svelte';
+	import { drag } from '#lib/core/drag.ts';
 
 	interface Props {
 		lead?: Snippet;
@@ -106,7 +106,7 @@
 		held = true;
 		const el = e.currentTarget as HTMLInputElement;
 		el.focus();
-		el.setPointerCapture(e.pointerId);
+		const v0 = value;
 		const r = el.getBoundingClientRect();
 		const usable = r.width - THUMB;
 		const toFrac = (x: number) => (x - r.left - THUMB / 2) / usable;
@@ -123,21 +123,22 @@
 			value = v === reset ? v : fine(v);
 		};
 		apply();
-		const move = (ev: PointerEvent) => {
-			const dx = ev.clientX - lastX;
-			lastX = ev.clientX;
-			frac += dx / usable;
-			apply();
-		};
-		const up = () => {
-			held = false;
-			el.removeEventListener('pointermove', move);
-			el.removeEventListener('pointerup', up);
-			el.removeEventListener('pointercancel', up);
-		};
-		el.addEventListener('pointermove', move);
-		el.addEventListener('pointerup', up);
-		el.addEventListener('pointercancel', up);
+		drag(e, {
+			threshold: 0,
+			grab: false,
+			capture: el,
+			onMove: (ev) => {
+				const dx = ev.clientX - lastX;
+				lastX = ev.clientX;
+				frac += dx / usable;
+				apply();
+			},
+			onCancel: () => {
+				value = v0;
+				held = false;
+			},
+			onEnd: () => (held = false)
+		});
 	}
 
 	function commit(e: Event) {

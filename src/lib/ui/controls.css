@@ -1,0 +1,140 @@
+.seg {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 9px;
+	background: rgb(255 255 255 / 0.06);
+}
+.seg button {
+	border: 0;
+	background: none;
+	height: 24px;
+	min-width: 46px;
+	padding: 0 9px;
+	border-radius: 6px;
+	font-variant-numeric: tabular-nums;
+	color: var(--ink-2);
+	font-size: 12px;
+	font-weight: 500;
+	font-variation-settings: 'wght' 500;
+	letter-spacing: 0.02em;
+}
+.seg button:hover {
+	color: var(--ink);
+}
+.seg button[aria-pressed='true'] {
+	color: var(--ink);
+	background: rgb(255 255 255 / 0.1);
+}
+.labelled {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: 34px;
+	padding: 0 12px 0 10px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: var(--ink-2);
+	font-weight: 520;
+	font-variation-settings: 'wght' 520;
+	white-space: nowrap;
+}
+.titlebar .labelled {
+	height: 30px;
+	border-radius: 8px;
+	padding: 0 10px 0 8px;
+}
+.labelled:hover {
+	color: var(--ink);
+	background: rgb(255 255 255 / 0.06);
+}
+.labelled[aria-pressed='true'] {
+	color: var(--ink);
+	background: rgb(255 255 255 / 0.1);
+}
+.labelled:disabled {
+	opacity: 0.35;
+}
+.icon {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: var(--ink-2);
+}
+.titlebar .icon {
+	width: 32px;
+	height: 30px;
+	border-radius: 8px;
+}
+.icon:disabled {
+	opacity: 0.35;
+}
+.icon:hover:not(:disabled) {
+	color: var(--ink);
+	background: rgb(255 255 255 / 0.06);
+}
+.labelled:focus-visible,
+.icon:focus-visible,
+.seg button:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 0;
+}
+.sep {
+	flex: none;
+	width: 2px;
+	height: 20px;
+	margin: 0 2px;
+	background: var(--rule);
+}
+.ghost {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+	height: 36px;
+	border: 0;
+	background: rgb(255 255 255 / 0.06);
+	border-radius: 10px;
+	padding: 0 14px 0 11px;
+	color: var(--ink-2);
+	font-weight: 500;
+	font-variation-settings: 'wght' 500;
+}
+.ghost:hover:not(:disabled) {
+	color: var(--ink);
+	background: rgb(255 255 255 / 0.1);
+}
+.ghost:disabled {
+	opacity: 0.4;
+}
+.done {
+	height: 30px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 9px;
+	background: var(--ink);
+	color: #161616;
+	font-weight: 600;
+	font-variation-settings: 'wght' 600;
+}
+.done:hover {
+	background: #fff;
+}
+html.grabbing,
+html.grabbing * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+@media (max-width: 980px) {
+	.titlebar .labelled:not([title^='Hold']) span {
+		display: none;
+	}
+}

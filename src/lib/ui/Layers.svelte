@@ -7,6 +7,8 @@
 	import { motion } from '#lib/toast.svelte.ts';
 	import { BLEND_MODES } from '#lib/ui/Blend.svelte';
 	import type { Layer } from '#lib/grain/params.ts';
+	import { drag } from '#lib/core/drag.ts';
+	import ContextMenu, { type MenuItem } from '#lib/ui/ContextMenu.svelte';
 
 	interface Props {
 		layers: Layer[];
@@ -24,10 +26,11 @@
 		onrename: (id: number, name: string) => void;
 		ontoggle: (id: number, hidden: boolean) => void;
 		onsweep: (on: boolean) => void;
+		onsolo: (id: number) => void;
 		load?: { value: number; ms: number; busy: boolean } | null;
 		onmove: (id: number, to: number) => void;
 	}
-	let { layers, selected, selectedIds, collapsed, onfold, ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onmove, load }: Props = $props();
+	let { layers, selected, selectedIds, collapsed, onfold, ongrip, head, controls, onselect, onadd, onduplicate, ondelete, onrename, ontoggle, onsweep, onsolo, onmove, load }: Props = $props();
 
 	const ROW = 36;
 	const shown = $derived([...layers].reverse());
@@ -54,7 +57,7 @@
 	let list = $state<HTMLDivElement>();
 	let root = $state<HTMLDivElement>();
 	type Drag = { id: number; name: string; count: number; from: number; to: number; x: number; y: number; w: number; out: boolean; copy: boolean };
-	let drag = $state<Drag | null>(null);
+	let lift = $state<Drag | null>(null);
 	function press(e: PointerEvent, l: Layer, i: number) {
 		if (e.button !== 0 || (e.target as HTMLElement).closest('button, input')) return;
 		e.stopPropagation();
@@ -65,53 +68,32 @@
 		const row = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const ox = e.clientX - row.left;
 		const oy = e.clientY - row.top;
-		const x0 = e.clientX;
 		const y0 = e.clientY;
-		let moved = false;
-		const move = (ev: PointerEvent) => {
-			if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
-			if (!moved) document.documentElement.classList.add('grabbing');
-			moved = true;
-			const box = root!.getBoundingClientRect();
-			const out = ev.clientX < box.left - 24 || ev.clientX > box.right + 24 || ev.clientY < box.top - 24 || ev.clientY > box.bottom + 24;
-			const to = out ? i : Math.max(0, Math.min(shown.length - 1, i + Math.round((ev.clientY - y0) / ROW)));
-			drag = { id: l.id, name: l.name, count: selectedIds.length > 1 && selectedIds.includes(l.id) ? selectedIds.length : 1, from: i, to, x: ev.clientX - ox, y: ev.clientY - oy, w: row.width, out, copy: ev.altKey };
-		};
-		const stop = () => {
-			window.removeEventListener('pointermove', move);
-			window.removeEventListener('pointerup', up);
-			window.removeEventListener('pointercancel', up);
-			window.removeEventListener('keydown', esc, true);
-			document.documentElement.classList.remove('grabbing');
-		};
-		const esc = (ev: KeyboardEvent) => {
-			if (ev.key !== 'Escape') return;
-			ev.preventDefault();
-			ev.stopPropagation();
-			stop();
-			drag = null;
-		};
-		const up = () => {
-			stop();
-			const d = drag;
-			drag = null;
-			if (!d) {
-				if (keep) onselect(l.id, 'one');
-				return;
+		drag(e, {
+			onMove: (ev) => {
+				const box = root!.getBoundingClientRect();
+				const out = ev.clientX < box.left - 24 || ev.clientX > box.right + 24 || ev.clientY < box.top - 24 || ev.clientY > box.bottom + 24;
+				const to = out ? i : Math.max(0, Math.min(shown.length - 1, i + Math.round((ev.clientY - y0) / ROW)));
+				lift = { id: l.id, name: l.name, count: selectedIds.length > 1 && selectedIds.includes(l.id) ? selectedIds.length : 1, from: i, to, x: ev.clientX - ox, y: ev.clientY - oy, w: row.width, out, copy: ev.altKey };
+			},
+			onCancel: () => (lift = null),
+			onEnd: (_ev, moved) => {
+				const d = lift;
+				lift = null;
+				if (!moved || !d) {
+					if (keep) onselect(l.id, 'one');
+					return;
+				}
+				if (d.out) {
+					if (!d.copy) ondelete(d.id);
+					return;
+				}
+				if (d.copy) {
+					const id = onduplicate(d.id);
+					if (id !== null) onmove(id, layers.length - 1 - d.to);
+				} else if (d.to !== d.from) onmove(d.id, layers.length - 1 - d.to);
 			}
-			if (d.out) {
-				if (!d.copy) ondelete(d.id);
-				return;
-			}
-			if (d.copy) {
-				const id = onduplicate(d.id);
-				if (id !== null) onmove(id, layers.length - 1 - d.to);
-			} else if (d.to !== d.from) onmove(d.id, layers.length - 1 - d.to);
-		};
-		window.addEventListener('pointermove', move);
-		window.addEventListener('pointerup', up);
-		window.addEventListener('pointercancel', up);
-		window.addEventListener('keydown', esc, true);
+		});
 	}
 	$effect(() => {
 		const id = selected;
@@ -123,10 +105,7 @@
 		e.preventDefault();
 		e.stopPropagation();
 		if (e.altKey) {
-			const alone = !l.hidden && layers.every((x) => x.id === l.id || x.hidden);
-			onsweep(true);
-			for (const x of layers) ontoggle(x.id, alone ? false : x.id !== l.id);
-			onsweep(false);
+			onsolo(l.id);
 			return;
 		}
 		const hide = !l.hidden;
@@ -134,38 +113,56 @@
 		sweeping = true;
 		onsweep(true);
 		ontoggle(l.id, hide);
-		const move = (ev: PointerEvent) => {
-			const row = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-layer]');
-			if (!row || !list?.contains(row)) return;
-			const at = shown.findIndex((x) => x.id === Number(row.dataset.layer));
-			if (at < 0 || at === last) return;
-			const step = at > last ? 1 : -1;
-			for (let k = last + step; k !== at + step; k += step) if (shown[k].hidden !== hide) ontoggle(shown[k].id, hide);
-			last = at;
-		};
-		const up = () => {
-			window.removeEventListener('pointermove', move);
-			window.removeEventListener('pointerup', up);
-			window.removeEventListener('pointercancel', up);
+		const end = () => {
 			sweeping = false;
 			onsweep(false);
 		};
-		window.addEventListener('pointermove', move);
-		window.addEventListener('pointerup', up);
-		window.addEventListener('pointercancel', up);
+		drag(e, {
+			threshold: 0,
+			grab: false,
+			onMove: (ev) => {
+				const row = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-layer]');
+				if (!row || !list?.contains(row)) return;
+				const at = shown.findIndex((x) => x.id === Number(row.dataset.layer));
+				if (at < 0 || at === last) return;
+				const step = at > last ? 1 : -1;
+				for (let k = last + step; k !== at + step; k += step) if (shown[k].hidden !== hide) ontoggle(shown[k].id, hide);
+				last = at;
+			},
+			onEnd: end,
+			onCancel: end
+		});
 	}
 	function shift(i: number) {
-		if (!drag || drag.copy || drag.out || i === drag.from) return 0;
-		if (drag.count > 1) return 0;
-		if (drag.from < drag.to && i > drag.from && i <= drag.to) return -ROW;
-		if (drag.from > drag.to && i < drag.from && i >= drag.to) return ROW;
+		if (!lift || lift.copy || lift.out || i === lift.from) return 0;
+		if (lift.count > 1) return 0;
+		if (lift.from < lift.to && i > lift.from && i <= lift.to) return -ROW;
+		if (lift.from > lift.to && i < lift.from && i >= lift.to) return ROW;
 		return 0;
 	}
 	function portal(node: HTMLElement) {
 		document.body.appendChild(node);
 		return { destroy: () => node.remove() };
 	}
-	const canDelete = $derived(layers.length > (drag?.count ?? 1));
+	let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+	function openMenu(e: MouseEvent, l: Layer) {
+		e.preventDefault();
+		if (!selectedIds.includes(l.id)) onselect(l.id, 'one');
+		const many = selectedIds.length > 1 && selectedIds.includes(l.id);
+		menu = {
+			x: e.clientX,
+			y: e.clientY,
+			items: [
+				{ label: 'Rename', key: 'F2', disabled: many, run: () => startRename(l) },
+				{ label: 'Duplicate', run: () => onduplicate(l.id) },
+				{ label: l.hidden ? 'Show' : 'Hide', run: () => ontoggle(l.id, !l.hidden) },
+				{ label: 'Show only this layer', disabled: many || layers.length < 2, run: () => onsolo(l.id) },
+				{ rule: true, label: '' },
+				{ label: many ? `Delete ${selectedIds.length} layers` : 'Delete', key: 'Del', danger: true, disabled: layers.length <= (many ? selectedIds.length : 1), run: () => ondelete(l.id) }
+			]
+		};
+	}
+	const canDelete = $derived(layers.length > (lift?.count ?? 1));
 	function rowKey(e: KeyboardEvent, l: Layer, i: number) {
 		if (renaming !== null) return;
 		if (e.key === 'Delete') {
@@ -196,11 +193,15 @@
 	}
 </script>
 
-{#if drag}
-	<div class="ghost" use:portal class:out={drag.out && !drag.copy} class:dead={drag.out && !drag.copy && !canDelete} style="transform: translate3d({drag.x}px, {drag.y}px, 0); width: {drag.w}px" aria-hidden="true">
-		<span class="name" data-keep-case>{drag.count > 1 ? `${drag.count} layers` : drag.name}</span>
-		<span class="hint">{drag.out ? (drag.copy ? 'Cancel' : canDelete ? 'Release to delete' : 'The last layer stays') : drag.copy ? 'Copy' : ''}</span>
+{#if lift}
+	<div class="ghost" use:portal class:out={lift.out && !lift.copy} class:dead={lift.out && !lift.copy && !canDelete} style="transform: translate3d({lift.x}px, {lift.y}px, 0); width: {lift.w}px" aria-hidden="true">
+		<span class="name" data-keep-case>{lift.count > 1 ? `${lift.count} layers` : lift.name}</span>
+		<span class="hint">{lift.out ? (lift.copy ? 'Cancel' : canDelete ? 'Release to delete' : 'The last layer stays') : lift.copy ? 'Copy' : ''}</span>
 	</div>
+{/if}
+
+{#if menu}
+	<ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />
 {/if}
 
 <div class="layers" data-drag bind:this={root}>
@@ -218,21 +219,22 @@
 	<div class="controls">
 		{@render controls()}
 	</div>
-	<div class="list" role="listbox" aria-label="Layers" bind:this={list} data-scroll style:--rows={Math.min(shown.length, 4)} class:dragging={!!drag} class:sweeping>
+	<div class="list" role="listbox" aria-label="Layers" bind:this={list} data-scroll style:--rows={Math.min(shown.length, 4)} class:dragging={!!lift} class:sweeping>
 		{#each shown as l, i (l.id)}
 			<div
 				class="row"
 				class:sel={selectedIds.includes(l.id)}
 				class:off={l.hidden}
-				class:before={!!drag && drag.count > 1 && !drag.out && !drag.copy && drag.to === i && drag.to <= drag.from}
-				class:after={!!drag && drag.count > 1 && !drag.out && !drag.copy && drag.to === i && drag.to > drag.from}
-				class:lifted={drag?.id === l.id && !drag.copy}
+				class:before={!!lift && lift.count > 1 && !lift.out && !lift.copy && lift.to === i && lift.to <= lift.from}
+				class:after={!!lift && lift.count > 1 && !lift.out && !lift.copy && lift.to === i && lift.to > lift.from}
+				class:lifted={lift?.id === l.id && !lift.copy}
 				role="option"
 				aria-selected={selectedIds.includes(l.id)}
 				tabindex={l.id === selected ? 0 : -1}
 				data-layer={l.id}
-				style:transform={drag ? `translateY(${shift(i)}px)` : undefined}
+				style:transform={lift ? `translateY(${shift(i)}px)` : undefined}
 				onpointerdown={(e) => press(e, l, i)}
+				oncontextmenu={(e) => openMenu(e, l)}
 				ondblclick={(e) => !(e.target as HTMLElement).closest('button') && startRename(l)}
 				onkeydown={(e) => rowKey(e, l, i)}
 			>

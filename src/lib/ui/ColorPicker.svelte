@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { drag } from '#lib/core/drag.ts';
 	import { tick } from 'svelte';
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -82,22 +83,13 @@
 		if (refocus) trigger.focus();
 	}
 
-	function drag(e: PointerEvent, apply: (x: number, y: number) => void) {
+	function scrub(e: PointerEvent, apply: (x: number, y: number) => void) {
 		if (e.button !== 0) return;
 		const el = e.currentTarget as HTMLElement;
-		el.setPointerCapture(e.pointerId);
 		const r = el.getBoundingClientRect();
 		const at = (ev: PointerEvent) => apply((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
 		at(e);
-		const move = (ev: PointerEvent) => at(ev);
-		const up = () => {
-			el.removeEventListener('pointermove', move);
-			el.removeEventListener('pointerup', up);
-			el.removeEventListener('pointercancel', up);
-		};
-		el.addEventListener('pointermove', move);
-		el.addEventListener('pointerup', up);
-		el.addEventListener('pointercancel', up);
+		drag(e, { threshold: 0, grab: false, capture: el, onMove: at });
 	}
 	const fieldAt = (x: number, y: number) => set(h, x, 1 - y);
 	const hueAt = (x: number) => set(Math.min(359.9, Math.max(0, x * 360)), s, v);
@@ -168,7 +160,7 @@
 			aria-valuetext="Saturation {Math.round(s * 100)}%, brightness {Math.round(v * 100)}%"
 			aria-valuenow={Math.round(s * 100)}
 			style="--hue: hsl({h} 100% 50%)"
-			onpointerdown={(e) => drag(e, fieldAt)}
+			onpointerdown={(e) => scrub(e, fieldAt)}
 			onkeydown={fieldKey}
 		>
 			<span class="dot" style="left: {s * 100}%; top: {(1 - v) * 100}%; background: {color}"></span>
@@ -181,7 +173,7 @@
 			aria-valuemin={0}
 			aria-valuemax={360}
 			aria-valuenow={Math.round(h)}
-			onpointerdown={(e) => drag(e, hueAt)}
+			onpointerdown={(e) => scrub(e, hueAt)}
 			onkeydown={hueKey}
 		>
 			<span class="knob" style="left: {(h / 360) * 100}%"></span>

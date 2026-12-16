@@ -1,20 +1,10 @@
-<script module lang="ts">
-	export type Guides = 'off' | 'thirds' | 'golden' | 'grid' | 'centre';
-	export const GUIDES: { id: Guides; label: string; tip?: string }[] = [
-		{ id: 'off', label: 'No guides' },
-		{ id: 'thirds', label: 'Rule of thirds', tip: 'Put the horizon on a line and the subject where two lines cross.' },
-		{ id: 'golden', label: 'Golden ratio', tip: 'Like thirds but closer to the middle, for a calmer, more balanced frame.' },
-		{ id: 'grid', label: 'Grid', tip: 'Check that horizons and buildings are level and straight.' },
-		{ id: 'centre', label: 'Centre', tip: 'Line up symmetrical shots and centred subjects.' }
-	];
-</script>
-
 <script lang="ts">
 	import { scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { Check, Info } from '@lucide/svelte';
 	import { motion } from '#lib/toast.svelte.ts';
 	import { keys } from '#lib/keys.svelte.ts';
+	import { GUIDES, type Guides } from '#lib/core/guides.ts';
 
 	interface Props {
 		loupe: boolean;

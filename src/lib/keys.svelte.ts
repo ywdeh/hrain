@@ -22,6 +22,7 @@ export type Action =
 	| 'mono'
 	| 'guides'
 	| 'hidePanel'
+	| 'hidePanels'
 	| 'addLayer'
 	| 'duplicateLayer';
 
@@ -39,6 +40,7 @@ export const ACTIONS: { id: Action; label: string; def: string; group: string }[
 	{ id: 'addLayer', label: 'New layer', def: 'Ctrl Shift N', group: 'Edit' },
 	{ id: 'duplicateLayer', label: 'Duplicate layer', def: 'Ctrl J', group: 'Edit' },
 	{ id: 'hidePanel', label: 'Hide or show adjustments', def: 'H', group: 'Edit' },
+	{ id: 'hidePanels', label: 'Hide or show all panels', def: 'Tab', group: 'View' },
 	{ id: 'fit', label: 'Fit to window', def: 'Ctrl 0', group: 'Zoom' },
 	{ id: 'actualSize', label: 'Switch between fit and 100%', def: 'Z', group: 'Zoom' },
 	{ id: 'zoomIn', label: 'Zoom in', def: 'Ctrl =', group: 'Zoom' },
@@ -92,6 +94,7 @@ const NAMES: Record<string, string> = {
 	Slash: '/',
 	Backquote: '`',
 	Space: 'Space',
+	Tab: 'Tab',
 	Enter: 'Enter',
 	Delete: 'Delete',
 	Insert: 'Insert',

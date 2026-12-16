@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { drag } from '#lib/core/drag.ts';
 	interface Props {
 		value: number;
 		label: string;
 		min?: number;
 		max?: number;
 		unit?: string;
+		plain?: boolean;
 	}
-	let { value = $bindable(), label, min = 0, max = 100, unit = '%' }: Props = $props();
+	let { value = $bindable(), label, min = 0, max = 100, unit = '%', plain = false }: Props = $props();
 
 	let field = $state<HTMLInputElement>();
 	let editing = $state(false);
@@ -20,38 +22,21 @@
 		e.preventDefault();
 		const x0 = e.clientX;
 		const v0 = value;
-		let moved = false;
 		held = true;
-		const el = e.currentTarget as HTMLElement;
-		el.setPointerCapture(e.pointerId);
-		const move = (ev: PointerEvent) => {
-			const dx = ev.clientX - x0;
-			if (!moved && Math.abs(dx) < 3) return;
-			moved = true;
-			value = clamp(v0 + dx / 2);
-		};
-		const stop = () => {
-			held = false;
-			el.removeEventListener('pointermove', move);
-			el.removeEventListener('pointerup', up);
-			el.removeEventListener('pointercancel', up);
-			window.removeEventListener('keydown', esc, true);
-		};
-		const esc = (ev: KeyboardEvent) => {
-			if (ev.key !== 'Escape') return;
-			ev.preventDefault();
-			ev.stopPropagation();
-			value = v0;
-			stop();
-		};
-		const up = () => {
-			stop();
-			if (!moved) edit();
-		};
-		window.addEventListener('keydown', esc, true);
-		el.addEventListener('pointermove', move);
-		el.addEventListener('pointerup', up);
-		el.addEventListener('pointercancel', up);
+		drag(e, {
+			threshold: 3,
+			grab: false,
+			capture: e.currentTarget as Element,
+			onMove: (ev) => (value = clamp(v0 + (ev.clientX - x0) / 2)),
+			onCancel: () => {
+				value = v0;
+				held = false;
+			},
+			onEnd: (_ev, moved) => {
+				held = false;
+				if (!moved) edit();
+			}
+		});
 	}
 	async function edit() {
 		if (editing) return;
@@ -84,7 +69,7 @@
 </script>
 
 <div class="scrub" class:editing class:held role="group" aria-label={label} title={editing ? undefined : label} onpointerdown={press} onwheel={wheel}>
-	<span class="icon" aria-hidden="true"></span>
+	{#if !plain}<span class="icon" aria-hidden="true"></span>{/if}
 	{#if editing}
 		<input bind:this={field} bind:value={text} aria-label={label} inputmode="numeric" onblur={commit} onkeydown={key} />
 	{:else}

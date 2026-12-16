@@ -9,6 +9,7 @@
 	import { toast, wait, motion } from '#lib/toast.svelte.ts';
 	import { native, systemMenu, snapFlyout } from '#lib/native.svelte.ts';
 	import { keys } from '#lib/keys.svelte.ts';
+	import Scrub from '#lib/ui/Scrub.svelte';
 
 	interface Tab {
 		id: number;
@@ -30,12 +31,13 @@
 		onpasteall?: () => void;
 		onexportall?: (format: 'png' | 'jpeg') => void;
 		exportFormat?: 'png' | 'jpeg';
+		quality?: number;
 		onbeforeupdate?: (go: () => void) => void;
 		onkeys?: () => void;
 		menuOpen?: boolean;
 		children?: Snippet;
 	}
-	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, onbeforeupdate, oncopy, onpaste, onpasteall, onexportall, onkeys, menuOpen = $bindable(false), children }: Props = $props();
+	let { tabs, active, onselect, onclose, onopen, onnew, onexport, exportFormat, onbeforeupdate, oncopy, onpaste, onpasteall, onexportall, onkeys, menuOpen = $bindable(false), quality = $bindable(95), children }: Props = $props();
 
 	type Info = { version: string; notes: string };
 	const desktop = isTauri();
@@ -165,6 +167,11 @@
 						<button disabled={!onexport} onclick={() => { menuOpen = false; onexport?.('jpeg'); }}>JPG</button>
 					</span>
 					<kbd class="host" class:spacer={!keys.save}>{keys.save || 'Ctrl S'}</kbd>
+				</div>
+				<div class="item inline" role="group" aria-label="JPG quality">
+					<span>JPG quality</span>
+					<span class="opts quality"><Scrub label="JPG quality" bind:value={quality} min={40} max={100} unit="" plain /></span>
+					<kbd class="host spacer" aria-hidden="true">{keys.save || 'Ctrl S'}</kbd>
 				</div>
 				{#if onexportall}
 					<div class="item inline" role="group" aria-label="Save all as">

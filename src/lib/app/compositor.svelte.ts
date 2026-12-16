@@ -1,5 +1,5 @@
 import { animateFor, frame } from '#lib/core/frame.ts';
-import { dpr, sameRect, squircle } from '#lib/core/geometry.ts';
+import { dpr, sameRect } from '#lib/core/geometry.ts';
 import { fresh, applyLook, toRender, type Stack } from '#lib/grain/params.ts';
 import type { Glass, GrainRenderer, View } from '#lib/grain/renderer.ts';
 import { editor } from '#lib/state/editor.svelte.ts';
@@ -198,6 +198,7 @@ class Compositor {
 		const fig = prefs.showLoupe && lensEl ? (layout.loupeIn ? lensEl : lensEl.closest('figure')) : null;
 		const lensBox = fig ? fig.getBoundingClientRect() : null;
 		let lensClip: DOMRect | null = null;
+		let lens: { c: HTMLCanvasElement | null; x: number; y: number; w: number; h: number } | null = null;
 		if (lensBox && layout.loupeIn && fig) {
 			let c = lensBox;
 			for (const n of [fig.closest('.inspector'), layout.dockEl]) {
@@ -209,12 +210,19 @@ class Compositor {
 			}
 			if (c.width < lensBox.width - 0.5 || c.height < lensBox.height - 0.5) lensClip = c;
 		}
-		layout.punchHoles(lensBox, lensClip, squircle);
 		if (prefs.showLoupe && lensEl) {
 			const l = lensEl.getBoundingClientRect();
 			const round: [number, number] = layout.loupeIn ? [LENS_IN * d, LENS_IN * d] : [LENS_OUT * d, 0];
 			const clip: [number, number, number, number] | undefined = lensClip ? [lensClip.left * d, lensClip.top * d, lensClip.width * d, lensClip.height * d] : undefined;
-			if (l.width > 0) views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: view.loupeZoom, cx: view.lx, cy: view.ly, round, clip });
+			if (l.width > 0) {
+				views.push({ x: l.left * d, y: l.top * d, w: l.width * d, h: l.height * d, zoom: view.loupeZoom, cx: view.lx, cy: view.ly, round, clip });
+				lens = { c: lensEl.querySelector('canvas'), x: Math.round(l.left * d), y: Math.round(l.top * d), w: Math.round(l.width * d), h: Math.round(l.height * d) };
+				if (lens.c && (lens.c.width !== lens.w || lens.c.height !== lens.h)) {
+					lens.c.width = lens.w;
+					lens.c.height = lens.h;
+					this.drawnKey = '';
+				}
+			}
 		}
 		const comparing = ui.comparing;
 		const look = {
@@ -227,6 +235,11 @@ class Compositor {
 		if (key === this.drawnKey) return;
 		this.drawnKey = key;
 		renderer.draw(views, comparing, glass, look);
+		const copy = lens?.c?.getContext('2d');
+		if (lens && copy) {
+			copy.clearRect(0, 0, lens.w, lens.h);
+			copy.drawImage(canvas, lens.x, lens.y, lens.w, lens.h, 0, 0, lens.w, lens.h);
+		}
 	}
 }
 

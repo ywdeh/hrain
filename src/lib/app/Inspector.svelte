@@ -22,7 +22,7 @@
 	{/if}
 	{#if prefs.showLoupe}
 		<figure class="loupe" class:lifted={layout.loupeDragging && !floating} onpointerdown={(e) => layout.dragLoupe(e)}>
-			<div class="lens" bind:this={layout.lensEls[slot]} style:height={floating ? undefined : `${layout.lensH}px`}></div>
+			<div class="lens" bind:this={layout.lensEls[slot]} style:height={floating ? undefined : `${layout.lensH}px`}><canvas></canvas></div>
 			<figcaption>
 				{#each [1, 2, 4] as z}
 					<button aria-pressed={view.loupeZoom === z} onclick={() => (view.loupeZoom = z)}>{z * 100}%</button>
@@ -46,7 +46,7 @@
 		{@render body()}
 	</div>
 {:else}
-	<div class="inspector" bind:offsetHeight={layout.inspH} data-drag transition:slide|global={{ duration: motion(160), easing: cubicOut }}>
+	<div class="inspector" bind:offsetHeight={layout.inspH} data-drag transition:slide|global={{ duration: motion(140), easing: cubicOut }}>
 		{@render body()}
 	</div>
 {/if}
@@ -102,6 +102,7 @@
 	}
 	.loupe {
 		position: relative;
+		z-index: 2;
 		margin: 0;
 		border-radius: 12px;
 		overflow: hidden;
@@ -116,6 +117,11 @@
 	.lens {
 		width: 100%;
 		height: 200px;
+	}
+	.lens canvas {
+		display: block;
+		width: 100%;
+		height: 100%;
 	}
 	.loupe figcaption {
 		display: flex;

@@ -54,19 +54,8 @@
 		-webkit-backdrop-filter: blur(20px) saturate(1.35);
 		border: var(--stroke) solid var(--line);
 		box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
-		--hx: 0px;
-		--hy: 0px;
-		--hw: 0px;
-		--hh: 0px;
-		--hole: linear-gradient(#000, #000);
-		mask-image: linear-gradient(#000, #000), var(--hole);
-		mask-size: 100000px 100000px, var(--hw) var(--hh);
-		mask-position: -50000px -50000px, var(--hx) var(--hy);
-		mask-repeat: no-repeat;
-		mask-composite: exclude;
-		mask-clip: no-clip;
 		transition:
-			opacity 0.16s ease-out,
+			opacity 0.14s ease-out,
 			visibility 0s;
 	}
 	.win.idle {
@@ -81,9 +70,9 @@
 	}
 	.win.glide {
 		transition:
-			top 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-			height 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-			opacity 0.16s ease-out,
+			top 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+			height 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+			opacity 0.14s ease-out,
 			visibility 0s;
 	}
 	.win :global(:not([data-drag])) {

@@ -101,14 +101,19 @@ async function encodeInBrowser(px: Uint8Array, w: number, h: number, format: For
 	return canvas.convertToBlob({ type: `image/${format}`, quality: quality / 100 });
 }
 
-function flatten(px: Uint8Array) {
+async function flatten(px: Uint8Array) {
 	const out = new Uint8Array(px.length);
-	for (let i = 0; i < px.length; i += 4) {
-		const a = px[i + 3] / 255;
-		out[i] = px[i] * a + 255 * (1 - a);
-		out[i + 1] = px[i + 1] * a + 255 * (1 - a);
-		out[i + 2] = px[i + 2] * a + 255 * (1 - a);
-		out[i + 3] = 255;
+	const step = 1 << 22;
+	for (let s = 0; s < px.length; s += step) {
+		const e = Math.min(px.length, s + step);
+		for (let i = s; i < e; i += 4) {
+			const a = px[i + 3] / 255;
+			out[i] = px[i] * a + 255 * (1 - a);
+			out[i + 1] = px[i + 1] * a + 255 * (1 - a);
+			out[i + 2] = px[i + 2] * a + 255 * (1 - a);
+			out[i + 3] = 255;
+		}
+		await new Promise<void>((r) => setTimeout(r));
 	}
 	return out;
 }
@@ -123,7 +128,7 @@ export async function save(
 	sourcePath?: string
 ): Promise<boolean> {
 	const filename = exportName(name, format);
-	if (format === 'jpeg') px = flatten(px);
+	if (format === 'jpeg') px = await flatten(px);
 
 	if (isTauri()) {
 		const { save: saveDialog } = await import('@tauri-apps/plugin-dialog');
@@ -179,7 +184,7 @@ export async function pickFolder(): Promise<string | null> {
 
 export async function saveInto(dir: string, px: Uint8Array, w: number, h: number, filename: string, format: Format, quality: number) {
 	const { invoke } = await import('@tauri-apps/api/core');
-	if (format === 'jpeg') px = flatten(px);
+	if (format === 'jpeg') px = await flatten(px);
 	await invoke('save_image', px, {
 		headers: {
 			'x-path': encodeURIComponent(`${dir}${sep(dir)}${filename}`),

@@ -215,7 +215,7 @@
 		</button>
 	</div>
 	{#if !collapsed}
-	<div class="body" data-drag transition:slide={{ duration: motion(160), easing: cubicOut }}>
+	<div class="body" data-drag transition:slide={{ duration: motion(140), easing: cubicOut }}>
 	<div class="controls">
 		{@render controls()}
 	</div>

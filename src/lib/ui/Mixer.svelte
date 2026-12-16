@@ -87,7 +87,6 @@
 		border: 0;
 		border-radius: 12px;
 		background: none;
-		transition: background-color 0.12s ease-out;
 	}
 	.chip {
 		display: block;
@@ -96,7 +95,6 @@
 		border-radius: 9px;
 		background: var(--c);
 		opacity: 0.7;
-		transition: opacity 0.12s ease-out;
 	}
 	.bands button:not(.pick):hover .chip,
 	.bands button[aria-checked='true'] .chip,

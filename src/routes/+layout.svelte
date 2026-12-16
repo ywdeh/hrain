@@ -68,9 +68,6 @@
 		font: inherit;
 		color: inherit;
 		cursor: default;
-		transition:
-			opacity 0.12s ease-out,
-			box-shadow 0.12s ease-out;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		:global(*, *::before, *::after) {
@@ -85,9 +82,21 @@
 		-webkit-user-select: none;
 		cursor: default;
 		-webkit-tap-highlight-color: transparent;
+		overscroll-behavior: none;
 	}
 	:global(button) {
 		text-transform: inherit;
+	}
+	:global(html button.icon:active:not(:disabled), html button.labelled:active:not(:disabled), html .seg button:active, html button.ghost:active:not(:disabled), html button.app:active, html button.tab:active, html button.item:active:not(:disabled), html .win button:active, html .tile:active, html .rthumb:active) {
+		background: rgb(255 255 255 / 0.04);
+		color: var(--ink-2);
+	}
+	:global(html button.done:active) {
+		background: #c8c8c8;
+	}
+	:global(html .win .close:active) {
+		background: #8f2218;
+		color: #fff;
 	}
 	:global(kbd) {
 		text-transform: uppercase;

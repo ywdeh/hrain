@@ -50,7 +50,6 @@ class Layout {
 	tab = $state('grain');
 
 	private glideTimer = 0;
-	private holes = new WeakMap<HTMLElement, string>();
 
 	readonly folded = $derived({ dock: prefs.collapsed, layers: prefs.layersCollapsed });
 	readonly sameSide = $derived(this.places.dock.side === this.places.layers.side);
@@ -174,28 +173,6 @@ class Layout {
 		const other = this.sameSide ? (this.layersFill ? this.layersNat : layerEl.offsetHeight) + (boxes.dock?.pinned ? 0 : GAP) : 0;
 		const cap = boxes.dock?.fill ? '' : `${Math.max(120, this.viewH - TITLE_H - (boxes.dock?.pinned ? 0 : EDGE * 2) - other)}px`;
 		if (dockEl.style.maxHeight !== cap) dockEl.style.maxHeight = cap;
-	}
-
-	punchHoles(lens: DOMRect | null, lensClip: DOMRect | null, squircle: (w: number, h: number, r: number, cut?: number[]) => string) {
-		for (const el of [this.dockEl, this.layerEl]) {
-			if (!el) continue;
-			const er = el.getBoundingClientRect();
-			const hit = lens && lens.width > 0 && lens.right > er.left && lens.left < er.right && lens.bottom > er.top && lens.top < er.bottom;
-			const hole = hit && !(this.loupeIn && el.querySelector('[role=menu]')) ? lens : null;
-			const vals: Record<string, string> = {
-				'--hx': hole ? `${hole.left - er.left}px` : '0px',
-				'--hy': hole ? `${hole.top - er.top}px` : '0px',
-				'--hw': hole ? `${hole.width}px` : '0px',
-				'--hh': hole ? `${hole.height}px` : '0px'
-			};
-			for (const k in vals) if (el.style.getPropertyValue(k) !== vals[k]) el.style.setProperty(k, vals[k]);
-			const cut = hole && lensClip ? [lensClip.left - hole.left, lensClip.top - hole.top, lensClip.width, lensClip.height].map(Math.round) : undefined;
-			const shape = hole ? squircle(Math.round(hole.width), Math.round(hole.height), this.loupeIn ? LENS_IN : LENS_OUT, cut) : '';
-			if (shape !== (this.holes.get(el) ?? '')) {
-				this.holes.set(el, shape);
-				el.style.setProperty('--hole', shape ? `url("${shape}")` : 'linear-gradient(#000, #000)');
-			}
-		}
 	}
 
 	dragWindow(e: PointerEvent, w: Win, ontap?: () => void) {

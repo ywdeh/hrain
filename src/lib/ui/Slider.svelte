@@ -239,9 +239,6 @@
 		font-weight: 480;
 		font-variation-settings: 'wght' 480;
 		white-space: nowrap;
-		transition:
-			background-color 0.12s ease-out,
-			color 0.12s ease-out;
 	}
 	.reset {
 		opacity: 0;
@@ -272,9 +269,6 @@
 		margin: 0 -4px;
 		border-radius: 6px;
 		caret-color: var(--ink);
-		transition:
-			background-color 0.12s ease-out,
-			box-shadow 0.12s ease-out;
 	}
 	.num input:hover {
 		background: rgb(255 255 255 / 0.05);

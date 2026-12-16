@@ -104,7 +104,7 @@
 			bind:this={bodyEl}
 			onscroll={updateFade}
 			style:height="{layout.bodyH}px"
-			transition:slide={{ duration: motion(160), easing: cubicOut }}
+			transition:slide={{ duration: motion(140), easing: cubicOut }}
 		>
 			<div class="panels" data-drag>
 				{#each TABS as t}
@@ -118,7 +118,7 @@
 		{#if (prefs.showLoupe || layout.histoInDock) && layout.loupeIn}
 			<Inspector />
 		{/if}
-		<div class="foot" data-drag transition:slide={{ duration: motion(160), easing: cubicOut }}>
+		<div class="foot" data-drag transition:slide={{ duration: motion(140), easing: cubicOut }}>
 			<button class="ghost" disabled={!editor.layersDirty} onclick={() => editor.resetLayers()}>{editor.picked.length > 1 ? 'Reset layers' : 'Reset layer'}</button>
 			<button class="ghost" disabled={!editor.changedTabs.has(editor.tab)} onclick={() => editor.resetTab()}>
 				Reset {TABS.find((t) => t.id === editor.tab)?.label.toLowerCase()}

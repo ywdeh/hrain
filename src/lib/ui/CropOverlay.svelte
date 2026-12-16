@@ -197,7 +197,6 @@
 		position: absolute;
 		background: rgb(255 255 255 / 0.28);
 		opacity: 0;
-		transition: opacity 0.12s ease-out;
 	}
 	.box:hover .third,
 	.box.busy .third {

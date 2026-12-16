@@ -63,7 +63,6 @@
 		background: rgb(255 255 255 / 0.035);
 		color: var(--ink-2);
 		text-align: left;
-		transition: background-color 0.12s ease-out;
 	}
 	.tile:hover,
 	.tile:focus-visible {
@@ -136,7 +135,6 @@
 		border: 0;
 		border-radius: 11px;
 		background: none;
-		transition: background-color 0.12s ease-out;
 	}
 	.rthumb:hover,
 	.rthumb:focus-visible {

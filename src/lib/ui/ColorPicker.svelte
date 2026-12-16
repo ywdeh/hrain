@@ -207,7 +207,6 @@
 		border: 0;
 		border-radius: 9px;
 		background: none;
-		transition: background-color 0.12s ease-out;
 	}
 	.swatch span {
 		display: block;
